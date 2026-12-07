@@ -1,0 +1,20 @@
+# Mom Watch – nur Anweisungen, die auf easyname funktionieren (gleiches Muster wie das SSO).
+# Funktioniert, egal ob der Webspace auf diesen Ordner oder auf public/ zeigt.
+# Interne Ordner (config/, var/, src/ …) sperren sich über ihre eigene .htaccess.
+Options -Indexes
+RewriteEngine On
+
+# Authorization-Header an PHP durchreichen
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
+
+# Vorhandene Dateien/Ordner direkt, alles andere an index.php
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^(.*)$ index.php [QSA,L]
+
+# Heikle Dateien nie ausliefern
+<FilesMatch "\.(env|log|sql|md|json|pem|lock)$">
+    Require all denied
+</FilesMatch>

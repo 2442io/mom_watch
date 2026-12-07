@@ -1,0 +1,96 @@
+import 'package:flutter/material.dart';
+
+import '../services/api.dart';
+import '../services/location_service.dart';
+import '../services/notification_service.dart';
+
+/// Einmalig: Handy mit dem Mom-Watch-Server koppeln. Den Code gibt es in der
+/// Web-App unter Einstellungen (für Mama: „Mama hinzufügen“, für Kinder:
+/// „Kopplungs-Code für mein Handy“).
+class PairScreen extends StatefulWidget {
+  final VoidCallback onDone;
+  const PairScreen({super.key, required this.onDone});
+
+  @override
+  State<PairScreen> createState() => _PairScreenState();
+}
+
+class _PairScreenState extends State<PairScreen> {
+  final _server = TextEditingController(text: Api.instance.server);
+  final _code = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _pair() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await Api.instance.pair(_server.text, _code.text, 'Android');
+      final mama = Api.instance.role == 'mama';
+      await requestAndroidPermissions(mama: mama);
+      if (mama) await LocationService.ensurePermission();
+      widget.onDone();
+    } catch (e) {
+      setState(() => _error = '$e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Mom Watch einrichten')),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            const Text(
+              'Den Kopplungs-Code findest du in der Mom-Watch-Webseite unter '
+              'Einstellungen.',
+              style: TextStyle(fontSize: 18),
+            ),
+            const SizedBox(height: 20),
+            TextField(
+              controller: _code,
+              textCapitalization: TextCapitalization.characters,
+              style: const TextStyle(fontSize: 28, letterSpacing: 4),
+              decoration: const InputDecoration(
+                  labelText: 'Kopplungs-Code', border: OutlineInputBorder()),
+            ),
+            const SizedBox(height: 16),
+            ExpansionTile(
+              title: const Text('Server-Adresse'),
+              subtitle: Text(_server.text),
+              children: [
+                TextField(
+                  controller: _server,
+                  keyboardType: TextInputType.url,
+                  decoration: const InputDecoration(border: OutlineInputBorder()),
+                  onChanged: (_) => setState(() {}),
+                ),
+              ],
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Text(_error!,
+                  style: const TextStyle(color: Colors.red, fontSize: 18)),
+            ],
+            const SizedBox(height: 20),
+            SizedBox(
+              height: 60,
+              child: FilledButton(
+                onPressed: _busy ? null : _pair,
+                child: _busy
+                    ? const CircularProgressIndicator()
+                    : const Text('Koppeln', style: TextStyle(fontSize: 22)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

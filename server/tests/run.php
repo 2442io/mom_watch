@@ -1,0 +1,145 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Tests ohne Abhängigkeiten:  php tests/run.php
+ * Nutzt SQLite in einem temporären Ordner; ntfy und FCM werden abgefangen.
+ */
+
+$tmp = sys_get_temp_dir() . '/mw-test-' . bin2hex(random_bytes(4));
+mkdir($tmp, 0700, true);
+putenv("MW_DATA_DIR=$tmp");
+putenv("MW_ENV_FILE=$tmp/.env");
+file_put_contents("$tmp/.env", "APP_URL=https://mom.example.at\nDB_DRIVER=sqlite\nDB_PATH=$tmp/db.sqlite\nCRON_KEY=k\n");
+
+require dirname(__DIR__) . '/src/bootstrap.php';
+
+use MomWatch\{Auth, Checkins, Db, Fcm, Logic, Members, Notify};
+
+$failures = 0;
+$count = 0;
+function check(string $name, bool $ok, string $info = ''): void
+{
+    global $failures, $count;
+    $count++;
+    if ($ok) { echo "  ✓ $name\n"; return; }
+    $failures++;
+    echo "  ✗ $name" . ($info !== '' ? "  ($info)" : '') . "\n";
+}
+
+$sent = [];
+Notify::$transport = static function (string $url, array $p) use (&$sent) {
+    $sent[] = ['via' => 'ntfy', 'topic' => $p['topic'], 'title' => $p['title'], 'priority' => $p['priority'], 'actions' => $p['actions']];
+    return ['ok' => true, 'detail' => 'HTTP 200'];
+};
+$fcmSent = [];
+Fcm::$transport = static function (array $m) use (&$fcmSent) {
+    $fcmSent[] = $m['message'];
+    if ($m['message']['token'] === 'dead') return ['ok' => false, 'gone' => true, 'detail' => 'HTTP 404'];
+    return ['ok' => true, 'gone' => false, 'detail' => 'HTTP 200'];
+};
+
+echo "Logik\n";
+$t0 = 1765101600; // 2025-12-07 10:00 UTC = 11:00 Wien
+$base = ['activity' => 'einkaufen', 'traveler_name' => 'Mama', 'duration_min' => 30, 'started_at' => $t0, 'deadline' => $t0 + 1800,
+    'reminder_sent' => 0, 'reescalated' => 0, 'handled_by' => null];
+$m = Logic::messages(null, $base + ['status' => 'active']);
+check('neuer Check-in → Kinder', count($m) === 1 && $m[0]['to'] === 'kids' && str_contains($m[0]['body'], '11:30'), json_encode($m));
+check('vor Ablauf nichts', Logic::tick($base + ['status' => 'active'], $t0 + 60) === null);
+check('Erinnerung nach 5 Min', (Logic::tick($base + ['status' => 'active'], $t0 + 301)['remind'] ?? false) === true);
+check('Ablauf → due', (Logic::tick($base + ['status' => 'active', 'reminder_sent' => 1], $t0 + 1801)['update']['status'] ?? '') === 'due');
+check('due → escalated nach 5 Min', (Logic::tick($base + ['status' => 'due', 'due_at' => $t0 + 1801], $t0 + 2101)['update']['status'] ?? '') === 'escalated');
+check('due bleibt vor 5 Min', Logic::tick($base + ['status' => 'due', 'due_at' => $t0 + 1801], $t0 + 1900) === null);
+check('Cron zu spät: active → gleich escalated', (Logic::tick($base + ['status' => 'active', 'reminder_sent' => 1], $t0 + 1800 + 400)['update']['status'] ?? '') === 'escalated');
+$esc = $base + ['status' => 'escalated', 'escalated_at' => $t0 + 2100];
+check('zweiter Alarm nach 10 Min', (Logic::tick($esc, $t0 + 2100 + 601)['reescalate'] ?? false) === true);
+check('kein zweiter Alarm, wenn sich jemand kümmert', Logic::tick($esc + ['handled_by' => 'x'], $t0 + 2100 + 601) === null || Logic::tick(array_merge($esc, ['handled_by' => 'x']), $t0 + 2700) === null);
+$m = Logic::messages($base + ['status' => 'due'], $base + ['status' => 'escalated', 'lat' => 47.07, 'lng' => 15.44, 'loc_at' => $t0]);
+check('Eskalation: Alarm an Kinder mit Karte', $m[0]['alarm'] && str_contains($m[0]['body'], '47.07,15.44'));
+$m = Logic::messages($base + ['status' => 'active'], $base + ['status' => 'due']);
+check('due: Alarm an Mama (Absicherung)', $m[0]['to'] === 'traveler' && $m[0]['alarm']);
+$m = Logic::messages($base + ['status' => 'escalated'], $base + ['status' => 'done', 'closed_by' => 'Christoph']);
+check('Beenden durch Kind: Entwarnung + Mamas Alarm stoppen', $m[0]['priority'] === 4 && $m[1]['type'] === 'stop');
+check('Bestätigung allein löst nichts aus', Logic::messages($base + ['status' => 'active'], $base + ['status' => 'active']) === []);
+
+echo "Ablauf mit Datenbank\n";
+Db::migrate();
+check('Migrationen eingespielt', Db::pending() === [], implode(',', Db::pending()));
+$mama = Members::create(['name' => 'Mama', 'phone' => '+43 664 1', 'role' => 'mama']);
+$chris = Members::create(['sub' => 's-chris', 'name' => 'Christoph', 'phone' => '+43 660 2', 'role' => 'kind', 'is_admin' => 1]);
+$bro = Members::create(['sub' => 's-bro', 'name' => 'Bruder', 'role' => 'kind']);
+
+// Mama koppelt ihr Handy, Christoph seine Android-App; der Bruder hat ein iPhone (nur ntfy)
+$code = Auth::createPairCode($mama['id']);
+$p = Auth::pair($code, 'Samsung');
+check('Mama gekoppelt', $p !== null && $p['member']['role'] === 'mama');
+check('Code nur einmal gültig', Auth::pair($code, 'x') === null);
+$_SERVER['HTTP_AUTHORIZATION'] = 'Bearer ' . $p['token'];
+check('Geräte-Token erkannt', (Auth::deviceMember()['id'] ?? '') === $mama['id']);
+Db::update('devices', ['fcm_token' => 'tok-mama'], 'id = ?', [Auth::$device['id']]);
+$pc = Auth::pair(Auth::createPairCode($chris['id']), 'Pixel');
+Db::run('UPDATE {devices} SET fcm_token = ? WHERE member_id = ?', ['tok-chris', $chris['id']]);
+
+$sent = []; $fcmSent = [];
+$c = Checkins::start($mama, 'garten', 30, ['lat' => 47.1, 'lng' => 15.4, 'acc' => 12]);
+check('Check-in angelegt', $c['status'] === 'active' && (float) $c['lat'] === 47.1);
+check('Christoph per FCM benachrichtigt', count($fcmSent) === 1 && $fcmSent[0]['token'] === 'tok-chris' && $fcmSent[0]['data']['type'] === 'checkin');
+check('Bruder per ntfy benachrichtigt', count($sent) === 1 && $sent[0]['topic'] === $bro['ntfy_topic']);
+check('ntfy-Meldung hat Knopf „Gesehen“', str_contains($sent[0]['actions'][0]['url'] ?? '', '/a/'));
+
+$tok = substr($sent[0]['actions'][0]['url'], strlen('https://mom.example.at/a/'));
+$act = Auth::verifyAction($tok);
+check('Aktions-Link gültig', $act !== null && $act[0] === $bro['id'] && $act[2] === 'ack');
+check('manipulierter Link ungültig', Auth::verifyAction($tok . 'x') === null);
+Checkins::ack(Checkins::load($c['id']), $bro);
+
+$sent = []; $fcmSent = [];
+Checkins::tick((int) $c['started_at'] + 301);
+check('Erinnerung nur an Christoph (Bruder hat bestätigt)', count($fcmSent) === 1 && $fcmSent[0]['data']['type'] === 'remind' && count($sent) === 0);
+
+$sent = []; $fcmSent = [];
+Checkins::tick((int) $c['deadline'] + 10);
+$c = Checkins::load($c['id']);
+check('Zeit abgelaufen → due', $c['status'] === 'due');
+check('Mama bekommt Alarm per FCM', (bool) array_filter($fcmSent, fn($m) => $m['token'] === 'tok-mama' && $m['data']['alarm'] === '1'));
+
+$sent = []; $fcmSent = [];
+Checkins::tick((int) $c['deadline'] + 301);
+$c = Checkins::load($c['id']);
+check('keine Reaktion → escalated', $c['status'] === 'escalated');
+check('Alarm an Christoph (FCM) und Bruder (ntfy, Priorität 5)',
+    (bool) array_filter($fcmSent, fn($m) => $m['token'] === 'tok-chris' && $m['data']['alarm'] === '1')
+    && ($sent[0]['priority'] ?? 0) === 5 && str_contains(json_encode($sent[0]['actions'], JSON_UNESCAPED_UNICODE), 'Ich kümmere mich'));
+
+$sent = []; $fcmSent = [];
+$c = Checkins::takeCare($c, $chris);
+check('Christoph kümmert sich', $c['handled_by'] === $chris['id']);
+check('Bruder und Mama erfahren es', count($sent) === 1 && (bool) array_filter($fcmSent, fn($m) => $m['token'] === 'tok-mama' && $m['data']['type'] === 'handled'));
+Checkins::tick((int) $c['deadline'] + 2000);
+check('kein zweiter Alarm, weil sich jemand kümmert', (int) Checkins::load($c['id'])['reescalated'] === 0);
+
+$sent = []; $fcmSent = [];
+$c = Checkins::extend($c, 15);
+check('Mama verlängert → wieder aktiv', $c['status'] === 'active' && (int) $c['deadline'] > time());
+check('Entwarnung an die Kinder', (bool) array_filter($sent, fn($m) => str_contains($m['title'], 'Entwarnung')));
+$c = Checkins::finish($c);
+check('Bin zurück → done', $c['status'] === 'done' && Checkins::openFor($mama['id']) === null);
+
+$sent = []; $fcmSent = [];
+$s = Checkins::sos($mama, 'Ruft Rettung (144)', ['lat' => 47.2, 'lng' => 15.5]);
+check('SOS ohne Check-in', $s['status'] === 'sos');
+check('SOS-Alarm an alle Kinder', count($sent) === 1 && $sent[0]['priority'] === 5 && count($fcmSent) === 1);
+Checkins::finish($s, 'Christoph');
+
+echo "Fehlerfälle\n";
+Db::run('UPDATE {devices} SET fcm_token = ? WHERE member_id = ?', ['dead', $chris['id']]);
+$sent = []; $fcmSent = [];
+$c2 = Checkins::start($mama, 'arzt', 60);
+check('ungültiges FCM-Token wird entfernt', Db::value('SELECT fcm_token FROM {devices} WHERE member_id = ?', [$chris['id']]) === null);
+check('…und Christoph bekommt es dann über ntfy', (bool) array_filter($sent, fn($m) => $m['topic'] === $chris['ntfy_topic']));
+Checkins::finish($c2);
+check('Rate-Limit greift', (function () { $ok = true; for ($i = 0; $i < 11; $i++) $ok = \MomWatch\RateLimit::hit('x', 10, 900); return $ok === false; })());
+
+echo "\n$count Tests, $failures fehlgeschlagen\n";
+exec('rm -rf ' . escapeshellarg($tmp));
+exit($failures ? 1 : 0);

@@ -3,80 +3,173 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-import '../services/family_service.dart';
+import '../services/api.dart';
 import '../services/models.dart';
 import '../services/notification_service.dart';
 import 'emergency_screen.dart';
 import 'settings_screen.dart';
 
-/// Startseite für die Person, die unterwegs ist (Mama).
-/// Bewusst sehr groß und mit wenigen Knöpfen.
+/// Startseite für Mama: sehr groß, wenige Knöpfe.
 class TravelerHome extends StatefulWidget {
-  final VoidCallback onLeave;
-  const TravelerHome({super.key, required this.onLeave});
+  final VoidCallback onUnpair;
+  const TravelerHome({super.key, required this.onUnpair});
 
   @override
   State<TravelerHome> createState() => _TravelerHomeState();
 }
 
-class _TravelerHomeState extends State<TravelerHome> {
-  final fs = FamilyService.instance;
-  late final Stream<Checkin?> _open = fs.myOpenCheckin();
+class _TravelerHomeState extends State<TravelerHome> with WidgetsBindingObserver {
+  final api = Api.instance;
+  AppState? _s;
+  String? _error;
+  Timer? _poll;
+  Timer? _loc;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _s = api.last;
+    _refresh();
+    _poll = Timer.periodic(const Duration(seconds: 20), (_) => _refresh());
+    // Standort aktualisieren, solange die App offen ist und Mama unterwegs ist
+    _loc = Timer.periodic(const Duration(minutes: 3), (_) {
+      final c = _s?.checkin;
+      if (c != null) api.sendLocation(c.id).catchError((_) {});
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _poll?.cancel();
+    _loc?.cancel();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refresh();
+  }
+
+  Future<void> _refresh() async {
+    try {
+      _apply(await api.state());
+    } on ApiException catch (e) {
+      if (e.status == 401) {
+        await api.unpair();
+        widget.onUnpair();
+        return;
+      }
+      if (mounted) setState(() => _error = e.message);
+    }
+  }
+
+  /// Neuer Stand: lokalen Wecker passend stellen bzw. abstellen.
+  void _apply(AppState s) {
+    final old = _s?.checkin;
+    final c = s.checkin;
+    if (c == null) {
+      if (old != null) cancelLocal(notificationIdFor(old.id));
+    } else if (c.status == 'active') {
+      scheduleLocalDueAlarm(c.id, c.deadline);
+    }
+    if (mounted) {
+      setState(() {
+        _s = s;
+        _error = null;
+      });
+    }
+  }
+
+  Future<void> _do(Future<AppState> Function() f) async {
+    try {
+      _apply(await f());
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text('$e', style: const TextStyle(fontSize: 18))));
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<Checkin?>(
-      stream: _open,
-      builder: (context, snap) {
-        final c = snap.data;
-        return Scaffold(
-          appBar: AppBar(
-            title: Text('Hallo ${fs.profile?.name ?? ''}'),
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.settings),
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (_) => SettingsScreen(onLeave: widget.onLeave)),
-                ),
-              ),
-            ],
+    final s = _s;
+    final c = s?.checkin;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Hallo ${s?.myName ?? ''}'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.settings),
+            onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (_) => SettingsScreen(onUnpair: widget.onUnpair))),
           ),
-          body: SafeArea(
-            child: snap.connectionState == ConnectionState.waiting
-                ? const Center(child: CircularProgressIndicator())
-                : c == null
-                    ? const _ActivityPicker()
-                    : _ActiveCheckin(checkin: c),
-          ),
-          bottomNavigationBar: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              child: SizedBox(
-                height: 72,
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(backgroundColor: Colors.red),
-                  icon: const Icon(Icons.sos, size: 36),
-                  label: const Text('NOTRUF / HILFE',
-                      style: TextStyle(fontSize: 26)),
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) => EmergencyScreen(openCheckin: c)),
+        ],
+      ),
+      body: SafeArea(
+        child: s == null
+            ? Center(
+                child: _error != null
+                    ? Text(_error!, style: const TextStyle(fontSize: 20))
+                    : const CircularProgressIndicator())
+            : Column(children: [
+                if (_error != null)
+                  Container(
+                    width: double.infinity,
+                    color: Colors.amber.shade100,
+                    padding: const EdgeInsets.all(8),
+                    child: Text('⚠️ $_error', textAlign: TextAlign.center),
                   ),
+                Expanded(
+                  child: c == null
+                      ? _ActivityPicker(onStart: (a, m) => _do(() async {
+                            final st = await api.start(a, m);
+                            return st;
+                          }))
+                      : _ActiveCheckin(
+                          checkin: c,
+                          onDone: () => _do(() async {
+                            await cancelLocal(notificationIdFor(c.id));
+                            return api.finish(c.id);
+                          }),
+                          onExtend: (m) => _do(() async {
+                            await cancelLocal(notificationIdFor(c.id));
+                            return api.extend(c.id, m);
+                          }),
+                        ),
                 ),
+              ]),
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          child: SizedBox(
+            height: 72,
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              icon: const Icon(Icons.sos, size: 36),
+              label: const Text('NOTRUF / HILFE', style: TextStyle(fontSize: 26)),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (_) => EmergencyScreen(
+                        family: s?.family ?? [], onSos: (r) => _do(() => api.sos(r)))),
               ),
             ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }
 
 class _ActivityPicker extends StatelessWidget {
-  const _ActivityPicker();
+  final void Function(String activity, int minutes) onStart;
+  const _ActivityPicker({required this.onStart});
 
   @override
   Widget build(BuildContext context) {
@@ -98,14 +191,15 @@ class _ActivityPicker extends StatelessWidget {
                 for (final a in activities)
                   FilledButton.tonal(
                     style: FilledButton.styleFrom(
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20)),
-                    ),
-                    onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                          builder: (_) => _DurationPicker(activity: a)),
-                    ),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20))),
+                    onPressed: () async {
+                      final m = await Navigator.push<int>(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => _DurationPicker(activity: a)));
+                      if (m != null) onStart(a.key, m);
+                    },
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
@@ -124,152 +218,68 @@ class _ActivityPicker extends StatelessWidget {
   }
 }
 
-class _DurationPicker extends StatefulWidget {
+class _DurationPicker extends StatelessWidget {
   final Activity activity;
   const _DurationPicker({required this.activity});
 
-  @override
-  State<_DurationPicker> createState() => _DurationPickerState();
-}
-
-class _DurationPickerState extends State<_DurationPicker> {
-  bool _busy = false;
-
-  Future<void> _start(int min) async {
-    setState(() => _busy = true);
-    try {
-      final id = await FamilyService.instance.startCheckin(widget.activity.key, min);
-      await scheduleLocalDueAlarm(id, DateTime.now().add(Duration(minutes: min)));
-      if (mounted) Navigator.pop(context);
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Fehler: $e')));
-        setState(() => _busy = false);
-      }
-    }
-  }
+  static String label(int m) => m < 60
+      ? '$m Minuten'
+      : m % 60 == 0
+          ? '${m ~/ 60} Stunde${m == 60 ? '' : 'n'}'
+          : '${m ~/ 60}½ Stunden';
 
   @override
   Widget build(BuildContext context) {
     const options = [15, 30, 60, 90, 120, 180];
-    String label(int m) => m < 60
-        ? '$m Minuten'
-        : m % 60 == 0
-            ? '${m ~/ 60} Stunde${m == 60 ? '' : 'n'}'
-            : '${m ~/ 60}½ Stunden';
     return Scaffold(
-      appBar: AppBar(
-          title: Text('${widget.activity.emoji} ${widget.activity.label}')),
+      appBar: AppBar(title: Text('${activity.emoji} ${activity.label}')),
       body: SafeArea(
-        child: _busy
-            ? const Center(child: CircularProgressIndicator())
-            : ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  const Text('Wie lange ungefähr?',
-                      style:
-                          TextStyle(fontSize: 30, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 12),
-                  for (final m in options)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: SizedBox(
-                        height: 76,
-                        child: FilledButton(
-                          onPressed: () => _start(m),
-                          child: Text(label(m),
-                              style: const TextStyle(fontSize: 28)),
-                        ),
-                      ),
-                    ),
-                ],
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            const Text('Wie lange ungefähr?',
+                style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 12),
+            for (final m in options)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: SizedBox(
+                  height: 76,
+                  child: FilledButton(
+                    onPressed: () => Navigator.pop(context, m),
+                    child: Text(label(m), style: const TextStyle(fontSize: 28)),
+                  ),
+                ),
               ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _ActiveCheckin extends StatefulWidget {
+class _ActiveCheckin extends StatelessWidget {
   final Checkin checkin;
-  const _ActiveCheckin({required this.checkin});
-
-  @override
-  State<_ActiveCheckin> createState() => _ActiveCheckinState();
-}
-
-class _ActiveCheckinState extends State<_ActiveCheckin> {
-  final fs = FamilyService.instance;
-  Timer? _tick;
-  Timer? _loc;
-  bool _busy = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _tick = Timer.periodic(const Duration(seconds: 20), (_) {
-      if (mounted) setState(() {});
-    });
-    // Standort aktualisieren, solange die App offen ist.
-    fs.updateLocation(widget.checkin.id);
-    _loc = Timer.periodic(const Duration(minutes: 3),
-        (_) => fs.updateLocation(widget.checkin.id));
-    scheduleLocalDueAlarm(widget.checkin.id, widget.checkin.deadline);
-  }
-
-  @override
-  void didUpdateWidget(covariant _ActiveCheckin old) {
-    super.didUpdateWidget(old);
-    if (old.checkin.deadline != widget.checkin.deadline) {
-      scheduleLocalDueAlarm(widget.checkin.id, widget.checkin.deadline);
-    }
-  }
-
-  @override
-  void dispose() {
-    _tick?.cancel();
-    _loc?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _run(Future<void> Function() f) async {
-    setState(() => _busy = true);
-    try {
-      await cancelLocal(notificationIdFor(widget.checkin.id));
-      await f();
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Fehler: $e')));
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
+  final VoidCallback onDone;
+  final void Function(int minutes) onExtend;
+  const _ActiveCheckin(
+      {required this.checkin, required this.onDone, required this.onExtend});
 
   @override
   Widget build(BuildContext context) {
-    final c = widget.checkin;
+    final c = checkin;
     final a = activityByKey(c.activity);
-    final now = DateTime.now();
-    final left = c.deadline.difference(now).inMinutes;
+    final left = c.deadline.difference(DateTime.now()).inMinutes;
     final overdue = c.isAlarm || left < 0;
-    final timeFmt = DateFormat.Hm('de_AT');
-    final acked = c.acks.values
-        .map((v) => (v as Map<String, dynamic>)['name'] as String? ?? '')
-        .where((n) => n.isNotEmpty)
-        .toList();
+    final hm = DateFormat.Hm('de_AT');
+    final acked = c.acks.map((x) => x.name).where((n) => n.isNotEmpty).toList();
 
-    String headline;
-    if (c.status == 'sos') {
-      headline = 'Hilfe wurde gerufen.\nDie Familie ist informiert.';
-    } else if (c.status == 'escalated') {
-      headline = 'Die Familie wurde alarmiert.\nBitte melde dich!';
-    } else if (overdue) {
-      headline = 'Zeit ist um!\nIst alles in Ordnung?';
-    } else {
-      headline = '${a.emoji} ${a.label}\nzurück bis ca. ${timeFmt.format(c.deadline)}';
-    }
+    final headline = switch (c.status) {
+      'sos' => 'Hilfe wurde gerufen.\nDie Familie ist informiert.',
+      'escalated' => 'Die Familie wurde alarmiert.\nBitte melde dich!',
+      _ when overdue => 'Zeit ist um!\nIst alles in Ordnung?',
+      _ => '${a.emoji} ${a.label}\nzurück bis ca. ${hm.format(c.deadline)}',
+    };
 
     return Container(
       color: overdue ? Colors.red.shade50 : null,
@@ -297,10 +307,10 @@ class _ActiveCheckinState extends State<_ActiveCheckin> {
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 18),
           ),
-          if (c.handledByName != null)
-            Text('${c.handledByName} kümmert sich.',
+          if (c.handledBy != null)
+            Text('${c.handledBy} kümmert sich.',
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 20)),
+                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
           const SizedBox(height: 24),
           SizedBox(
             height: 96,
@@ -308,30 +318,23 @@ class _ActiveCheckinState extends State<_ActiveCheckin> {
               style: FilledButton.styleFrom(backgroundColor: Colors.green.shade700),
               icon: const Icon(Icons.home, size: 40),
               label: const Text('Bin zurück', style: TextStyle(fontSize: 32)),
-              onPressed: _busy ? null : () => _run(() => fs.finish(c)),
+              onPressed: onDone,
             ),
           ),
           const SizedBox(height: 14),
           Row(children: [
-            Expanded(
-              child: SizedBox(
-                height: 80,
-                child: FilledButton.tonal(
-                  onPressed: _busy ? null : () => _run(() => fs.extend(c, 15)),
-                  child: const Text('+15 Min', style: TextStyle(fontSize: 26)),
+            for (final m in [15, 30]) ...[
+              if (m == 30) const SizedBox(width: 12),
+              Expanded(
+                child: SizedBox(
+                  height: 80,
+                  child: FilledButton.tonal(
+                    onPressed: () => onExtend(m),
+                    child: Text('+$m Min', style: const TextStyle(fontSize: 26)),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: SizedBox(
-                height: 80,
-                child: FilledButton.tonal(
-                  onPressed: _busy ? null : () => _run(() => fs.extend(c, 30)),
-                  child: const Text('+30 Min', style: TextStyle(fontSize: 26)),
-                ),
-              ),
-            ),
+            ],
           ]),
         ],
       ),

@@ -1,0 +1,119 @@
+<?php
+declare(strict_types=1);
+
+namespace MomWatch;
+
+/** JSON-API für Mamas Android-App. Anmeldung: einmal koppeln, danach Bearer-Token. */
+final class Api
+{
+    public static function handle(string $method, string $path): void
+    {
+        header('Cache-Control: no-store');
+        $in = json_decode((string) file_get_contents('php://input'), true);
+        $in = is_array($in) ? $in : [];
+
+        if ($method === 'POST' && $path === '/pair') {
+            if (!RateLimit::hit('pair:' . ($_SERVER['REMOTE_ADDR'] ?? ''), 10, 900)) { View::json(['error' => 'Zu viele Versuche. Bitte später nochmal.'], 429); return; }
+            $r = Auth::pair((string) ($in['code'] ?? ''), (string) ($in['device'] ?? 'Handy'));
+            if (!$r) { View::json(['error' => 'Dieser Code ist ungültig oder abgelaufen.'], 400); return; }
+            View::json(['token' => $r['token'], 'name' => $r['member']['name'], 'role' => $r['member']['role']]);
+            return;
+        }
+
+        $me = Auth::deviceMember();
+        if (!$me) { View::json(['error' => 'Nicht gekoppelt'], 401); return; }
+        Checkins::maybeTick();
+        $loc = isset($in['lat'], $in['lng']) ? ['lat' => $in['lat'], 'lng' => $in['lng'], 'acc' => $in['acc'] ?? null] : null;
+
+        if ($method === 'GET' && $path === '/state') {
+            self::state($me);
+            return;
+        }
+        if ($method === 'POST' && $path === '/push-token') {
+            $t = trim((string) ($in['token'] ?? ''));
+            if ($t !== '' && strlen($t) <= 255) {
+                // Ein Token gehört immer nur zu einem Gerät
+                Db::run('UPDATE {devices} SET fcm_token = NULL WHERE fcm_token = ? AND id <> ?', [$t, Auth::$device['id']]);
+                Db::update('devices', ['fcm_token' => $t, 'platform' => mb_substr((string) ($in['platform'] ?? 'android'), 0, 20)], 'id = ?', [Auth::$device['id']]);
+            }
+            View::json(['ok' => true, 'push' => Fcm::enabled()]);
+            return;
+        }
+        // Kinder mit der Android-App: bestätigen, kümmern, beenden
+        if ($method === 'POST' && $me['role'] === 'kind' && preg_match('#^/checkins/([a-f0-9]{16})/(ack|care|close)$#', $path, $m)) {
+            $c = Checkins::load($m[1]);
+            if (!$c) { View::json(['error' => 'Nicht gefunden'], 404); return; }
+            match ($m[2]) {
+                'ack' => Checkins::ack($c, $me),
+                'care' => Checkins::takeCare($c, $me),
+                'close' => in_array($c['status'], Logic::OPEN, true) ? Checkins::finish($c, $me['name']) : null,
+            };
+            self::state($me);
+            return;
+        }
+        if ($method === 'POST' && $path === '/checkins') {
+            Checkins::start($me, (string) ($in['activity'] ?? 'sonstiges'), (int) ($in['minutes'] ?? 30), $loc);
+            self::state($me);
+            return;
+        }
+        if ($method === 'POST' && $path === '/sos') {
+            Checkins::sos($me, (string) ($in['reason'] ?? 'Hilfe-Knopf'), $loc);
+            self::state($me);
+            return;
+        }
+        if ($me['role'] !== 'mama' && in_array($path, ['/checkins', '/sos'], true)) { View::json(['error' => 'Nur für Mama'], 403); return; }
+        if ($method === 'POST' && preg_match('#^/checkins/([a-f0-9]{16})/(extend|finish|location)$#', $path, $m)) {
+            $c = Checkins::load($m[1]);
+            if (!$c || $c['member_id'] !== $me['id']) { View::json(['error' => 'Nicht gefunden'], 404); return; }
+            match ($m[2]) {
+                'extend' => Checkins::extend($c, (int) ($in['minutes'] ?? 15)),
+                'finish' => Checkins::finish($c),
+                'location' => $loc ? Checkins::location($c, $loc) : $c,
+            };
+            self::state($me);
+            return;
+        }
+        View::json(['error' => 'Unbekannt'], 404);
+    }
+
+    private static function state(array $me): void
+    {
+        $family = array_values(array_map(static fn($k) => ['name' => $k['name'], 'phone' => $k['phone'], 'role' => $k['role']],
+            array_filter(Members::all(), static fn($k) => $k['phone'] !== '' && $k['id'] !== $me['id'])));
+        $out = [
+            'now' => time(),
+            'me' => ['id' => $me['id'], 'name' => $me['name'], 'role' => $me['role']],
+            'family' => $family,
+            'push' => Fcm::enabled(),
+        ];
+        if ($me['role'] === 'mama') {
+            $c = Checkins::openFor($me['id']);
+            $out['checkin'] = $c ? self::checkin($c) : null;
+        } else {
+            $out['open'] = array_map([self::class, 'checkin'], Checkins::open());
+            $out['recent'] = array_map([self::class, 'checkin'], Checkins::recent(15));
+        }
+        View::json($out);
+    }
+
+    public static function checkin(array $c): array
+    {
+        return [
+            'id' => $c['id'],
+            'activity' => $c['activity'],
+            'traveler' => $c['traveler_name'],
+            'traveler_phone' => $c['traveler_phone'],
+            'status' => $c['status'],
+            'started_at' => (int) $c['started_at'],
+            'deadline' => (int) $c['deadline'],
+            'ended_at' => $c['ended_at'] !== null ? (int) $c['ended_at'] : null,
+            'extensions' => (int) $c['extensions'],
+            'sos_reason' => $c['sos_reason'],
+            'handled_by' => $c['handled_by_name'],
+            'handled_by_id' => $c['handled_by'],
+            'acks' => array_map(static fn($a) => ['id' => $a['member_id'], 'name' => $a['name']], $c['acks']),
+            'map' => Logic::mapsUrl($c),
+            'loc_at' => $c['loc_at'] !== null ? (int) $c['loc_at'] : null,
+        ];
+    }
+}

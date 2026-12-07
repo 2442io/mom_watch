@@ -1,0 +1,130 @@
+<?php
+declare(strict_types=1);
+
+namespace MomWatch;
+
+/**
+ * Anmeldung:
+ *  - Kinder: über das SSO (lib/sso-client.php, Kopplung per Klick oder SSO_URL/SSO_CLIENT_ID/SSO_CLIENT_SECRET).
+ *  - Mamas Handy: einmal per Kopplungs-Code verbunden, danach mit einem Geräte-Token (Bearer).
+ *  - Knöpfe in ntfy-Meldungen: signierte Links (24 h gültig, nur für eine Person und einen Check-in).
+ */
+final class Auth
+{
+    private static bool $ssoLoaded = false;
+    /** Gerät der aktuellen API-Anfrage (nach deviceMember). */
+    public static ?array $device = null;
+
+    public static function loadSso(): void
+    {
+        if (self::$ssoLoaded) return;
+        self::$ssoLoaded = true;
+        foreach (['SSO_URL', 'SSO_CLIENT_ID', 'SSO_CLIENT_SECRET'] as $k) {
+            $v = Config::get($k);
+            if ($v !== '' && getenv($k) === false) putenv("$k=$v");
+        }
+        require_once MW_ROOT . '/lib/sso-client.php';
+        Paths::ensureDataDir();
+        \Sso::$stateDir = Paths::data('sso');
+        \Sso::$kitUrl = Config::appUrl() . '/sso.php';
+    }
+
+    /** Angemeldetes Familienmitglied (legt es beim ersten Login an) – oder Weiterleitung zum SSO. */
+    public static function webMember(): array
+    {
+        // Nur für die lokalen Tests mit dem eingebauten PHP-Server, nie auf dem Webspace
+        if (PHP_SAPI === 'cli-server' && getenv('MW_TEST_SUB')) {
+            $u = ['sub' => getenv('MW_TEST_SUB'), 'name' => getenv('MW_TEST_NAME') ?: 'Test', 'email' => '', 'app_roles' => []];
+        } else {
+            self::loadSso();
+            $u = \Sso::guard();
+        }
+        $m = Db::one('SELECT * FROM {members} WHERE sub = ?', [$u['sub']]);
+        $roles = (array) ($u['app_roles'] ?? []);
+        if (!$m) {
+            $first = (int) Db::value("SELECT COUNT(*) FROM {members} WHERE role = 'kind'") === 0;
+            $m = Members::create([
+                'sub' => $u['sub'],
+                'email' => (string) ($u['email'] ?? ''),
+                'name' => (string) ($u['name'] ?? '') ?: 'Kind',
+                'role' => 'kind',
+                'is_admin' => $first || in_array('admin', $roles, true) ? 1 : 0,
+            ]);
+        } elseif (in_array('admin', $roles, true) && !(int) $m['is_admin']) {
+            Db::update('members', ['is_admin' => 1], 'id = ?', [$m['id']]);
+            $m['is_admin'] = 1;
+        }
+        Db::update('members', ['last_seen_at' => time()], 'id = ?', [$m['id']]);
+        return $m;
+    }
+
+    // ───────────── Geräte (Mamas App) ─────────────
+
+    public static function createPairCode(string $memberId): string
+    {
+        Db::run('DELETE FROM {pair_codes} WHERE expires_at < ? OR member_id = ?', [time(), $memberId]);
+        $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        $code = '';
+        for ($i = 0; $i < 6; $i++) $code .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+        Db::insert('pair_codes', ['code' => $code, 'member_id' => $memberId, 'expires_at' => time() + 1800]);
+        return $code;
+    }
+
+    /** @return array{token: string, member: array}|null */
+    public static function pair(string $code, string $label): ?array
+    {
+        $code = strtoupper(trim($code));
+        $row = Db::one('SELECT * FROM {pair_codes} WHERE code = ? AND expires_at >= ?', [$code, time()]);
+        if (!$row) return null;
+        Db::run('DELETE FROM {pair_codes} WHERE code = ?', [$code]);
+        $token = bin2hex(random_bytes(32));
+        Db::insert('devices', ['id' => Db::id(), 'member_id' => $row['member_id'], 'token_hash' => hash('sha256', $token),
+            'label' => mb_substr($label, 0, 80), 'created_at' => time(), 'last_seen_at' => time()]);
+        return ['token' => $token, 'member' => Members::get($row['member_id'])];
+    }
+
+    public static function deviceMember(): ?array
+    {
+        $h = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
+        if (!preg_match('/^Bearer\s+([a-f0-9]{64})$/i', trim($h), $m)) return null;
+        $dev = Db::one('SELECT * FROM {devices} WHERE token_hash = ?', [hash('sha256', strtolower($m[1]))]);
+        if (!$dev) return null;
+        self::$device = $dev;
+        Db::update('devices', ['last_seen_at' => time()], 'id = ?', [$dev['id']]);
+        Db::update('members', ['last_seen_at' => time()], 'id = ?', [$dev['member_id']]);
+        return Members::get($dev['member_id']);
+    }
+
+    // ───────────── signierte Aktions-Links (ntfy-Knöpfe) ─────────────
+
+    public static function actionUrl(string $memberId, string $checkinId, string $action): string
+    {
+        $data = self::b64u(json_encode([$memberId, $checkinId, $action, time() + 86400]));
+        return Config::appUrl() . '/a/' . $data . '.' . self::b64u(hash_hmac('sha256', 'action:' . $data, Config::secret(), true));
+    }
+
+    /** @return array{0: string, 1: string, 2: string}|null  [member_id, checkin_id, action] */
+    public static function verifyAction(string $token): ?array
+    {
+        if (!preg_match('/^([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/', $token, $m)) return null;
+        $sig = self::b64u(hash_hmac('sha256', 'action:' . $m[1], Config::secret(), true));
+        if (!hash_equals($sig, $m[2])) return null;
+        $d = json_decode((string) base64_decode(strtr($m[1], '-_', '+/')), true);
+        if (!is_array($d) || count($d) !== 4 || (int) $d[3] < time()) return null;
+        return [(string) $d[0], (string) $d[1], (string) $d[2]];
+    }
+
+    // ───────────── CSRF für Formulare der Web-App ─────────────
+
+    public static function csrf(array $member): string
+    {
+        return self::b64u(hash_hmac('sha256', 'csrf:' . $member['id'] . ':' . ($member['sub'] ?? ''), Config::secret(), true));
+    }
+
+    public static function checkCsrf(array $member): bool
+    {
+        return hash_equals(self::csrf($member), (string) ($_POST['csrf'] ?? ''));
+    }
+
+    private static function b64u(string $bin): string { return rtrim(strtr(base64_encode($bin), '+/', '-_'), '='); }
+}

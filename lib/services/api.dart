@@ -1,0 +1,138 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'location_service.dart';
+import 'models.dart';
+
+/// Server-Adresse, mit der die App gebaut wurde (beim Koppeln änderbar).
+const String kDefaultServer =
+    String.fromEnvironment('SERVER_URL', defaultValue: 'https://mom.2442.io');
+
+class ApiException implements Exception {
+  final String message;
+  final int status;
+  ApiException(this.message, this.status);
+  @override
+  String toString() => message;
+}
+
+/// Verbindung zum Mom-Watch-Server (PHP). Gekoppelt wird einmal per Code,
+/// danach weist sich die App mit einem Geräte-Token aus.
+class Api {
+  Api._();
+  static final instance = Api._();
+
+  String server = kDefaultServer;
+  String? token;
+  String role = 'kind';
+  AppState? last;
+
+  bool get paired => token != null;
+
+  Future<void> load() async {
+    final p = await SharedPreferences.getInstance();
+    server = p.getString('server') ?? kDefaultServer;
+    token = p.getString('token');
+    role = p.getString('role') ?? 'kind';
+  }
+
+  Future<void> unpair() async {
+    final p = await SharedPreferences.getInstance();
+    await p.remove('token');
+    await p.remove('role');
+    token = null;
+    last = null;
+  }
+
+  Uri _u(String path) => Uri.parse('${server.replaceAll(RegExp(r'/+$'), '')}/api$path');
+
+  Future<Map<String, dynamic>> _call(String method, String path,
+      [Map<String, dynamic>? body]) async {
+    final headers = {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      if (token != null) 'Authorization': 'Bearer $token',
+    };
+    final http.Response r;
+    try {
+      r = method == 'GET'
+          ? await http.get(_u(path), headers: headers).timeout(const Duration(seconds: 20))
+          : await http
+              .post(_u(path), headers: headers, body: jsonEncode(body ?? {}))
+              .timeout(const Duration(seconds: 20));
+    } catch (e) {
+      throw ApiException('Keine Verbindung zum Server.', 0);
+    }
+    Map<String, dynamic> data;
+    try {
+      data = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
+    } catch (_) {
+      throw ApiException('Unerwartete Antwort vom Server (${r.statusCode}).', r.statusCode);
+    }
+    if (r.statusCode >= 400) {
+      throw ApiException(data['error'] as String? ?? 'Fehler ${r.statusCode}', r.statusCode);
+    }
+    return data;
+  }
+
+  Future<void> pair(String serverUrl, String code, String device) async {
+    server = serverUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    if (!server.startsWith('http')) server = 'https://$server';
+    token = null;
+    final r = await _call('POST', '/pair', {'code': code.trim(), 'device': device});
+    token = r['token'] as String;
+    role = r['role'] as String? ?? 'kind';
+    final p = await SharedPreferences.getInstance();
+    await p.setString('server', server);
+    await p.setString('token', token!);
+    await p.setString('role', role);
+  }
+
+  AppState _state(Map<String, dynamic> j) {
+    last = AppState.fromJson(j);
+    role = last!.role;
+    return last!;
+  }
+
+  Future<AppState> state() async => _state(await _call('GET', '/state'));
+
+  Future<Map<String, dynamic>> _loc() async {
+    final pos = await LocationService.current();
+    if (pos == null) return {};
+    return {'lat': pos.latitude, 'lng': pos.longitude, 'acc': pos.accuracy};
+  }
+
+  // ── Mama ──
+  Future<AppState> start(String activity, int minutes) async =>
+      _state(await _call('POST', '/checkins',
+          {'activity': activity, 'minutes': minutes, ...await _loc()}));
+
+  Future<AppState> extend(String id, int minutes) async =>
+      _state(await _call('POST', '/checkins/$id/extend',
+          {'minutes': minutes, ...await _loc()}));
+
+  Future<AppState> finish(String id) async =>
+      _state(await _call('POST', '/checkins/$id/finish'));
+
+  Future<void> sendLocation(String id) async {
+    final l = await _loc();
+    if (l.isEmpty) return;
+    await _call('POST', '/checkins/$id/location', l);
+  }
+
+  Future<AppState> sos(String reason) async =>
+      _state(await _call('POST', '/sos', {'reason': reason, ...await _loc()}));
+
+  // ── Kinder ──
+  Future<AppState> ack(String id) async =>
+      _state(await _call('POST', '/checkins/$id/ack'));
+  Future<AppState> care(String id) async =>
+      _state(await _call('POST', '/checkins/$id/care'));
+  Future<AppState> close(String id) async =>
+      _state(await _call('POST', '/checkins/$id/close'));
+
+  Future<void> pushToken(String t) async =>
+      _call('POST', '/push-token', {'token': t, 'platform': 'android'});
+}

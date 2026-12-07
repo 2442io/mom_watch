@@ -1,16 +1,19 @@
-import 'dart:typed_data';
-
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
-import '../firebase_config.dart';
-import 'family_service.dart';
+import 'api.dart';
+
+/// Push ist nur aktiv, wenn die App mit Firebase-Werten gebaut wurde
+/// (GitHub-Variablen, siehe README). Ohne Push funktioniert alles andere,
+/// Mamas Wecker läuft ohnehin lokal.
+const bool kPushBuild = bool.fromEnvironment('FIREBASE');
 
 /// Kanäle:
-///  - alarm:   laut, Vollbild, Alarm-Lautstärke (wiederholt bis man reagiert)
+///  - alarm:   laut, Vollbild, Wecker-Ton, wiederholt bis man reagiert
 ///  - checkin: normale, gut hörbare Info
 const _alarmChannel = AndroidNotificationChannel(
   'alarm_v1',
@@ -27,7 +30,7 @@ const _alarmChannel = AndroidNotificationChannel(
 const _infoChannel = AndroidNotificationChannel(
   'checkin_v1',
   'Check-ins',
-  description: 'Mama ist unterwegs / zurück',
+  description: 'Unterwegs, zurück, wer kümmert sich',
   importance: Importance.high,
 );
 
@@ -36,12 +39,12 @@ const int _flagInsistent = 4; // Notification.FLAG_INSISTENT
 final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
 bool _initialized = false;
 
-/// Notification-ID pro Check-in, damit lokaler Alarm und Server-Alarm
-/// sich gegenseitig ersetzen statt doppelt zu klingeln.
+/// Eine Notification-ID pro Check-in: lokaler Wecker und Server-Alarm
+/// ersetzen sich gegenseitig, statt doppelt zu klingeln.
 int notificationIdFor(String checkinId) => checkinId.hashCode & 0x7fffffff;
 
 Future<void> initLocalNotifications() async {
-  if (kIsWeb || _initialized) return;
+  if (_initialized) return;
   tzdata.initializeTimeZones();
   await _plugin.initialize(
     settings: const InitializationSettings(
@@ -69,7 +72,6 @@ NotificationDetails _alarmDetails() => NotificationDetails(
         vibrationPattern: Int64List.fromList([0, 800, 400, 800, 400, 800]),
         additionalFlags: Int32List.fromList([_flagInsistent]),
         visibility: NotificationVisibility.public,
-        autoCancel: true,
         ongoing: true,
       ),
     );
@@ -91,7 +93,6 @@ Future<void> showLocal({
   required String body,
   required bool alarm,
 }) async {
-  if (kIsWeb) return;
   await initLocalNotifications();
   await _plugin.show(
     id: id,
@@ -102,19 +103,17 @@ Future<void> showLocal({
 }
 
 Future<void> cancelLocal(int id) async {
-  if (kIsWeb) return;
   await initLocalNotifications();
   await _plugin.cancel(id: id);
 }
 
-/// Lokaler Wecker als Absicherung, falls das Handy kein Netz hat.
+/// Lokaler Wecker bei Mama: klingelt pünktlich, auch ganz ohne Netz.
 Future<void> scheduleLocalDueAlarm(String checkinId, DateTime deadline) async {
-  if (kIsWeb) return;
   await initLocalNotifications();
   final when = tz.TZDateTime.from(deadline.toUtc(), tz.UTC);
-  if (when.isBefore(tz.TZDateTime.now(tz.UTC))) return;
   final id = notificationIdFor(checkinId);
   await _plugin.cancel(id: id);
+  if (when.isBefore(tz.TZDateTime.now(tz.UTC))) return;
   await _plugin.zonedSchedule(
     id: id,
     scheduledDate: when,
@@ -125,69 +124,58 @@ Future<void> scheduleLocalDueAlarm(String checkinId, DateTime deadline) async {
   );
 }
 
-Future<void> requestAndroidPermissions({required bool traveler}) async {
-  if (kIsWeb) return;
+Future<void> requestAndroidPermissions({required bool mama}) async {
   await initLocalNotifications();
   final android = _plugin.resolvePlatformSpecificImplementation<
       AndroidFlutterLocalNotificationsPlugin>();
   await android?.requestNotificationsPermission();
-  if (traveler) {
-    await android?.requestExactAlarmsPermission();
-  }
+  if (mama) await android?.requestExactAlarmsPermission();
   await android?.requestFullScreenIntentPermission();
 }
 
-/// Wird bei Daten-Nachrichten im Hintergrund aufgerufen (eigener Isolate).
+/// Daten-Nachrichten vom Server (FCM): type, title, body, alarm ('1'/'0'), checkinId
+Future<void> handleDataMessage(RemoteMessage message) async {
+  final d = message.data;
+  final cid = d['checkinId'] ?? '';
+  final type = d['type'] ?? '';
+  if (type == 'stop') {
+    if (cid.isNotEmpty) await cancelLocal(notificationIdFor(cid));
+    return;
+  }
+  final title = d['title'];
+  if (title == null || title.isEmpty) return;
+  // Mamas „Zeit ist um“ ersetzt ihren lokalen Wecker (gleiche ID);
+  // alle anderen Meldungen bekommen eine eigene ID pro Check-in und Art.
+  final id = type == 'due' && cid.isNotEmpty
+      ? notificationIdFor(cid)
+      : (cid.hashCode ^ type.hashCode) & 0x7fffffff;
+  await showLocal(
+      id: id, title: title, body: d['body'] ?? '', alarm: d['alarm'] == '1');
+}
+
 @pragma('vm:entry-point')
 Future<void> firebaseBackgroundHandler(RemoteMessage message) async {
+  await Firebase.initializeApp();
   await handleDataMessage(message);
 }
 
-/// Server schickt Daten-Nachrichten an Android-Geräte:
-/// type, title, body, alarm ('1'/'0'), checkinId
-Future<void> handleDataMessage(RemoteMessage message) async {
-  if (kIsWeb) return;
-  final d = message.data;
-  final title = d['title'] ?? message.notification?.title;
-  final body = d['body'] ?? message.notification?.body;
-  if (title == null) return;
-  final cid = d['checkinId'] ?? '';
-  final alarm = d['alarm'] == '1';
-  final id = d['type'] == 'due' && cid.isNotEmpty
-      ? notificationIdFor(cid)
-      : (cid.hashCode ^ (d['type'] ?? '').hashCode) & 0x7fffffff;
-  if (d['type'] == 'stop' && cid.isNotEmpty) {
-    await cancelLocal(notificationIdFor(cid));
-    return;
+/// Push starten (falls die App mit Firebase gebaut wurde) und Token melden.
+Future<void> initPush() async {
+  if (!kPushBuild) return;
+  try {
+    await Firebase.initializeApp();
+    FirebaseMessaging.onBackgroundMessage(firebaseBackgroundHandler);
+    FirebaseMessaging.onMessage.listen(handleDataMessage);
+    final fm = FirebaseMessaging.instance;
+    await fm.requestPermission(alert: true, sound: true);
+    // ignore: deprecated_member_use
+    final t = await fm.getToken();
+    if (t != null && Api.instance.paired) await Api.instance.pushToken(t);
+    // ignore: deprecated_member_use
+    fm.onTokenRefresh.listen((t) {
+      if (Api.instance.paired) Api.instance.pushToken(t);
+    });
+  } catch (e) {
+    debugPrint('Push nicht verfügbar: $e');
   }
-  await showLocal(id: id, title: title, body: body ?? '', alarm: alarm);
-}
-
-/// Push einrichten und Token speichern.
-Future<String?> setupPush() async {
-  final fm = FirebaseMessaging.instance;
-  final settings = await fm.requestPermission(alert: true, sound: true);
-  if (settings.authorizationStatus == AuthorizationStatus.denied) {
-    return null;
-  }
-  String? token;
-  if (kIsWeb) {
-    if (kVapidKey.isEmpty) return null;
-    token = await fm.getToken(vapidKey: kVapidKey);
-  } else {
-    token = await fm.getToken();
-  }
-  if (token != null) {
-    await FamilyService.instance.saveToken(token, web: kIsWeb);
-  }
-  fm.onTokenRefresh.listen(
-      (t) => FamilyService.instance.saveToken(t, web: kIsWeb));
-  return token;
-}
-
-void listenForeground() {
-  FirebaseMessaging.onMessage.listen((m) {
-    if (kIsWeb) return; // Web: Anzeige in der offenen App reicht.
-    handleDataMessage(m);
-  });
 }

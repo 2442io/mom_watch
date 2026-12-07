@@ -1,0 +1,124 @@
+<?php
+declare(strict_types=1);
+
+namespace MomWatch;
+
+/**
+ * Benachrichtigungen: Android-App über Firebase Cloud Messaging, iPhones über ntfy (https://ntfy.sh, kostenlos).
+ * Jedes Kind hat ein eigenes, zufälliges ntfy-Thema.
+ * Die Knöpfe „Gesehen“ und „Ich kümmere mich“ sind signierte Links, die ohne Anmeldung funktionieren.
+ */
+final class Notify
+{
+    /** Für Tests: fn(string $url, array $payload): array{ok: bool, detail: string} */
+    public static $transport = null;
+
+    /**
+     * An eine Person schicken: zuerst an ihre gekoppelten Android-Geräte (FCM). Klappt das nicht oder hat sie keines
+     * (z. B. iPhone), dann über ihr ntfy-Thema.
+     */
+    public static function send(array $member, array $msg, ?array $checkin = null): bool
+    {
+        $devices = Fcm::enabled()
+            ? Db::all("SELECT id, fcm_token FROM {devices} WHERE member_id = ? AND fcm_token IS NOT NULL AND fcm_token <> ''", [$member['id']])
+            : [];
+        $sent = false;
+        foreach ($devices as $d) {
+            $r = Fcm::send($d['fcm_token'], [
+                'type' => $msg['type'], 'title' => $msg['title'], 'body' => $msg['body'],
+                'alarm' => !empty($msg['alarm']) ? '1' : '0', 'priority' => (string) ($msg['priority'] ?? 3),
+                'checkinId' => $checkin['id'] ?? '', 'map' => $checkin ? (Logic::mapsUrl($checkin) ?? '') : '',
+            ]);
+            if ($r['gone']) Db::update('devices', ['fcm_token' => null], 'id = ?', [$d['id']]);
+            $sent = $sent || $r['ok'];
+            self::log($member, $checkin, $msg['type'], $r['ok'], 'fcm: ' . $r['detail']);
+        }
+        if ($sent || $msg['type'] === 'stop' || $member['role'] === 'mama') return $sent;
+        return self::ntfy($member, $msg, $checkin);
+    }
+
+    private static function log(array $member, ?array $checkin, string $type, bool $ok, string $detail): void
+    {
+        try {
+            Db::insert('notify_log', ['id' => Db::id(), 'at' => time(), 'member_id' => $member['id'], 'checkin_id' => $checkin['id'] ?? null,
+                'type' => $type, 'ok' => $ok ? 1 : 0, 'detail' => mb_substr($detail, 0, 250)]);
+        } catch (\Throwable) {
+            // Protokoll ist nicht wichtig genug, um eine Meldung scheitern zu lassen
+        }
+    }
+
+    public static function ntfy(array $member, array $msg, ?array $checkin = null): bool
+    {
+        $actions = [];
+        if ($checkin) {
+            $cid = $checkin['id'];
+            if (in_array($msg['type'], ['checkin', 'remind'], true)) {
+                $actions[] = ['action' => 'http', 'label' => '👍 Gesehen', 'url' => Auth::actionUrl($member['id'], $cid, 'ack'),
+                    'method' => 'POST', 'clear' => true];
+            }
+            if (in_array($msg['type'], ['escalated', 'sos'], true)) {
+                $actions[] = ['action' => 'http', 'label' => '🏃 Ich kümmere mich', 'url' => Auth::actionUrl($member['id'], $cid, 'care'),
+                    'method' => 'POST', 'clear' => true];
+            }
+            $map = Logic::mapsUrl($checkin);
+            if ($map) $actions[] = ['action' => 'view', 'label' => 'Karte', 'url' => $map];
+        }
+        if (count($actions) < 3) $actions[] = ['action' => 'view', 'label' => 'App öffnen', 'url' => Config::appUrl() . '/'];
+
+        $tags = ['escalated' => ['rotating_light'], 'sos' => ['sos'], 'due' => ['alarm_clock'], 'done' => ['white_check_mark'],
+            'checkin' => ['walking'], 'handled' => ['point_right'], 'remind' => ['bell'], 'test' => ['test_tube']][$msg['type']] ?? [];
+
+        $payload = [
+            'topic' => $member['ntfy_topic'],
+            'title' => $msg['title'],
+            'message' => $msg['body'],
+            'priority' => (int) ($msg['priority'] ?? 3),
+            'tags' => $tags,
+            'click' => ($checkin ? Logic::mapsUrl($checkin) : null) ?? Config::appUrl() . '/',
+            'actions' => array_slice($actions, 0, 3),
+        ];
+        $res = self::post(Config::ntfyServer(), $payload);
+        self::log($member, $checkin, $msg['type'], $res['ok'], 'ntfy: ' . $res['detail']);
+        return $res['ok'];
+    }
+
+    /** @return array{ok: bool, detail: string} */
+    public static function post(string $url, array $payload): array
+    {
+        if (self::$transport) return (self::$transport)($url, $payload);
+        $headers = ['Content-Type: application/json'];
+        $token = Config::get('NTFY_TOKEN');
+        if ($token !== '') $headers[] = 'Authorization: Bearer ' . $token;
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            CURLOPT_HTTPHEADER => $headers,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_TIMEOUT => 10,
+        ]);
+        $body = curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $err = curl_error($ch);
+        curl_close($ch);
+        if ($body === false) return ['ok' => false, 'detail' => 'curl: ' . $err];
+        return ['ok' => $code >= 200 && $code < 300, 'detail' => "HTTP $code"];
+    }
+
+    /** Ausgehende Verbindung prüfen (für health.php und die Verwaltung). */
+    public static function probe(): array
+    {
+        if (self::$transport) return ['ok' => true, 'detail' => 'test'];
+        if (!function_exists('curl_init')) return ['ok' => false, 'detail' => 'PHP-Erweiterung curl fehlt'];
+        $ch = curl_init(Config::ntfyServer() . '/v1/health');
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 8]);
+        $body = curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $err = curl_error($ch);
+        curl_close($ch);
+        if ($body === false) return ['ok' => false, 'detail' => $err ?: 'keine Verbindung'];
+        $ok = $code === 200 && str_contains((string) $body, 'true');
+        return ['ok' => $ok, 'detail' => "HTTP $code"];
+    }
+}

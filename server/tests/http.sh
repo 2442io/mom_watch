@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# HTTP-Rauchtest mit dem eingebauten PHP-Server (SQLite, ohne SSO und ohne echte Push-Dienste).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+TMP=$(mktemp -d)
+cat > "$TMP/.env" <<ENV
+APP_URL=http://127.0.0.1:8765
+DB_DRIVER=sqlite
+DB_PATH=$TMP/db.sqlite
+NTFY_SERVER=http://127.0.0.1:9/
+CRON_KEY=geheim
+ENV
+export MW_DATA_DIR=$TMP MW_ENV_FILE=$TMP/.env MW_TEST_SUB=sub-chris MW_TEST_NAME=Christoph
+php -S 127.0.0.1:8765 -t public public/index.php >"$TMP/server.log" 2>&1 &
+PID=$!
+trap 'kill $PID; rm -rf "$TMP"' EXIT
+sleep 1
+B=http://127.0.0.1:8765
+fail=0
+t() { if eval "$2"; then echo "  ✓ $1"; else echo "  ✗ $1"; fail=1; fi; }
+
+home=$(curl -s $B/)
+t "Startseite für Kinder" '[[ "$home" == *"niemand unterwegs"* ]]'
+csrf=$(curl -s $B/settings | grep -o 'name="csrf" value="[^"]*"' | head -1 | sed 's/.*value="//;s/"//')
+t "Einstellungen mit CSRF" '[[ -n "$csrf" ]]'
+loc=$(curl -s -o /dev/null -w '%{redirect_url}' -X POST -d "csrf=$csrf&do=add_mama&name=Mama&phone=%2B43664" $B/settings)
+code=$(echo "$loc" | sed 's/.*pair=//')
+t "Mama angelegt, Kopplungs-Code" '[[ ${#code} -eq 6 ]]'
+t "POST ohne CSRF abgelehnt" '[[ $(curl -s -o /dev/null -w "%{http_code}" -X POST -d "do=profile&name=X" $B/settings) == 400 ]]'
+tok=$(curl -s -X POST -H 'Content-Type: application/json' -d "{\"code\":\"$code\",\"device\":\"Samsung\"}" $B/api/pair | php -r 'echo json_decode(stream_get_contents(STDIN),true)["token"] ?? "";')
+t "App koppelt sich" '[[ ${#tok} -eq 64 ]]'
+t "API ohne Token: 401" '[[ $(curl -s -o /dev/null -w "%{http_code}" $B/api/state) == 401 ]]'
+st=$(curl -s -H "Authorization: Bearer $tok" -X POST -H 'Content-Type: application/json' -d '{"activity":"einkaufen","minutes":30,"lat":47.1,"lng":15.4}' $B/api/checkins)
+t "Check-in über API" '[[ "$st" == *"\"status\":\"active\""* ]]'
+t "Kinder sehen den Check-in" '[[ "$(curl -s $B/)" == *"Mama: Einkaufen"* ]]'
+cid=$(echo "$st" | php -r 'echo json_decode(stream_get_contents(STDIN),true)["checkin"]["id"];')
+st=$(curl -s -H "Authorization: Bearer $tok" -X POST -H 'Content-Type: application/json' -d '{"minutes":15}' $B/api/checkins/$cid/extend)
+t "Verlängern" '[[ "$st" == *"\"extensions\":1"* ]]'
+st=$(curl -s -H "Authorization: Bearer $tok" -X POST -H 'Content-Type: application/json' -d '{"reason":"Ruft Rettung (144)"}' $B/api/sos)
+t "SOS" '[[ "$st" == *"\"status\":\"sos\""* ]]'
+t "Alarm sichtbar für Kinder" '[[ "$(curl -s $B/)" == *"HILFE"* ]]'
+curl -s -o /dev/null -X POST -d "csrf=$csrf" $B/c/$cid/care
+t "Ich kümmere mich" '[[ "$(curl -s $B/)" == *"Christoph kümmert sich"* ]]'
+st=$(curl -s -H "Authorization: Bearer $tok" -X POST $B/api/checkins/$cid/finish)
+t "Bin zurück" '[[ "$st" == *"\"checkin\":null"* ]]'
+t "Cron ohne Schlüssel verboten" '[[ $(curl -s -o /dev/null -w "%{http_code}" $B/cron) == 403 ]]'
+t "Cron mit Schlüssel" '[[ "$(curl -s "$B/cron?key=geheim")" == *"\"ok\":true"* ]]'
+t "Health antwortet" '[[ "$(curl -s $B/health)" == *"\"version\""* ]]'
+t "Assets" '[[ $(curl -s -o /dev/null -w "%{http_code}" $B/assets/app.css) == 200 ]]'
+if grep -qiE "fatal|warning|deprecated" "$TMP/server.log"; then echo "  ✗ PHP-Fehler im Log:"; grep -iE "fatal|warning|deprecated" "$TMP/server.log" | head; fail=1; else echo "  ✓ keine PHP-Fehler im Log"; fi
+exit $fail

@@ -1,8 +1,7 @@
-name: Build & Deploy
+name: Build
 
 on:
   push:
-    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -14,20 +13,27 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  functions-test:
+  server-test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-      - run: npm install --no-audit --no-fund
-        working-directory: functions
-      - run: npm test
-        working-directory: functions
+      - name: PHP-Version und Erweiterungen
+        run: php -v && php -m | grep -iE "pdo_sqlite|curl|openssl|mbstring"
+      - name: Syntax
+        run: find server -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+      - name: Ablauf-Tests
+        run: php server/tests/run.php
+      - name: HTTP-Tests
+        run: bash server/tests/http.sh
 
   app:
     runs-on: ubuntu-latest
+    env:
+      SERVER_URL: ${{ vars.SERVER_URL || 'https://mom.2442.io' }}
+      FIREBASE_APP_ID: ${{ vars.FIREBASE_APP_ID }}
+      FIREBASE_API_KEY: ${{ vars.FIREBASE_API_KEY }}
+      FIREBASE_SENDER_ID: ${{ vars.FIREBASE_SENDER_ID }}
+      FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
     steps:
       - uses: actions/checkout@v7
 
@@ -41,12 +47,13 @@ jobs:
           channel: stable
           cache: true
 
-      # Plattform-Dateien (Gradle, Icons, index.html) passend zur Flutter-Version
-      # erzeugen. Vorhandene Dateien im Repo werden dabei nicht überschrieben.
+      # Gradle-Dateien, Icons usw. passend zur Flutter-Version erzeugen.
+      # Vorhandene Dateien im Repo werden dabei nicht überschrieben.
       - name: Generate platform scaffolding
         run: |
-          flutter create --org at.momwatch --project-name mom_watch --platforms android,web .
+          flutter create --org at.momwatch --project-name mom_watch --platforms android .
           python3 scripts/patch_android.py android/app/build.gradle.kts
+          python3 scripts/firebase_resources.py
           rm -f test/widget_test.dart
 
       - run: flutter pub get
@@ -54,68 +61,34 @@ jobs:
       - run: flutter test
 
       - name: Build Android APK
-        run: flutter build apk --release
-
-      - name: Build Web-App
-        run: flutter build web --release
-
-      - name: Collect outputs
-        run: |
-          mkdir -p out
-          cp build/app/outputs/flutter-apk/app-release.apk out/mom-watch.apk
-          cp out/mom-watch.apk build/web/mom-watch.apk
+        run: flutter build apk --release --dart-define=SERVER_URL=$SERVER_URL $PUSH_DEFINE
 
       - uses: actions/upload-artifact@v7
         with:
           name: mom-watch-apk
-          path: out/mom-watch.apk
+          path: build/app/outputs/flutter-apk/app-release.apk
 
+  server-zip:
+    # ZIP für die Weiche (/control) bzw. zum Hochladen per FTP – inklusive der aktuellen APK zum Herunterladen.
+    needs: [server-test, app]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: mom-watch-apk
+          path: apk
+      - name: Pack
+        run: |
+          V=v${{ github.run_number }}
+          mkdir -p dist/$V
+          cp -r server/. dist/$V/
+          rm -rf dist/$V/tests
+          cp apk/app-release.apk dist/$V/public/mom-watch.apk
+          sed -i "s/const MW_RELEASE = '\([^']*\)';/const MW_RELEASE = '\1 ($V)';/" dist/$V/src/bootstrap.php
+          (cd dist && zip -qr ../momwatch-$V.zip $V)
+          echo "ZIP=momwatch-$V.zip" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v7
         with:
-          name: web
-          path: build/web
-
-  deploy:
-    # Läuft erst, wenn das Secret FIREBASE_SERVICE_ACCOUNT gesetzt ist.
-    needs: [functions-test, app]
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    env:
-      SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-    steps:
-      - name: Check secret
-        id: check
-        run: |
-          if [ -z "$SA" ]; then
-            echo "::notice::FIREBASE_SERVICE_ACCOUNT ist nicht gesetzt, Deploy wird übersprungen."
-            echo "go=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "go=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - uses: actions/checkout@v7
-        if: steps.check.outputs.go == 'true'
-
-      - uses: actions/setup-node@v7
-        if: steps.check.outputs.go == 'true'
-        with:
-          node-version: 22
-
-      - uses: actions/download-artifact@v8
-        if: steps.check.outputs.go == 'true'
-        with:
-          name: web
-          path: build/web
-
-      - name: Deploy to Firebase
-        if: steps.check.outputs.go == 'true'
-        run: |
-          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
-          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
-          PROJECT=$(jq -r .project_id "$RUNNER_TEMP/sa.json")
-          (cd functions && npm install --no-audit --no-fund)
-          npx --yes firebase-tools@15 deploy \
-            --only hosting,functions,firestore \
-            --project "$PROJECT" --force --non-interactive
-          echo "### Web-App: https://$PROJECT.web.app" >> "$GITHUB_STEP_SUMMARY"
-          echo "### Android-APK: https://$PROJECT.web.app/mom-watch.apk" >> "$GITHUB_STEP_SUMMARY"
+          name: momwatch-server
+          path: ${{ env.ZIP }}

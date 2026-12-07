@@ -1,0 +1,20 @@
+# Mom Watch – Einstieg, wenn der Webspace auf public/ zeigt (gleiches Muster wie das SSO).
+Options -Indexes
+RewriteEngine On
+
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
+
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^(.*)$ index.php [QSA,L]
+
+<FilesMatch "\.(env|log|sql|md|json|pem|lock|sqlite)$">
+    Require all denied
+</FilesMatch>
+
+<IfModule mod_mime.c>
+    AddType application/vnd.android.package-archive .apk
+    AddType application/manifest+json .webmanifest
+</IfModule>
