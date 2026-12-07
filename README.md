@@ -48,15 +48,20 @@ lib/             Android-App (Flutter)
 
 ## Einrichtung
 
+### Downloads (immer die neueste Version)
+- **Android-App:** https://github.com/2442io/mom_watch/releases/latest/download/mom-watch.apk
+- **Server:** https://github.com/2442io/mom_watch/releases/latest/download/momwatch-server.zip
+
+Das Repo ist privat. Die Links funktionieren deshalb nur, wenn du bei GitHub angemeldet bist. Für Mamas Handy nimmst du den Link, den dir später deine eigene Seite anzeigt (`https://mom.2442.io/mom-watch.apk`, ohne Anmeldung).
+
 ### 1. Server (easyname)
-1. **Subdomain mit SSL anlegen**, z. B. `mom.2442.io`.
-2. **Datenbank:** Lege eine neue MySQL-Datenbank an. Die des SSO geht auch, weil alle Tabellen mit `mw_` beginnen.
-3. **Hochladen:** Lade die ZIP aus GitHub herunter (Actions › letzter Lauf › Artefakt `momwatch-server`).
-   - **Mit Weiche:** Lade die ZIP in `/control` hoch und teste sie auf T. Der Health-Check zeigt, ob PHP nach außen verbinden darf.
-   - **Ohne Weiche:** Entpacke sie, lade den Ordner `vNN` hoch und stelle den Webspace der Subdomain auf `…/vNN/public/` (oder auf `…/vNN/`).
-4. **Konfiguration:** Kopiere `config/env.example` nach `data/.env` (bzw. hinter der Weiche nach `env/<kanal>.env`) und fülle sie aus: `APP_URL`, die `DB_*`-Werte und ein langes Zufallswort für `CRON_KEY`.
-5. **Cron alle 5 Minuten:** `php /pfad/zu/momwatch/cron.php`. Optional richtest du zusätzlich cron-job.org ein (siehe oben).
-6. **Prüfen:** `https://mom.2442.io/health` muss `"ok":true` zeigen. `"outbound":false` heißt, dass PHP nicht nach außen darf. Dann beim Hoster ausgehende HTTPS-Verbindungen freischalten lassen.
+1. **Subdomain mit SSL anlegen**, z. B. `mom.2442.io`, und eine **MySQL-Datenbank** anlegen. Die des SSO geht auch, weil alle Tabellen mit `mw_` beginnen.
+2. **Server-ZIP hochladen:**
+   - **Mit Weiche:** Lade die ZIP in `/control` hoch.
+   - **Ohne Weiche:** Entpacke sie, lade den Ordner `vNN` hoch und stelle den Webspace der Subdomain auf `…/vNN/public/`.
+3. **Die Adresse im Browser öffnen.** Der **Einrichtungs-Assistent** prüft PHP, den Speicherordner und die Verbindung nach außen. Danach fragt er die Datenbank, die SSO-Adresse und den ntfy-Server ab, legt die Tabellen an und schreibt die `.env`, samt `CRON_KEY` und geheimem Schlüssel. Hinter der Weiche zeigt er den Inhalt der `.env` zum Kopieren an, falls er `env/<kanal>.env` nicht selbst schreiben darf.
+4. **Cron alle 5 Minuten:** `php /pfad/zu/momwatch/cron.php`. Optional richtest du [cron-job.org](https://cron-job.org) für jede Minute ein. Den Link zeigt die Seite unter Einstellungen › Technik.
+5. Unter **Einstellungen › Einrichtung** siehst du ab jetzt jederzeit, was noch fehlt: Cron, Firebase-Schlüssel, Mama gekoppelt.
 
 ### 2. Mit dem SSO verbinden
 1. Öffne `https://mom.2442.io/` und klicke auf **„Mit SSO verbinden“**. Im SSO vergleichst du den Prüfcode und klickst auf **Verbinden**. Die Zugangsdaten landen in `data/sso/` und überleben jedes Update.
