@@ -25,7 +25,9 @@ t() { if eval "$2"; then echo "  ✓ $1"; else echo "  ✗ $1"; fail=1; fi; }
 
 if [[ -n "${MW_TEST_MYSQL:-}" ]]; then
   t "Assistent erscheint ohne Konfiguration" '[[ "$(curl -s $B/)" == *"Mom Watch einrichten"* ]]'
-  r=$(curl -s -X POST --data-urlencode "APP_URL=$B" -d "DB_HOST=127.0.0.1&DB_PORT=3306&DB_NAME=momwatch&DB_USER=root&DB_PASS=root&DB_PREFIX=mw_&SSO_URL=https://sso.example.at" --data-urlencode "NTFY_SERVER=http://127.0.0.1:9/" $B/)
+  t "Assistent nur auf der Startseite (sonst 503)" '[[ $(curl -s -o /dev/null -w "%{http_code}" $B/api/state) == 503 && $(curl -s -o /dev/null -w "%{http_code}" $B/env/prod.env) == 503 ]]'
+  t "Assistent ohne Konfigurations-Schlüssel im HTML" '! curl -s $B/ | grep -qiE "DB_PASS|<\\?php"'
+  r=$(curl -s -X POST --data-urlencode "appurl=$B" -d "dbhost=127.0.0.1&dbport=3306&dbname=momwatch&dbuser=root&dbpw=root&dbprefix=mw_&ssourl=https://sso.example.at" --data-urlencode "ntfyserver=http://127.0.0.1:9/" $B/)
   t "Assistent richtet MySQL ein" '[[ "$r" == *"Eingerichtet"* && -f "$TMP/.env" ]]'
   sed -i 's/^CRON_KEY=.*/CRON_KEY="geheim"/' "$TMP/.env"
   t "Assistent danach gesperrt" '[[ "$(curl -s $B/)" != *"Mom Watch einrichten"* ]]'

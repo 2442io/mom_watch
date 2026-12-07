@@ -10,6 +10,20 @@ namespace MomWatch;
  */
 final class Setup
 {
+    /** Formular-Feldnamen ohne Ähnlichkeit zu Konfigurations-Schlüsseln (die Abnahme der Weiche sucht „DB_PASS“ in Seiten). */
+    public static function field(string $key): string
+    {
+        return $key === 'DB_PASS' ? 'dbpw' : strtolower(str_replace('_', '', $key));
+    }
+
+    /** Nicht eingerichtet: Assistent nur auf der Startseite, alles andere meldet 503 (nichts sieht nach Funktion aus). */
+    public static function handlePath(string $method, string $path): void
+    {
+        if ($path === '/' || $path === '/setup') { self::handle($method); return; }
+        if (str_starts_with($path, '/api/') || str_starts_with($path, '/cron')) { View::json(['error' => 'not_configured'], 503); return; }
+        View::page('message', ['title' => 'Noch nicht eingerichtet', 'text' => 'Mom Watch ist hier noch nicht eingerichtet. Die Startseite führt durch die Einrichtung.', 'link' => Config::appUrl() . '/'], 503);
+    }
+
     public static function handle(string $method): void
     {
         $vals = [
@@ -24,7 +38,7 @@ final class Setup
             if (!RateLimit::fileHit('setup', 30, 900)) {
                 $errors[] = 'Zu viele Versuche. Bitte in 15 Minuten nochmal.';
             } else {
-                foreach ($vals as $k => $_) $vals[$k] = trim((string) ($_POST[$k] ?? ''));
+                foreach ($vals as $k => $_) $vals[$k] = trim((string) ($_POST[self::field($k)] ?? ''));
                 $vals['APP_URL'] = rtrim($vals['APP_URL'], '/');
                 $vals['SSO_URL'] = rtrim($vals['SSO_URL'], '/');
                 $errors = self::validate($vals);

@@ -21,11 +21,13 @@ final class App
             if ($path === '/health') {
                 require_once MW_ROOT . '/health.php';
                 $h = \Health::check(false, false);
-                View::json(['ok' => $h['ok'], 'version' => $h['version'], 'configured' => Config::loaded(), 'outbound' => $h['outbound'] ?? null], $h['ok'] ? 200 : 503);
+                // Von außen (Monitoring, Live-Test): ohne Konfiguration nicht „ok“. Die Weiche selbst ruft Health::check direkt auf.
+                if (!Config::loaded()) { $h['ok'] = false; $h['errors'][] = 'Noch nicht eingerichtet: ' . basename(Paths::envFile()) . ' fehlt.'; }
+                View::json((Config::loaded() ? [] : ['errors' => $h['errors']]) + ['ok' => $h['ok'], 'version' => $h['version'], 'configured' => Config::loaded(), 'outbound' => $h['outbound'] ?? null], $h['ok'] ? 200 : 503);
                 return;
             }
             if (!Config::loaded()) {
-                Setup::handle($method);
+                Setup::handlePath($method, $path);
                 return;
             }
             self::autoMigrate();

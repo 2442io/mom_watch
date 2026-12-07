@@ -33,10 +33,11 @@ check() {
 h=$(check t)
 t "Erste Version: Health ok ohne Konfiguration (blockiert das Umschalten nicht)" '[[ "$h" == *"\"ok\":true"* && "$h" == *"Einrichtungs-Assistent"* ]]'
 t "Health meldet Versionsnummer = Ordner" '[[ "$h" == *"\"version\":\"$V\""* ]]'
-t "Monitoring /health ohne Konfiguration" '[[ "$(curl -s $B/health)" == *"\"configured\":false"* ]]'
+t "Monitoring /health ohne Konfiguration: nicht ok (503)" '[[ "$(curl -s $B/health)" == *"\"configured\":false"* && $(curl -s -o /dev/null -w "%{http_code}" $B/health) == 503 ]]'
+t "Ohne Konfiguration: andere Pfade 503, kein Assistent" '[[ $(curl -s -o /dev/null -w "%{http_code}" $B/env/prod.env) == 503 && "$(curl -s $B/api/state)" != *"einrichten"* ]]'
 t "Assistent erscheint auf Prod" '[[ "$(curl -s $B/)" == *"Mom Watch einrichten"* ]]'
 t "T ist privat (Zugangs-Link nötig)" '[[ $(curl -s -o /dev/null -w "%{http_code}" $B/t/) == 403 ]]'
-t "T: /health bleibt offen" '[[ $(curl -s -o /dev/null -w "%{http_code}" $B/t/health) == 200 ]]'
+t "T: /health bleibt offen" '[[ $(curl -s -o /dev/null -w "%{http_code}" $B/t/health) != 403 ]]'
 
 # Einrichtung wie durch den Assistenten (env/prod.env gilt für alle Kanäle)
 cat > env/prod.env <<ENV

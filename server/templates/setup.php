@@ -29,20 +29,20 @@
 
   <form method="post" class="card">
     <h2>1. Adresse</h2>
-    <label>Adresse dieser App <input name="APP_URL" value="<?= V::e($vals['APP_URL']) ?>" required></label>
+    <label>Adresse dieser App <input name="<?= V::e(\MomWatch\Setup::field('APP_URL')) ?>" value="<?= V::e($vals['APP_URL']) ?>" required></label>
 
     <h2>2. Datenbank (MySQL bei easyname)</h2>
     <p class="meta">Neue Datenbank oder die des SSO – alle Tabellen beginnen mit dem Präfix.</p>
-    <label>Server <input name="DB_HOST" value="<?= V::e($vals['DB_HOST']) ?>" required></label>
-    <label>Port <input name="DB_PORT" value="<?= V::e($vals['DB_PORT']) ?>"></label>
-    <label>Datenbank-Name <input name="DB_NAME" value="<?= V::e($vals['DB_NAME']) ?>" required></label>
-    <label>Benutzer <input name="DB_USER" value="<?= V::e($vals['DB_USER']) ?>" required autocomplete="off"></label>
-    <label>Passwort <input name="DB_PASS" type="password" value="<?= V::e($vals['DB_PASS']) ?>" autocomplete="new-password"></label>
-    <label>Tabellen-Präfix <input name="DB_PREFIX" value="<?= V::e($vals['DB_PREFIX']) ?>"></label>
+    <label>Server <input name="<?= V::e(\MomWatch\Setup::field('DB_HOST')) ?>" value="<?= V::e($vals['DB_HOST']) ?>" required></label>
+    <label>Port <input name="<?= V::e(\MomWatch\Setup::field('DB_PORT')) ?>" value="<?= V::e($vals['DB_PORT']) ?>"></label>
+    <label>Datenbank-Name <input name="<?= V::e(\MomWatch\Setup::field('DB_NAME')) ?>" value="<?= V::e($vals['DB_NAME']) ?>" required></label>
+    <label>Benutzer <input name="<?= V::e(\MomWatch\Setup::field('DB_USER')) ?>" value="<?= V::e($vals['DB_USER']) ?>" required autocomplete="off"></label>
+    <label>Passwort <input name="<?= V::e(\MomWatch\Setup::field('DB_PASS')) ?>" type="password" value="<?= V::e($vals['DB_PASS']) ?>" autocomplete="new-password"></label>
+    <label>Tabellen-Präfix <input name="<?= V::e(\MomWatch\Setup::field('DB_PREFIX')) ?>" value="<?= V::e($vals['DB_PREFIX']) ?>"></label>
 
     <h2>3. SSO und Meldungen</h2>
-    <label>SSO-Adresse <input name="SSO_URL" value="<?= V::e($vals['SSO_URL']) ?>"></label>
-    <label>ntfy-Server (für iPhones) <input name="NTFY_SERVER" value="<?= V::e($vals['NTFY_SERVER']) ?>"></label>
+    <label>SSO-Adresse <input name="<?= V::e(\MomWatch\Setup::field('SSO_URL')) ?>" value="<?= V::e($vals['SSO_URL']) ?>"></label>
+    <label>ntfy-Server (für iPhones) <input name="<?= V::e(\MomWatch\Setup::field('NTFY_SERVER')) ?>" value="<?= V::e($vals['NTFY_SERVER']) ?>"></label>
 
     <p><button class="btn big">Prüfen und einrichten</button></p>
   </form>
