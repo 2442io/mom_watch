@@ -15,6 +15,14 @@ concurrency:
 jobs:
   server-test:
     runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: momwatch
+        ports: ['3306:3306']
+        options: --health-cmd="mysqladmin ping -proot" --health-interval=5s --health-timeout=5s --health-retries=20
     steps:
       - uses: actions/checkout@v7
       - name: PHP-Version und Erweiterungen
@@ -23,8 +31,14 @@ jobs:
         run: find server -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
       - name: Ablauf-Tests
         run: php server/tests/run.php
-      - name: HTTP-Tests
+      - name: HTTP-Tests (SQLite)
         run: bash server/tests/http.sh
+      - name: HTTP-Tests mit MySQL über den Einrichtungs-Assistenten
+        env:
+          MW_TEST_MYSQL: '1'
+        run: |
+          for i in $(seq 1 30); do mysqladmin ping -h 127.0.0.1 -uroot -proot --silent && break; sleep 2; done
+          bash server/tests/http.sh
 
   app:
     runs-on: ubuntu-latest
@@ -92,3 +106,35 @@ jobs:
         with:
           name: momwatch-server
           path: ${{ env.ZIP }}
+
+  release:
+    # Feste Download-Links (nur main):
+    #   https://github.com/<owner>/<repo>/releases/latest/download/mom-watch.apk
+    #   https://github.com/<owner>/<repo>/releases/latest/download/momwatch-server.zip
+    needs: [server-zip]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: mom-watch-apk
+          path: apk
+      - uses: actions/download-artifact@v8
+        with:
+          name: momwatch-server
+          path: zip
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          N=${{ github.run_number }}
+          cp apk/app-release.apk mom-watch.apk
+          cp zip/*.zip momwatch-server.zip
+          PUSH="ohne Push (Firebase-Variablen fehlen)"
+          [ -n "${{ vars.FIREBASE_APP_ID }}" ] && PUSH="mit Push"
+          gh release create "build-$N" mom-watch.apk momwatch-server.zip \
+            --repo "${{ github.repository }}" --target "${{ github.sha }}" --latest \
+            --title "Mom Watch Build $N" \
+            --notes "Android-App ($PUSH) und Server-ZIP (Ordner v$N, für die Weiche oder per FTP). Commit ${{ github.sha }}"

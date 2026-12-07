@@ -130,6 +130,15 @@ final class Checkins
         return $n;
     }
 
+    /** Merkt sich, wann ein echter Cron zuletzt lief (für die Einrichtungs-Übersicht). */
+    public static function markCron(string $kind): void
+    {
+        $k = 'cron_' . $kind;
+        if (Db::update('kv', ['v' => (string) time()], 'k = ?', [$k]) === 0 && Db::value('SELECT v FROM {kv} WHERE k = ?', [$k]) === null) {
+            Db::insert('kv', ['k' => $k, 'v' => (string) time()]);
+        }
+    }
+
     public static function maybeTick(): void
     {
         try {

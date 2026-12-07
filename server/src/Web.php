@@ -39,11 +39,30 @@ final class Web
                 'fcm' => Fcm::account()['project_id'] ?? null,
                 'ok' => isset($_GET['ok']) ? (string) $_GET['ok'] : null,
                 'outbound' => $me['is_admin'] && isset($_GET['probe']) ? Notify::probe() : null,
+                'setupStatus' => $me['is_admin'] ? self::status() : [],
                 'log' => $me['is_admin'] ? Db::all('SELECT l.*, m.name FROM {notify_log} l LEFT JOIN {members} m ON m.id = l.member_id ORDER BY l.at DESC LIMIT 15') : [],
             ]);
             return;
         }
         View::page('message', ['title' => 'Nicht gefunden', 'text' => '', 'me' => $me], 404);
+    }
+
+    /** Einrichtungs-Übersicht für Verwalter: was ist erledigt, was fehlt noch? */
+    private static function status(): array
+    {
+        $cli = (int) (Db::value("SELECT v FROM {kv} WHERE k = 'cron_cli'") ?? 0);
+        $web = (int) (Db::value("SELECT v FROM {kv} WHERE k = 'cron_web'") ?? 0);
+        $mama = Db::one("SELECT m.id, COUNT(d.id) AS n FROM {members} m LEFT JOIN {devices} d ON d.member_id = m.id WHERE m.role = 'mama' GROUP BY m.id");
+        $since = static fn(int $t) => $t ? 'zuletzt ' . View::day($t) : 'noch nie';
+        return [
+            ['Server und Datenbank', true, ''],
+            ['Anmeldung über das SSO', true, ''],
+            ['Cron alle 5 Minuten (easyname)', $cli > time() - 900, $since($cli) . ' – Befehl: php ' . MW_ROOT . '/cron.php'],
+            ['Minuten-Timer über cron-job.org (optional)', $web > time() - 300, $since($web)],
+            ['Push an die Android-App (Firebase-Schlüssel)', Fcm::enabled(), 'unten unter „Push an die Android-App“ hochladen'],
+            ['Mama angelegt und Handy gekoppelt', $mama !== null && (int) $mama['n'] > 0, $mama ? 'Code erzeugen und in Mamas App eingeben' : 'unten „Mama hinzufügen“'],
+            ['App zum Herunterladen', is_file(MW_ROOT . '/public/mom-watch.apk'), 'APK fehlt in public/ – Server-ZIP aus dem Release verwenden'],
+        ];
     }
 
     private static function settingsAction(string $do, array $me): ?string

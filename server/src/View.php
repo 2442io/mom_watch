@@ -5,9 +5,9 @@ namespace MomWatch;
 
 final class View
 {
-    public static function page(string $template, array $vars = [], int $status = 200): void
+    public static function page(string $template, array $vars = [], int $httpStatus = 200): void
     {
-        http_response_code($status);
+        http_response_code($httpStatus);
         header('Content-Type: text/html; charset=utf-8');
         header('Cache-Control: no-store');
         $vars['title'] ??= 'Mom Watch';

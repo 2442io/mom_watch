@@ -3,6 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 TMP=$(mktemp -d)
+# Standard: SQLite. Mit MW_TEST_MYSQL=1 wird über den Einrichtungs-Assistenten mit MySQL eingerichtet (CI).
+if [[ -z "${MW_TEST_MYSQL:-}" ]]; then
 cat > "$TMP/.env" <<ENV
 APP_URL=http://127.0.0.1:8765
 DB_DRIVER=sqlite
@@ -10,6 +12,7 @@ DB_PATH=$TMP/db.sqlite
 NTFY_SERVER=http://127.0.0.1:9/
 CRON_KEY=geheim
 ENV
+fi
 export MW_DATA_DIR=$TMP MW_ENV_FILE=$TMP/.env MW_TEST_SUB=sub-chris MW_TEST_NAME=Christoph
 php -S 127.0.0.1:8765 -t public public/index.php >"$TMP/server.log" 2>&1 &
 PID=$!
@@ -19,6 +22,13 @@ B=http://127.0.0.1:8765
 fail=0
 t() { if eval "$2"; then echo "  ✓ $1"; else echo "  ✗ $1"; fail=1; fi; }
 
+if [[ -n "${MW_TEST_MYSQL:-}" ]]; then
+  t "Assistent erscheint ohne Konfiguration" '[[ "$(curl -s $B/)" == *"Mom Watch einrichten"* ]]'
+  r=$(curl -s -X POST --data-urlencode "APP_URL=$B" -d "DB_HOST=127.0.0.1&DB_PORT=3306&DB_NAME=momwatch&DB_USER=root&DB_PASS=root&DB_PREFIX=mw_&SSO_URL=https://sso.example.at" --data-urlencode "NTFY_SERVER=http://127.0.0.1:9/" $B/)
+  t "Assistent richtet MySQL ein" '[[ "$r" == *"Eingerichtet"* && -f "$TMP/.env" ]]'
+  sed -i 's/^CRON_KEY=.*/CRON_KEY="geheim"/' "$TMP/.env"
+  t "Assistent danach gesperrt" '[[ "$(curl -s $B/)" != *"Mom Watch einrichten"* ]]'
+fi
 home=$(curl -s $B/)
 t "Startseite für Kinder" '[[ "$home" == *"niemand unterwegs"* ]]'
 csrf=$(curl -s $B/settings | grep -o 'name="csrf" value="[^"]*"' | head -1 | sed 's/.*value="//;s/"//')

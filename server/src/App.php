@@ -19,8 +19,7 @@ final class App
 
         try {
             if (!Config::loaded()) {
-                View::page('message', ['title' => 'Noch nicht eingerichtet', 'text' =>
-                    'Es gibt noch keine Konfiguration (' . basename(Paths::envFile()) . '). Siehe Anleitung im README.']);
+                Setup::handle($method);
                 return;
             }
             self::autoMigrate();
@@ -34,7 +33,9 @@ final class App
             if ($path === '/cron') {
                 $key = Config::get('CRON_KEY');
                 if ($key === '' || !hash_equals($key, (string) ($_GET['key'] ?? ''))) { View::json(['error' => 'forbidden'], 403); return; }
-                View::json(['ok' => true, 'changed' => Checkins::tick()]);
+                $n = Checkins::tick();
+                Checkins::markCron('web');
+                View::json(['ok' => true, 'changed' => $n]);
                 return;
             }
             if (str_starts_with($path, '/api/')) {

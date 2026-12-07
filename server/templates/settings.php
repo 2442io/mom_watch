@@ -7,6 +7,17 @@ $host = (string) parse_url($server, PHP_URL_HOST);
 ?>
 <?php if ($ok): ?><p class="flash"><?= V::e($ok) ?></p><?php endif; ?>
 
+<?php if (!empty($setupStatus) && in_array(false, array_column($setupStatus, 1), true)): ?>
+  <section class="card">
+    <h2>Einrichtung</h2>
+    <ul class="history">
+      <?php foreach ($setupStatus as [$label, $ok, $hint]): ?>
+        <li><span><?= $ok ? '✅' : '⬜️' ?> <?= V::e($label) ?><?php if (!$ok && $hint !== ''): ?><small><?= V::e($hint) ?></small><?php endif; ?></span></li>
+      <?php endforeach; ?>
+    </ul>
+  </section>
+<?php endif; ?>
+
 <?php if ($pairCode): ?>
   <section class="card warn">
     <h2><?= $pairSelf ? 'Kopplungs-Code für dein Android-Handy' : 'Kopplungs-Code für Mamas Handy' ?></h2>
