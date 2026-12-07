@@ -1,0 +1,47 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isMember(fid) {
+      return signedIn() &&
+        exists(/databases/$(database)/documents/families/$(fid)/members/$(request.auth.uid));
+    }
+
+    // Beitritts-Codes: nur gezielt lesbar (kein Auflisten), anlegen beim Erstellen einer Familie.
+    match /joinCodes/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['familyId'])
+        && getAfter(/databases/$(database)/documents/families/$(request.resource.data.familyId)).data.createdBy == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /families/{fid} {
+      allow get: if isMember(fid);
+      allow list: if false;
+      allow create: if signedIn() && request.resource.data.createdBy == request.auth.uid;
+      allow update: if isMember(fid)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['code', 'ntfyTopic', 'createdBy']);
+      allow delete: if false;
+
+      match /members/{uid} {
+        allow read: if isMember(fid) || (signedIn() && request.auth.uid == uid);
+        // Beitreten: nur sich selbst, mit gültigem Code dieser Familie
+        // (oder als Ersteller der Familie).
+        allow create: if signedIn() && request.auth.uid == uid && (
+          getAfter(/databases/$(database)/documents/families/$(fid)).data.createdBy == request.auth.uid
+          || get(/databases/$(database)/documents/joinCodes/$(request.resource.data.joinCode)).data.familyId == fid
+        );
+        allow update: if signedIn() && request.auth.uid == uid;
+        allow delete: if signedIn() && request.auth.uid == uid;
+      }
+
+      match /checkins/{cid} {
+        allow read, create, update: if isMember(fid);
+        allow delete: if false;
+      }
+    }
+  }
+}
