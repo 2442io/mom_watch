@@ -34,10 +34,10 @@ if [[ -n "${MW_TEST_MYSQL:-}" ]]; then
 fi
 home=$(curl -s $B/)
 t "Startseite für Kinder" '[[ "$home" == *"niemand unterwegs"* ]]'
-csrf=$(curl -s $B/settings | grep -o 'name="csrf" value="[^"]*"' | head -1 | sed 's/.*value="//;s/"//')
+csrf=$(curl -s $B/familie | grep -o 'name="csrf" value="[^"]*"' | head -1 | sed 's/.*value="//;s/"//')
 t "Einstellungen mit CSRF" '[[ -n "$csrf" ]]'
 loc=$(curl -s -o /dev/null -w '%{redirect_url}' -X POST -d "csrf=$csrf&do=add_mama&name=Mama&phone=%2B43664" $B/settings)
-code=$(echo "$loc" | sed 's/.*pair=//')
+code=$(echo "$loc" | sed 's/.*pair=//;s/&.*//')
 t "Mama angelegt, Kopplungs-Code" '[[ ${#code} -eq 6 ]]'
 t "POST ohne CSRF abgelehnt" '[[ $(curl -s -o /dev/null -w "%{http_code}" -X POST -d "do=profile&name=X" $B/settings) == 400 ]]'
 tok=$(curl -s -X POST -H 'Content-Type: application/json' -d "{\"code\":\"$code\",\"device\":\"Samsung\"}" $B/api/pair | php -r 'echo json_decode(stream_get_contents(STDIN),true)["token"] ?? "";')
@@ -45,13 +45,13 @@ t "App koppelt sich" '[[ ${#tok} -eq 64 ]]'
 t "API ohne Token: 401" '[[ $(curl -s -o /dev/null -w "%{http_code}" $B/api/state) == 401 ]]'
 st=$(curl -s -H "Authorization: Bearer $tok" -X POST -H 'Content-Type: application/json' -d '{"activity":"einkaufen","minutes":30,"lat":47.1,"lng":15.4}' $B/api/checkins)
 t "Check-in über API" '[[ "$st" == *"\"status\":\"active\""* ]]'
-t "Kinder sehen den Check-in" '[[ "$(curl -s $B/)" == *"Mama: Einkaufen"* ]]'
+t "Kinder sehen den Check-in" '[[ "$(curl -s $B/)" == *"Mama ist unterwegs"* ]]'
 cid=$(echo "$st" | php -r 'echo json_decode(stream_get_contents(STDIN),true)["checkin"]["id"];')
 st=$(curl -s -H "Authorization: Bearer $tok" -X POST -H 'Content-Type: application/json' -d '{"minutes":15}' $B/api/checkins/$cid/extend)
 t "Verlängern" '[[ "$st" == *"\"extensions\":1"* ]]'
 st=$(curl -s -H "Authorization: Bearer $tok" -X POST -H 'Content-Type: application/json' -d '{"reason":"Ruft Rettung (144)"}' $B/api/sos)
 t "SOS" '[[ "$st" == *"\"status\":\"sos\""* ]]'
-t "Alarm sichtbar für Kinder" '[[ "$(curl -s $B/)" == *"HILFE"* ]]'
+t "Alarm sichtbar für Kinder" '[[ "$(curl -s $B/)" == *"Mama braucht Hilfe"* ]]'
 curl -s -o /dev/null -X POST -d "csrf=$csrf" $B/c/$cid/care
 t "Ich kümmere mich" '[[ "$(curl -s $B/)" == *"Christoph kümmert sich"* ]]'
 st=$(curl -s -H "Authorization: Bearer $tok" -X POST $B/api/checkins/$cid/finish)
@@ -63,6 +63,13 @@ t "Health antwortet" '[[ "$(curl -s $B/health)" == *"\"version\""* ]]'
 loc=$(curl -s -o /dev/null -w '%{redirect_url}' "$B/sso.php?sso=pair")
 t "SSO koppeln: Weiterleitung zur Kopplungsseite" '[[ "$loc" == "$B/sso.php" ]]'
 t "SSO koppeln: Prüfcode wird angezeigt" '[[ "$(curl -s $B/sso.php)" == *"Prüfcode"* ]]'
+for pg in / /einrichtung /handy /familie /system; do
+  t "Seite $pg" '[[ $(curl -s -o /dev/null -w "%{http_code}" $B$pg) == 200 ]]'
+done
+t "Alte Einstellungen leiten weiter" '[[ $(curl -s -o /dev/null -w "%{http_code}" $B/settings) == 303 ]]'
+t "Einrichtung: Mama-Handy erledigt" '[[ "$(curl -s $B/einrichtung)" == *"done"* ]]'
+r=$(curl -s -o /dev/null -w '%{redirect_url}' -X POST -d "csrf=$csrf&do=notify_ok" $B/handy)
+t "Test bestätigt" '[[ "$(curl -s $B/handy)" == *"Du bekommst die Alarme"* ]]'
 t "Assets" '[[ $(curl -s -o /dev/null -w "%{http_code}" $B/assets/app.css) == 200 ]]'
 if grep -qiE "fatal|warning|deprecated" "$TMP/server.log"; then echo "  ✗ PHP-Fehler im Log:"; grep -iE "fatal|warning|deprecated" "$TMP/server.log" | head; fail=1; else echo "  ✓ keine PHP-Fehler im Log"; fi
 exit $fail

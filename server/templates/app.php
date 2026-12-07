@@ -1,10 +1,11 @@
 <?php use MomWatch\View as V; ?>
-<section class="card">
-  <h1>Mom Watch</h1>
-  <p>Familien-Check-in: Mama meldet, wohin sie geht und wie lange. Kommt keine Rückmeldung, bekommen die Kinder einen Alarm mit Standort.</p>
-  <?php if ($apk): ?>
-    <p><a class="btn big" href="<?= V::url('/mom-watch.apk') ?>">Android-App herunterladen</a></p>
-    <p class="meta">Nach dem Installieren den Kopplungscode aus den Einstellungen eingeben.</p>
-  <?php endif; ?>
-  <p><a class="btn" href="<?= V::url('/') ?>">Anmelden (Kinder)</a></p>
+<section class="card" style="margin-top:24px">
+  <div class="hero"><div class="badge-ic"><img src="<?= V::url('/assets/icon.svg') ?>" alt="" width="40" height="40"></div>
+    <div><h2>Mom Watch</h2><p class="muted small">Familien-Check-in mit Alarm</p></div></div>
+  <p>Mama tippt vor dem Weggehen, wohin und wie lange. Kommt keine Rückmeldung, bekommen die Kinder einen Alarm mit Standort.</p>
+  <div class="stack">
+    <?php if ($apk): ?><a class="btn xl block" href="<?= V::url('/mom-watch.apk') ?>"><?= V::icon('download', 22) ?> Android-App laden</a><?php endif; ?>
+    <a class="btn quiet block" href="<?= V::url('/') ?>">Anmelden</a>
+  </div>
+  <?php if ($apk): ?><p class="muted small">Nach dem Installieren den 6-stelligen Code eingeben, den dir die Familie zeigt.</p><?php endif; ?>
 </section>

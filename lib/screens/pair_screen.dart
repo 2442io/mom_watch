@@ -48,8 +48,8 @@ class _PairScreenState extends State<PairScreen> {
           padding: const EdgeInsets.all(20),
           children: [
             const Text(
-              'Den Kopplungs-Code findest du in der Mom-Watch-Webseite unter '
-              'Einstellungen.',
+              'Den 6-stelligen Code zeigt die Mom-Watch-Webseite: '
+              'für dein Handy unter „Mein Handy“, für Mamas Handy unter „Familie“.',
               style: TextStyle(fontSize: 18),
             ),
             const SizedBox(height: 20),

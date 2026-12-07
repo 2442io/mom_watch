@@ -1,27 +1,42 @@
-<?php use MomWatch\View as V; ?>
+<?php use MomWatch\View as V;
+$tabs = [];
+if (!empty($me) && ($me['role'] ?? '') === 'kind') {
+    $tabs = [['home', '/', 'Übersicht', 'home'], ['phone', '/handy', 'Mein Handy', 'bell'], ['family', '/familie', 'Familie', 'users']];
+    if (!empty($me['is_admin'])) $tabs[] = ['system', '/system', 'System', 'sliders'];
+}
+$tab ??= '';
+?>
 <!doctype html>
 <html lang="de">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#2e7d32">
+<meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141513" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Mom Watch">
 <?php if (!empty($refresh)): ?><meta http-equiv="refresh" content="<?= (int) $refresh ?>"><?php endif; ?>
-<title><?= V::e($title) ?></title>
+<title><?= V::e($title === 'Mom Watch' ? 'Mom Watch' : $title . ' · Mom Watch') ?></title>
 <link rel="manifest" href="<?= V::url('/manifest.webmanifest') ?>">
 <link rel="icon" href="<?= V::url('/assets/icon.svg') ?>" type="image/svg+xml">
 <link rel="apple-touch-icon" href="<?= V::url('/assets/icon-192.png') ?>">
-<link rel="stylesheet" href="<?= V::url('/assets/app.css') ?>?v=<?= MW_RELEASE ?>">
+<link rel="stylesheet" href="<?= V::url('/assets/app.css') ?>?v=<?= V::e(MW_VERSION . MW_RELEASE) ?>">
 </head>
-<body>
+<body class="<?= $tabs ? 'has-tabs' : '' ?>">
 <header class="top">
-  <a class="brand" href="<?= V::url('/') ?>">👵 Mom Watch</a>
-  <?php if (!empty($me) && ($me['role'] ?? '') === 'kind'): ?>
-    <a class="gear" href="<?= V::url('/settings') ?>" aria-label="Einstellungen">⚙️</a>
-  <?php endif; ?>
+  <a class="brand" href="<?= V::url('/') ?>"><img src="<?= V::url('/assets/icon.svg') ?>" alt="" width="28" height="28"><span>Mom Watch</span></a>
+  <?php if (!empty($me['name']) && $tabs): ?><a class="me" href="<?= V::url('/handy') ?>" title="<?= V::e($me['name']) ?>"><?= V::initial($me['name']) ?></a><?php endif; ?>
 </header>
-<main><?= $content ?></main>
-<footer>Mom Watch <?= MW_RELEASE ?></footer>
+<main>
+  <?php if (!empty($ok)): ?><div class="toast" role="status"><?= V::icon('check-circle') ?><span><?= V::e($ok) ?></span></div><?php endif; ?>
+  <?= $content ?>
+</main>
+<?php if ($tabs): ?>
+<nav class="tabs" aria-label="Bereiche">
+  <?php foreach ($tabs as [$key, $href, $label, $icon]): ?>
+    <a href="<?= V::url($href) ?>"<?= $tab === $key ? ' aria-current="page"' : '' ?>><?= V::icon($icon, 22) ?><span><?= V::e($label) ?></span></a>
+  <?php endforeach; ?>
+</nav>
+<?php endif; ?>
 </body>
 </html>
