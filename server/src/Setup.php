@@ -39,6 +39,11 @@ final class Setup
 
     private static function detectedUrl(): string
     {
+        // Hinter der Weiche: Adresse von Prod vorschlagen (die Datei gilt für alle Kanäle, T/Q kennen ihre Adresse selbst)
+        if (($w = Paths::weicheUrl()) !== null) {
+            $ch = (string) Paths::channel();
+            return $ch !== 'prod' && str_ends_with($w, '/' . $ch) ? substr($w, 0, -strlen($ch) - 1) : $w;
+        }
         $host = strtolower((string) ($_SERVER['HTTP_HOST'] ?? 'localhost'));
         if (!preg_match('/^[a-z0-9.\-]+(:\d+)?$/', $host)) $host = 'localhost';
         $https = ($_SERVER['HTTPS'] ?? '') === 'on' || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
@@ -124,7 +129,7 @@ final class Setup
             '',
             'NTFY_SERVER=' . self::q($v['NTFY_SERVER'] ?: 'https://ntfy.sh'),
             '',
-            '# Für den Minuten-Timer über cron-job.org: ' . $v['APP_URL'] . '/cron?key=…',
+            '# Für den Minuten-Timer über cron-job.org: ' . $v['APP_URL'] . '/cron/<CRON_KEY>',
             'CRON_KEY=' . self::q(bin2hex(random_bytes(16))),
             'APP_SECRET=' . self::q(bin2hex(random_bytes(32))),
             '',

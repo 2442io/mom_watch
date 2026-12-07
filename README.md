@@ -19,6 +19,7 @@ server/          PHP-App (läuft wie das SSO auf easyname, hinter der Weiche ode
   migrations/    Datenbank (MySQL oder SQLite), Tabellen mit Präfix mw_
   health.php     Gesundheits-Check für die Weiche, prüft auch die Verbindung nach außen (ntfy)
   cron.php       Timer (Cron alle 5 Minuten)
+deploy/weiche/   Weiche 1.4.2 mit Mom-Watch-Profil (data/app.php) → momwatch-weiche.zip
   lib/sso-client.php   SSO-Kit (unverändert aus dem SSO v48)
 lib/             Android-App (Flutter)
 .github/workflows/build.yml   Tests, APK und Server-ZIP – nichts lokal zu installieren
@@ -50,21 +51,46 @@ lib/             Android-App (Flutter)
 
 ### Downloads (immer die neueste Version)
 - **Android-App:** https://github.com/2442io/mom_watch/releases/latest/download/mom-watch.apk
-- **Server:** https://github.com/2442io/mom_watch/releases/latest/download/momwatch-server.zip
+- **Server-Version (für /control):** https://github.com/2442io/mom_watch/releases/latest/download/momwatch-server.zip
+- **Weiche-Grundpaket (nur einmal):** https://github.com/2442io/mom_watch/releases/latest/download/momwatch-weiche.zip
 
-Das Repo ist privat. Die Links funktionieren deshalb nur, wenn du bei GitHub angemeldet bist. Für Mamas Handy nimmst du den Link, den dir später deine eigene Seite anzeigt (`https://mom.2442.io/mom-watch.apk`, ohne Anmeldung).
+Das Repo ist privat. Die Links funktionieren deshalb nur, wenn du bei GitHub angemeldet bist. Für Mamas Handy nimmst du den Link, den dir später deine eigene Seite anzeigt (`https://mom.2442.io/app`, ohne Anmeldung).
 
-### 1. Server (easyname)
-1. **Subdomain mit SSL anlegen**, z. B. `mom.2442.io`, und eine **MySQL-Datenbank** anlegen. Die des SSO geht auch, weil alle Tabellen mit `mw_` beginnen.
-2. **Server-ZIP hochladen:**
-   - **Mit Weiche:** Lade die ZIP in `/control` hoch.
-   - **Ohne Weiche:** Entpacke sie, lade den Ordner `vNN` hoch und stelle den Webspace der Subdomain auf `…/vNN/public/`.
-3. **Die Adresse im Browser öffnen.** Der **Einrichtungs-Assistent** prüft PHP, den Speicherordner und die Verbindung nach außen. Danach fragt er die Datenbank, die SSO-Adresse und den ntfy-Server ab, legt die Tabellen an und schreibt die `.env`, samt `CRON_KEY` und geheimem Schlüssel. Hinter der Weiche zeigt er den Inhalt der `.env` zum Kopieren an, falls er `env/<kanal>.env` nicht selbst schreiben darf.
-4. **Cron alle 5 Minuten:** `php /pfad/zu/momwatch/cron.php`. Optional richtest du [cron-job.org](https://cron-job.org) für jede Minute ein. Den Link zeigt die Seite unter Einstellungen › Technik.
-5. Unter **Einstellungen › Einrichtung** siehst du ab jetzt jederzeit, was noch fehlt: Cron, Firebase-Schlüssel, Mama gekoppelt.
+### 1. Server mit Weiche (easyname)
 
-### 2. Mit dem SSO verbinden
-1. Öffne `https://mom.2442.io/` und klicke auf **„Mit SSO verbinden“**. Im SSO vergleichst du den Prüfcode und klickst auf **Verbinden**. Die Zugangsdaten landen in `data/sso/` und überleben jedes Update.
+Wie beim SSO: Konfiguration, SSO-Kopplung, Firebase-Schlüssel und Datenbank gehören dem **Kanal** (T, Q, Prod), nicht der Version. Neue Versionen kommen nur noch als ZIP über `/control`.
+
+**Einmalig: Weiche aufsetzen**
+1. **Subdomain `mom.2442.io` mit SSL** und eine **MySQL-Datenbank** anlegen. Die des SSO geht auch, alle Tabellen beginnen mit `mw_` (T: `t_mw_`, Q: `q_mw_`).
+2. **`momwatch-weiche.zip` entpacken** und den Inhalt (inkl. `.htaccess` und `.user.ini`) in einen neuen Ordner hochladen, z. B. `/app/app24_prod/momwatch/`. Das Mom-Watch-Profil liegt schon in `data/app.php`.
+3. **Webspace-Pfad** von `mom.2442.io` auf genau diesen Ordner stellen (nicht auf einen Unterordner).
+4. `https://mom.2442.io/control` öffnen → Ersteinrichtung mit dem Schlüssel aus `data/install-key.txt` (per FTP öffnen), deine E-Mail als Admin, Notzugang-Passwort in den Passwort-Manager.
+5. Anmeldung an `/control` übers SSO: „Jetzt mit SSO koppeln“ → im SSO verbinden.
+
+**T – erste Version testen**
+1. `/control` → **Neue Version hochladen** → `momwatch-server.zip` (Ordner `vNN/` darin), Haken „danach direkt auf T aktivieren“. Abnahme-Ampel und Gesundheits-Check laufen; „noch nicht eingerichtet“ ist nur ein Hinweis.
+2. In der Kanal-Karte von T den **Zugangs-Link** öffnen (oder direkt aus /control heraus) → `https://mom.2442.io/t/`.
+3. Der **Einrichtungs-Assistent** erscheint: Datenbank eintragen, Rest passt. Er schreibt **`env/prod.env`** – diese eine Datei gilt für alle Kanäle, T und Q bekommen automatisch eigene Tabellen und eigenen Speicher.
+4. `https://mom.2442.io/t/sso.php` öffnen → **Mit SSO verbinden** (Kopplung je Kanal, landet in `shared/t/sso/`).
+5. Testen. Für Tests mit Handys (App-Serveradresse `https://mom.2442.io/t`) in /control bei T **„öffentlich“** einschalten – die App kann keinen Zugangs-Link öffnen. Push auf T braucht den Firebase-Schlüssel auch in T (Einstellungen › Push).
+6. In /control **Abnahme → Live-Test** für T.
+
+**Q – abnehmen**
+1. /control → **T → Q**. Kein neuer Assistent (nutzt `env/prod.env`, Tabellen `q_mw_…`).
+2. `https://mom.2442.io/q/sso.php` koppeln, kurz durchklicken, **Live-Test** für Q (muss grün/gelb sein, sonst sperrt die Weiche Prod).
+
+**Prod – live**
+1. /control → **Q → Prod**. Der Gesundheits-Check legt die Prod-Tabellen an.
+2. `https://mom.2442.io/sso.php` → mit SSO verbinden. Danach unter `https://mom.2442.io/` anmelden – wer zuerst kommt, wird Verwalter.
+3. **Cron alle 5 Minuten** (easyname): `php /app/app24_prod/momwatch/cron.php prod` (Pfad zeigt die Seite unter Einstellungen › Einrichtung). Optional cron-job.org jede Minute auf `https://mom.2442.io/cron/<CRON_KEY>` (steht in `env/prod.env` und unter Einstellungen › Technik).
+4. Firebase-Schlüssel hochladen, Mama anlegen, Handys koppeln (Abschnitte 3 und 4).
+
+**Updates:** neue `momwatch-server.zip` hochladen → T → Q → Prod. Zurück ist ein Klick („Zurück auf vNN“).
+
+**Ohne Weiche** (Einzelordner): ZIP entpacken, Ordner `vNN` hochladen, Webspace auf `…/vNN/public/` stellen, Adresse öffnen → Assistent schreibt `data/.env`. Cron: `php /pfad/zu/vNN/cron.php`.
+
+### 2. SSO-Zugang
+1. Gekoppelt wird je Kanal über `…/sso.php` (siehe oben). Im SSO vergleichst du den Prüfcode und klickst auf **Verbinden**.
 2. Stelle im SSO unter Verwaltung › Webseite › Einstellungen den Zugang auf **„Nur eingeladene Personen“**. Unter Zugriff hakst du dich und deine Brüder an.
 3. Wer sich als Erstes anmeldet, wird Verwalter. Weitere Verwalter legst du in der Webseite fest, oder über die SSO-Rolle `admin`.
 
@@ -89,6 +115,7 @@ Alles läuft in GitHub Actions. Lokal geht es, falls gewünscht, so:
 ```
 php server/tests/run.php      # Ablauf-Tests (SQLite, Push abgefangen)
 bash server/tests/http.sh     # HTTP-Tests mit dem eingebauten PHP-Server
+bash server/tests/weiche.sh   # hinter der echten Weiche: Health, Kanäle, Cron, Abnahme
 ```
 
 Die Android-App wird mit `android/app/mom-watch-release.jks` signiert. Der Schlüssel liegt im privaten Repo, damit sich Updates über die alte Version installieren lassen.

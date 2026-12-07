@@ -27,7 +27,8 @@ if (!class_exists('Health', false)) {
             }
 
             if (!Config::loaded()) {
-                $errors[] = 'Keine Konfiguration (' . basename(Paths::envFile()) . '). Vorlage: config/env.example';
+                // Kein Fehler: so kann die Weiche die erste Version aktivieren, danach erscheint der Einrichtungs-Assistent.
+                $warnings[] = 'Noch nicht eingerichtet (' . basename(Paths::envFile()) . ' fehlt) – beim ersten Aufruf erscheint der Einrichtungs-Assistent.';
             } else {
                 try {
                     if ($migrate) {
@@ -55,7 +56,8 @@ if (!class_exists('Health', false)) {
 
             return [
                 'ok'       => !$errors,
-                'version'  => MW_RELEASE,
+                'version'  => MW_VERSION,
+                'release'  => MW_RELEASE,
                 'php'      => PHP_VERSION,
                 'channel'  => Paths::channel(),
                 'errors'   => $errors,

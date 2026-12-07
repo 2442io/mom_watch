@@ -135,7 +135,7 @@ $host = (string) parse_url($server, PHP_URL_HOST);
   <p><a class="btn ghost small" href="<?= V::url('/settings?probe=1') ?>">Verbindung zu ntfy prüfen</a>
     <?php if ($outbound): ?><b><?= $outbound['ok'] ? '✅ ok' : '❌ ' . V::e($outbound['detail']) ?></b><?php endif; ?></p>
   <?php if (Config::get('CRON_KEY') !== ''): ?>
-    <p class="meta">Minuten-Timer für cron-job.org:<br><code><?= V::e(Config::appUrl() . '/cron?key=' . Config::get('CRON_KEY')) ?></code></p>
+    <p class="meta">Minuten-Timer für cron-job.org:<br><code><?= V::e(Config::appUrl() . '/cron/' . Config::get('CRON_KEY')) ?></code></p>
   <?php endif; ?>
   <?php if ($log): ?>
     <details><summary>Letzte Meldungen</summary>

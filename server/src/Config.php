@@ -41,7 +41,15 @@ final class Config
         return $v === '' ? $default : (int) $v;
     }
 
-    public static function appUrl(): string { return rtrim(self::get('APP_URL', 'http://localhost:8080'), '/'); }
+    public static function appUrl(): string
+    {
+        // Hinter der Weiche kennt die Weiche die echte Adresse des Kanals (z. B. …/t); auf der Kommandozeile die gemerkte.
+        if (Paths::weiche()) {
+            $u = PHP_SAPI === 'cli' ? Paths::rememberedUrl() : Paths::weicheUrl();
+            if ($u !== null) return rtrim($u, '/');
+        }
+        return rtrim(self::get('APP_URL', 'http://localhost:8080'), '/');
+    }
 
     public static function ntfyServer(): string { return rtrim(self::get('NTFY_SERVER', 'https://ntfy.sh'), '/'); }
 

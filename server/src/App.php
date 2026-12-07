@@ -7,32 +7,38 @@ final class App
 {
     public static function run(): void
     {
-        header('X-Content-Type-Options: nosniff');
-        header('Referrer-Policy: same-origin');
-        header('X-MW-Version: ' . MW_RELEASE);
+        self::securityHeaders();
 
         $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
         $path = self::path();
+        if (Paths::weiche() && PHP_SAPI !== 'cli' && ($w = Paths::weicheUrl()) !== null) Paths::rememberUrl($w);
 
         // Webspace zeigt auf den Code-Ordner statt auf public/: Dateien aus public/ selbst ausliefern.
         if (self::servePublic($path)) return;
 
         try {
+            // Für Monitoring und die Weiche: auch vor der Einrichtung erreichbar (meldet dann nur eine Warnung)
+            if ($path === '/health') {
+                require_once MW_ROOT . '/health.php';
+                $h = \Health::check(false, false);
+                View::json(['ok' => $h['ok'], 'version' => $h['version'], 'configured' => Config::loaded(), 'outbound' => $h['outbound'] ?? null], $h['ok'] ? 200 : 503);
+                return;
+            }
             if (!Config::loaded()) {
                 Setup::handle($method);
                 return;
             }
             self::autoMigrate();
 
-            if ($path === '/health') {
-                require_once MW_ROOT . '/health.php';
-                $h = \Health::check(false, false);
-                View::json(['ok' => $h['ok'], 'version' => $h['version'], 'outbound' => $h['outbound'] ?? null], $h['ok'] ? 200 : 503);
+            if ($path === '/app') {
+                View::page('app', ['title' => 'Mom Watch', 'apk' => self::apkFile() !== null]);
                 return;
             }
-            if ($path === '/cron') {
+            // Web-Timer: /cron?key=… oder /cron/… (der zweite läuft hinter der Weiche auch im Wartungsmodus und auf T/Q)
+            if ($path === '/cron' || str_starts_with($path, '/cron/')) {
                 $key = Config::get('CRON_KEY');
-                if ($key === '' || !hash_equals($key, (string) ($_GET['key'] ?? ''))) { View::json(['error' => 'forbidden'], 403); return; }
+                $given = $path === '/cron' ? (string) ($_GET['key'] ?? '') : substr($path, 6);
+                if ($key === '' || !hash_equals($key, $given)) { View::json(['error' => 'forbidden'], 403); return; }
                 $n = Checkins::tick();
                 Checkins::markCron('web');
                 View::json(['ok' => true, 'changed' => $n]);
@@ -62,6 +68,25 @@ final class App
         }
     }
 
+    private static function securityHeaders(): void
+    {
+        header('X-Content-Type-Options: nosniff');
+        header('Referrer-Policy: same-origin');
+        header('X-Frame-Options: DENY');
+        header("Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; form-action 'self' https:; object-src 'none'");
+        header('Cross-Origin-Opener-Policy: same-origin');
+        $https = ($_SERVER['HTTPS'] ?? '') === 'on' || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
+        if ($https) header('Strict-Transport-Security: max-age=31536000');
+        header_remove('X-Powered-By');
+    }
+
+    /** Die Android-App (liegt im Paket unter public/). */
+    public static function apkFile(): ?string
+    {
+        $f = MW_ROOT . '/public/mom-watch.apk';
+        return is_file($f) ? $f : null;
+    }
+
     private static function servePublic(string $path): bool
     {
         if ($path === '/sso.php') {
@@ -82,7 +107,8 @@ final class App
     public static function path(): string
     {
         $uri = (string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH);
-        $base = rtrim((string) parse_url(Config::appUrl(), PHP_URL_PATH), '/');
+        $base = Paths::base() ?? (string) parse_url(Config::appUrl(), PHP_URL_PATH);
+        $base = rtrim($base, '/');
         if ($base !== '' && str_starts_with($uri, $base)) $uri = substr($uri, strlen($base));
         $uri = '/' . trim($uri, '/');
         return $uri === '/index.php' ? '/' : $uri;

@@ -33,6 +33,8 @@ jobs:
         run: php server/tests/run.php
       - name: HTTP-Tests (SQLite)
         run: bash server/tests/http.sh
+      - name: Hinter der Weiche (Health vor dem Umschalten, Kanäle, Cron, Abnahme)
+        run: bash server/tests/weiche.sh
       - name: HTTP-Tests mit MySQL über den Einrichtungs-Assistenten
         env:
           MW_TEST_MYSQL: '1'
@@ -100,17 +102,24 @@ jobs:
           rm -rf dist/$V/tests
           cp apk/app-release.apk dist/$V/public/mom-watch.apk
           sed -i "s/const MW_RELEASE = '\([^']*\)';/const MW_RELEASE = '\1 ($V)';/" dist/$V/src/bootstrap.php
+          sed -i "s/define('MW_VERSION', 'v0')/define('MW_VERSION', '$V')/" dist/$V/src/bootstrap.php
+          grep -q "define('MW_VERSION', '$V')" dist/$V/src/bootstrap.php
           (cd dist && zip -qr ../momwatch-$V.zip $V)
+          # Weiche-Grundpaket (einmalig hochladen): Weiche 1.4.2 + Mom-Watch-Profil
+          (cd deploy/weiche && zip -qr ../../momwatch-weiche.zip . -x '*.DS_Store')
           echo "ZIP=momwatch-$V.zip" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v7
         with:
           name: momwatch-server
-          path: ${{ env.ZIP }}
+          path: |
+            ${{ env.ZIP }}
+            momwatch-weiche.zip
 
   release:
     # Feste Download-Links (nur main):
     #   https://github.com/<owner>/<repo>/releases/latest/download/mom-watch.apk
     #   https://github.com/<owner>/<repo>/releases/latest/download/momwatch-server.zip
+    #   https://github.com/<owner>/<repo>/releases/latest/download/momwatch-weiche.zip
     needs: [server-zip]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
@@ -131,10 +140,11 @@ jobs:
         run: |
           N=${{ github.run_number }}
           cp apk/app-release.apk mom-watch.apk
-          cp zip/*.zip momwatch-server.zip
+          cp zip/momwatch-v*.zip momwatch-server.zip
+          cp zip/momwatch-weiche.zip momwatch-weiche.zip
           PUSH="ohne Push (Firebase-Variablen fehlen)"
           [ -n "${{ vars.FIREBASE_APP_ID }}" ] && PUSH="mit Push"
-          gh release create "build-$N" mom-watch.apk momwatch-server.zip \
+          gh release create "build-$N" mom-watch.apk momwatch-server.zip momwatch-weiche.zip \
             --repo "${{ github.repository }}" --target "${{ github.sha }}" --latest \
             --title "Mom Watch Build $N" \
-            --notes "Android-App ($PUSH) und Server-ZIP (Ordner v$N, für die Weiche oder per FTP). Commit ${{ github.sha }}"
+            --notes "Android-App ($PUSH), Server-Version v$N (momwatch-server.zip, in /control der Weiche hochladen) und Weiche-Grundpaket (momwatch-weiche.zip, nur einmal). Commit ${{ github.sha }}"

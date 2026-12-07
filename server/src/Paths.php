@@ -49,8 +49,40 @@ final class Paths
     {
         $override = getenv('MW_ENV_FILE');
         if ($override) return $override;
-        if (self::weiche()) return (string) self::weicheConst('ENV_FILE');
+        if (self::weiche()) {
+            // Wie beim SSO: T und Q ohne eigene Datei nutzen env/prod.env mit (eigene Tabellen t_mw_/q_mw_ kommen automatisch).
+            // Der Einrichtungs-Assistent schreibt deshalb env/prod.env – auch wenn er zuerst auf T läuft.
+            $own = (string) self::weicheConst('ENV_FILE');
+            $prod = dirname($own) . '/prod.env';
+            return is_file($own) ? $own : $prod;
+        }
         return self::dataDir() . '/.env';
+    }
+
+    /** Pfad-Anteil des Kanals hinter der Weiche ('' oder z. B. '/t'). */
+    public static function base(): ?string
+    {
+        return self::weicheConst('BASE');
+    }
+
+    /** Adresse der App, wie die Weiche sie für diese Anfrage kennt (ohne / am Ende). */
+    public static function weicheUrl(): ?string
+    {
+        $sso = self::weicheConst('SSO_URL');
+        return $sso !== null && str_ends_with($sso, '/sso.php') ? substr($sso, 0, -8) : null;
+    }
+
+    /** Merkt sich die echte Adresse des Kanals (für den Cron auf der Kommandozeile, der sie nicht kennt). */
+    public static function rememberUrl(string $url): void
+    {
+        $f = self::data('app-url.txt');
+        if (@file_get_contents($f) !== $url && self::ensureDataDir()) @file_put_contents($f, $url);
+    }
+
+    public static function rememberedUrl(): ?string
+    {
+        $u = trim((string) @file_get_contents(self::data('app-url.txt')));
+        return preg_match('#^https?://#', $u) ? $u : null;
     }
 
     public static function data(string $sub = ''): string

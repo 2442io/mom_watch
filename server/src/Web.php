@@ -57,11 +57,11 @@ final class Web
         return [
             ['Server und Datenbank', true, ''],
             ['Anmeldung über das SSO', true, ''],
-            ['Cron alle 5 Minuten (easyname)', $cli > time() - 900, $since($cli) . ' – Befehl: php ' . MW_ROOT . '/cron.php'],
+            ['Cron alle 5 Minuten (easyname)', $cli > time() - 900, $since($cli) . ' – Befehl: ' . (defined('MW_CRON_CLI') ? (string) MW_CRON_CLI : 'php ' . MW_ROOT . '/cron.php')],
             ['Minuten-Timer über cron-job.org (optional)', $web > time() - 300, $since($web)],
             ['Push an die Android-App (Firebase-Schlüssel)', Fcm::enabled(), 'unten unter „Push an die Android-App“ hochladen'],
             ['Mama angelegt und Handy gekoppelt', $mama !== null && (int) $mama['n'] > 0, $mama ? 'Code erzeugen und in Mamas App eingeben' : 'unten „Mama hinzufügen“'],
-            ['App zum Herunterladen', is_file(MW_ROOT . '/public/mom-watch.apk'), 'APK fehlt in public/ – Server-ZIP aus dem Release verwenden'],
+            ['App zum Herunterladen', App::apkFile() !== null, 'APK fehlt in public/ – Server-ZIP aus dem Release verwenden'],
         ];
     }
 

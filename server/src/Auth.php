@@ -23,9 +23,15 @@ final class Auth
             $v = Config::get($k);
             if ($v !== '' && getenv($k) === false) putenv("$k=$v");
         }
-        require_once MW_ROOT . '/lib/sso-client.php';
         Paths::ensureDataDir();
-        \Sso::$stateDir = Paths::data('sso');
+        if (Paths::weiche() && defined('MW_SSO_FILE') && defined('MW_SSO_STATE')) {
+            // Hinter der Weiche: deren Kit und Kopplung je Kanal (dieselbe, die /sso.php der Weiche benutzt)
+            require_once (string) MW_SSO_FILE;
+            \Sso::$stateDir = (string) MW_SSO_STATE;
+        } else {
+            require_once MW_ROOT . '/lib/sso-client.php';
+            \Sso::$stateDir = Paths::data('sso');
+        }
         \Sso::$kitUrl = Config::appUrl() . '/sso.php';
     }
 
