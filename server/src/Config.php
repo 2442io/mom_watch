@@ -48,7 +48,10 @@ final class Config
             $u = PHP_SAPI === 'cli' ? Paths::rememberedUrl() : Paths::weicheUrl();
             if ($u !== null) return rtrim($u, '/');
         }
-        return rtrim(self::get('APP_URL', 'http://localhost:8080'), '/');
+        $u = self::get('APP_URL');
+        // Noch nicht eingerichtet: Adresse aus der Anfrage (z. B. für die SSO-Kopplung vor dem Assistenten)
+        if ($u === '') $u = PHP_SAPI === 'cli' ? 'http://localhost:8080' : Setup::detectedUrl();
+        return rtrim($u, '/');
     }
 
     public static function ntfyServer(): string { return rtrim(self::get('NTFY_SERVER', 'https://ntfy.sh'), '/'); }

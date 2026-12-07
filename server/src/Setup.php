@@ -37,7 +37,7 @@ final class Setup
             'envFile' => Paths::envFile(), 'title' => 'Mom Watch einrichten']);
     }
 
-    private static function detectedUrl(): string
+    public static function detectedUrl(): string
     {
         // Hinter der Weiche: Adresse von Prod vorschlagen (die Datei gilt für alle Kanäle, T/Q kennen ihre Adresse selbst)
         if (($w = Paths::weicheUrl()) !== null) {

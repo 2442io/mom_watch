@@ -11,6 +11,7 @@ DB_DRIVER=sqlite
 DB_PATH=$TMP/db.sqlite
 NTFY_SERVER=http://127.0.0.1:9/
 CRON_KEY=geheim
+SSO_URL=https://sso.example.at
 ENV
 fi
 export MW_DATA_DIR=$TMP MW_ENV_FILE=$TMP/.env MW_TEST_SUB=sub-chris MW_TEST_NAME=Christoph
@@ -56,6 +57,10 @@ t "Bin zurück" '[[ "$st" == *"\"checkin\":null"* ]]'
 t "Cron ohne Schlüssel verboten" '[[ $(curl -s -o /dev/null -w "%{http_code}" $B/cron) == 403 ]]'
 t "Cron mit Schlüssel" '[[ "$(curl -s "$B/cron?key=geheim")" == *"\"ok\":true"* ]]'
 t "Health antwortet" '[[ "$(curl -s $B/health)" == *"\"version\""* ]]'
+# SSO-Kopplung: nach „Mit SSO verbinden“ muss der Prüfcode erscheinen (nicht wieder dieselbe Seite)
+loc=$(curl -s -o /dev/null -w '%{redirect_url}' "$B/sso.php?sso=pair")
+t "SSO koppeln: Weiterleitung zur Kopplungsseite" '[[ "$loc" == "$B/sso.php" ]]'
+t "SSO koppeln: Prüfcode wird angezeigt" '[[ "$(curl -s $B/sso.php)" == *"Prüfcode"* ]]'
 t "Assets" '[[ $(curl -s -o /dev/null -w "%{http_code}" $B/assets/app.css) == 200 ]]'
 if grep -qiE "fatal|warning|deprecated" "$TMP/server.log"; then echo "  ✗ PHP-Fehler im Log:"; grep -iE "fatal|warning|deprecated" "$TMP/server.log" | head; fail=1; else echo "  ✓ keine PHP-Fehler im Log"; fi
 exit $fail
