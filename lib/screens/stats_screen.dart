@@ -84,7 +84,7 @@ class _StatsScreenState extends State<StatsScreen> {
               ]),
             ],
             const SizedBox(height: 12),
-            if (_error != null) Card(child: ListTile(leading: const Icon(Icons.error_outline), title: Text(_error!))),
+            if (_error != null) Card(child: ListTile(leading: const Icon(Icons.error_outline_rounded), title: Text(_error!))),
             if (s == null && _error == null) const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())),
             if (s != null && (t['trips'] ?? 0) == 0)
               const Card(

@@ -3,8 +3,8 @@
   "short_name": "Mom Watch",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#2e7d32",
+  "background_color": "#f6f4ef",
+  "theme_color": "#1e6b52",
   "lang": "de",
   "icons": [
     {"src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png"},

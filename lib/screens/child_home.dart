@@ -7,12 +7,11 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/api.dart';
 import '../services/models.dart';
 import 'emergency_screen.dart';
-import 'settings_screen.dart';
 import 'trip_new_screen.dart';
 import 'networks_screen.dart';
 import 'trip_progress.dart';
-import 'stats_screen.dart';
 import 'motion.dart';
+import 'palette.dart';
 import '../services/updater.dart';
 import '../services/notification_service.dart';
 
@@ -133,31 +132,12 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
       floatingActionButton: s == null || s.checkin != null || s.networks.isEmpty
           ? null
           : FloatingActionButton.extended(
-              icon: const Icon(Icons.hiking),
+              icon: const Icon(Icons.hiking_rounded),
               label: const Text('Ich bin unterwegs'),
               onPressed: () => _newTrip(s),
             ),
       appBar: AppBar(
-        title: const Text('Mom Watch'),
-        actions: [
-          IconButton(
-            tooltip: 'Statistik',
-            icon: const Icon(Icons.insights),
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StatsScreen())),
-          ),
-          IconButton(
-            tooltip: 'Netzwerke',
-            icon: const Icon(Icons.groups),
-            onPressed: _openNetworks,
-          ),
-          IconButton(
-            icon: const Icon(Icons.settings),
-            onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                    builder: (_) => SettingsScreen(onUnpair: widget.onUnpair))),
-          ),
-        ],
+        title: Text(s == null || s.myName.isEmpty ? 'Mom Watch' : 'Hallo ${s.myName.split(' ').first}'),
       ),
       body: s == null
           ? Center(
@@ -171,7 +151,7 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
                 children: [
                   if (_error != null)
                     Card(
-                        color: Colors.amber.shade100,
+                        color: Pal.of(context).warnSoft,
                         child: Padding(
                             padding: const EdgeInsets.all(12),
                             child: Text('⚠️ $_error'))),
@@ -194,13 +174,13 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
                               'oder nimm eine Einladung an.'),
                           const SizedBox(height: 12),
                           FilledButton.icon(
-                            icon: const Icon(Icons.group_add),
+                            icon: const Icon(Icons.group_add_rounded),
                             label: const Text('Netzwerk anlegen'),
                             onPressed: _openNetworks,
                           ),
                           const SizedBox(height: 8),
                           OutlinedButton.icon(
-                            icon: const Icon(Icons.mark_email_read),
+                            icon: const Icon(Icons.mark_email_read_rounded),
                             label: const Text('Einladung annehmen'),
                             onPressed: () async {
                               if (await acceptInviteDialog(context)) _refresh();
@@ -270,11 +250,11 @@ class _OpenCard extends StatelessWidget {
     final iAcked = c.acks.any((x) => x.id == myId);
 
     final (Color color, String status) = switch (c.status) {
-      'sos' => (Colors.red.shade100, '🆘 HILFE: ${c.sosReason ?? 'Notfall'}'),
-      'escalated' => (Colors.red.shade100, '🚨 Keine Rückmeldung seit ${t.format(c.deadline)}!'),
-      'due' => (Colors.orange.shade100, '⏰ Zeit um – Alarm ans Netzwerk in ${_mmss(c.escalateAt)}'),
+      'sos' => (Pal.of(context).dangerSoft, '🆘 HILFE: ${c.sosReason ?? 'Notfall'}'),
+      'escalated' => (Pal.of(context).dangerSoft, '🚨 Keine Rückmeldung seit ${t.format(c.deadline)}!'),
+      'due' => (Pal.of(context).warnSoft, '⏰ Zeit um – Alarm ans Netzwerk in ${_mmss(c.escalateAt)}'),
       _ => (
-          Colors.green.shade50,
+          Pal.of(context).okSoft,
           left >= 0
               ? 'Zurück bis ca. ${t.format(c.deadline)} (noch $left Min.)'
               : 'Zeit gerade abgelaufen'
@@ -316,32 +296,32 @@ class _OpenCard extends StatelessWidget {
             Wrap(spacing: 8, runSpacing: 8, children: [
               if (c.acks.isEmpty && !iAcked)
                 FilledButton.icon(
-                    icon: const Icon(Icons.thumb_up),
+                    icon: const Icon(Icons.thumb_up_rounded),
                     label: const Text('Gesehen'),
                     onPressed: onAck),
               if (c.isAlarm && c.handledBy == null)
                 FilledButton.icon(
-                  style: FilledButton.styleFrom(backgroundColor: Colors.red),
-                  icon: const Icon(Icons.directions_run),
+                  style: FilledButton.styleFrom(backgroundColor: Pal.of(context).danger, foregroundColor: Colors.white),
+                  icon: const Icon(Icons.directions_run_rounded),
                   label: const Text('Ich kümmere mich'),
                   onPressed: onCare,
                 ),
               if (c.travelerPhone.isNotEmpty)
                 OutlinedButton.icon(
-                  icon: const Icon(Icons.call),
+                  icon: const Icon(Icons.call_rounded),
                   label: Text('${c.traveler} anrufen'),
                   onPressed: () => callNumber(c.travelerPhone),
                 ),
               if (c.link != null && c.link!.isNotEmpty)
                 OutlinedButton.icon(
-                  icon: const Icon(Icons.route),
+                  icon: const Icon(Icons.route_rounded),
                   label: const Text('Tour'),
                   onPressed: () => launchUrl(Uri.parse(c.link!),
                       mode: LaunchMode.externalApplication),
                 ),
               if (c.mapUrl != null)
                 OutlinedButton.icon(
-                  icon: const Icon(Icons.map),
+                  icon: const Icon(Icons.map_rounded),
                   label: const Text('Karte'),
                   onPressed: () => launchUrl(Uri.parse(c.mapUrl!),
                       mode: LaunchMode.externalApplication),
@@ -404,7 +384,7 @@ class _MyTripCard extends StatelessWidget {
     final soon = left <= 15;
     final acked = c.acks.map((x) => x.name).join(', ');
     return Card(
-      color: c.isAlarm || soon ? Colors.orange.shade100 : Colors.green.shade50,
+      color: c.isAlarm || soon ? Pal.of(context).warnSoft : Pal.of(context).okSoft,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -421,7 +401,7 @@ class _MyTripCard extends StatelessWidget {
           Pressable(
             child: FilledButton.icon(
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
-              icon: const Icon(Icons.home),
+              icon: const Icon(Icons.home_rounded),
               label: const Text('Bin zurück', style: TextStyle(fontSize: 20)),
               onPressed: onFinish,
             ),
@@ -430,13 +410,13 @@ class _MyTripCard extends StatelessWidget {
           Row(children: [
             Expanded(
                 child: OutlinedButton.icon(
-                    icon: const Icon(Icons.more_time),
+                    icon: const Icon(Icons.more_time_rounded),
                     label: const Text('Verlängern'),
                     onPressed: onExtend)),
             const SizedBox(width: 8),
             Expanded(
                 child: OutlinedButton.icon(
-                    icon: const Icon(Icons.close),
+                    icon: const Icon(Icons.close_rounded),
                     label: const Text('Abbrechen'),
                     onPressed: onCancel)),
           ]),

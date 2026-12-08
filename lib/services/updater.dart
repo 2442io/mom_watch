@@ -74,7 +74,7 @@ class UpdateBanner extends StatelessWidget {
     return Card(
       color: Theme.of(context).colorScheme.primaryContainer,
       child: ListTile(
-        leading: const Icon(Icons.system_update, size: 32),
+        leading: const Icon(Icons.system_update_rounded, size: 32),
         title: const Text('Neue Version verfügbar'),
         subtitle: Text('${versionLabel(u!.release, u.build)} · du hast $appVersionLabel'),
         trailing: FilledButton(onPressed: () => installUpdate(context, u), child: const Text('Installieren')),

@@ -80,12 +80,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           if (!mama) ...[
             ListTile(
-              leading: const Icon(Icons.person),
+              leading: const Icon(Icons.person_rounded),
               title: Text(api.last?.myName ?? ''),
               subtitle: Text((api.last?.myPhone ?? '').isEmpty
                   ? 'Keine Telefonnummer – andere können dich im Notfall nicht anrufen'
                   : api.last!.myPhone),
-              trailing: const Icon(Icons.edit),
+              trailing: const Icon(Icons.edit_rounded),
               onTap: () => _editProfile(context),
             ),
             Row(children: [
@@ -106,7 +106,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ],
           if (api.last?.isAdmin ?? false)
             FilledButton.tonalIcon(
-              icon: const Icon(Icons.tune),
+              icon: const Icon(Icons.tune_rounded),
               label: const Text('System (Verwaltung)'),
               onPressed: () => Navigator.push(
                   context, MaterialPageRoute(builder: (_) => const AdminScreen())),
@@ -163,7 +163,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               );
               if (ok == true) {
                 await api.unpair();
-                if (context.mounted) Navigator.pop(context);
+                if (context.mounted) await Navigator.of(context).maybePop();
                 onUnpair();
               }
             },
@@ -210,7 +210,7 @@ class _UpdateButtonState extends State<_UpdateButton> {
 
   @override
   Widget build(BuildContext context) => FilledButton.icon(
-        icon: const Icon(Icons.system_update),
+        icon: const Icon(Icons.system_update_rounded),
         label: Text(_busy ? 'Suche …' : 'Nach Update suchen'),
         onPressed: _busy ? null : _check,
       );

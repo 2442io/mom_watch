@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import 'palette.dart';
 import 'package:intl/intl.dart';
 
 import '../services/api.dart';
@@ -104,7 +106,7 @@ class _TravelerHomeState extends State<TravelerHome> with WidgetsBindingObserver
         title: Text('Hallo ${s?.myName ?? ''}'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.settings),
+            icon: const Icon(Icons.settings_rounded),
             onPressed: () => Navigator.push(
                 context,
                 MaterialPageRoute(
@@ -122,7 +124,7 @@ class _TravelerHomeState extends State<TravelerHome> with WidgetsBindingObserver
                 if (_error != null)
                   Container(
                     width: double.infinity,
-                    color: Colors.amber.shade100,
+                    color: Pal.of(context).warnSoft,
                     padding: const EdgeInsets.all(8),
                     child: Text('⚠️ $_error', textAlign: TextAlign.center),
                   ),
@@ -152,8 +154,8 @@ class _TravelerHomeState extends State<TravelerHome> with WidgetsBindingObserver
           child: SizedBox(
             height: 72,
             child: FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: Colors.red),
-              icon: const Icon(Icons.sos, size: 36),
+              style: FilledButton.styleFrom(backgroundColor: Pal.of(context).danger, foregroundColor: Colors.white),
+              icon: const Icon(Icons.sos_rounded, size: 36),
               label: const Text('NOTRUF / HILFE', style: TextStyle(fontSize: 26)),
               onPressed: () => Navigator.push(
                 context,
@@ -284,7 +286,7 @@ class _ActiveCheckin extends StatelessWidget {
     };
 
     return Container(
-      color: overdue ? Colors.red.shade50 : null,
+      color: overdue ? Pal.of(context).dangerSoft : null,
       padding: const EdgeInsets.all(16),
       child: ListView(
         children: [
@@ -293,7 +295,7 @@ class _ActiveCheckin extends StatelessWidget {
               style: TextStyle(
                   fontSize: 30,
                   fontWeight: FontWeight.bold,
-                  color: overdue ? Colors.red.shade800 : null)),
+                  color: overdue ? Pal.of(context).danger : null)),
           if (!overdue)
             Padding(
               padding: const EdgeInsets.only(top: 16),
@@ -322,8 +324,8 @@ class _ActiveCheckin extends StatelessWidget {
           SizedBox(
             height: 96,
             child: FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: Colors.green.shade700),
-              icon: const Icon(Icons.home, size: 40),
+              style: FilledButton.styleFrom(backgroundColor: Pal.of(context).brand),
+              icon: const Icon(Icons.home_rounded, size: 40),
               label: const Text('Bin zurück', style: TextStyle(fontSize: 32)),
               onPressed: onDone,
             ),

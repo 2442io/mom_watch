@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'palette.dart';
+
 import '../services/models.dart';
 
 /// Fortschrittsbalken für das Zeitfenster einer Meldung (wie im Web):
@@ -43,9 +45,9 @@ class _TripProgressState extends State<TripProgress> {
     final left = c.deadline.difference(now);
     final scheme = Theme.of(context).colorScheme;
     final Color color = switch (c.status) {
-      'sos' || 'escalated' => Colors.red.shade700,
-      'due' => Colors.orange.shade800,
-      _ => left.inMinutes < 15 ? Colors.orange.shade700 : const Color(0xFF1E6B52),
+      'sos' || 'escalated' => Pal.of(context).danger,
+      'due' => Pal.of(context).warn,
+      _ => left.inMinutes < 15 ? Pal.of(context).warn : Pal.of(context).brand,
     };
     return ClipRRect(
       borderRadius: BorderRadius.circular(99),

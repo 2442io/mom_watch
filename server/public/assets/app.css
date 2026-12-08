@@ -255,3 +255,21 @@ details[open]::details-content{block-size:auto}
 .col:nth-child(-n+2) .tip{left:0;translate:0 4px}
 .col:nth-last-child(-n+2) .tip{left:auto;right:0;translate:0 4px}
 .col:nth-child(-n+2):is(:focus-visible,:active,:hover) .tip,.col:nth-last-child(-n+2):is(:focus-visible,:active,:hover) .tip{translate:0 0}
+
+/* ───────── Design 0.8: Marke „Standort mit Herz“ ───────── */
+:root{--grad:linear-gradient(135deg,#2a9d78,#145a44);--heart:#e8574a;--glow:0 6px 18px rgba(20,90,68,.28);
+  --shadow:0 1px 2px rgba(29,31,28,.05),0 8px 24px rgba(29,31,28,.06);--radius:24px}
+@media (prefers-color-scheme:dark){:root{--grad:linear-gradient(135deg,#5cc29b,#2a9d78);--glow:none;--shadow:none}}
+h1{font-size:30px;letter-spacing:-.025em}
+.brand img{box-shadow:0 2px 6px rgba(20,90,68,.3)}
+.btn:not(.quiet):not(.outline):not(.danger){background:var(--grad);box-shadow:var(--glow)}
+.btn.danger{box-shadow:0 6px 18px rgba(196,48,43,.3)}
+.card.calm{background:linear-gradient(160deg,var(--ok-soft),color-mix(in srgb,var(--ok-soft) 40%,var(--surface)))}
+.hero .badge-ic{border-radius:20px}
+.card:not(.calm):not(.alarm):not(.warn) .hero .badge-ic{background:var(--brand-soft)}
+.tabs a[aria-current] .ic{stroke-width:2.4}
+.tabs a{transition:background-color var(--t-press) ease}
+.tabs a:active{background:var(--surface-2)}
+.avatar{background:var(--brand-soft)}
+.kpi.big{background:var(--grad);color:#fff;border:0;box-shadow:var(--glow)}
+.kpi.big .k-label,.kpi.big .k-sub{color:rgba(255,255,255,.85)}

@@ -58,6 +58,14 @@
                 android:resource="@xml/filepaths" />
         </provider>
 
+        <!-- FCM: Symbol und Farbe für Benachrichtigungen -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_pin" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/brand" />
+
         <!-- FCM: Standard-Kanal für Benachrichtigungen -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"

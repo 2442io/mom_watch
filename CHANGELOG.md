@@ -4,6 +4,11 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.8.0
+- Neues Icon „Standort mit Herz“: App-Symbol (auch als adaptives und einfarbiges Android-Icon), Benachrichtigungs-Symbol, Favicon.
+- App neu gestaltet: Reiter unten (Übersicht, Netzwerke, Statistik, Einstellungen), Farben wie im Web, hell und dunkel, runde Symbole, größere Flächen.
+- Web: Farbverlauf der Marke auf Hauptknöpfen, ruhigere Karten, feinere Symbole.
+
 ## 0.7.0
 - Statistik in Web und App: Meldungen, Zeit unterwegs, pünktlich zurück, Zeit bis „Gesehen“, Alarme, Verlängerungen, je Person, Aktivität, Woche und Wochentag; filterbar nach Zeitraum und Netzwerk. Für Verwalter zusätzlich Zustellung (Push/ntfy) und Geräte.
 - Bewegung nach festen Regeln: einheitliche Kurven und Zeiten, Knöpfe geben beim Drücken nach, Aufklappen wächst, Countdown rollt nur die Ziffer, die sich ändert; „Bewegung reduzieren“ wird beachtet.

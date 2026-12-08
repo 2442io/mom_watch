@@ -90,7 +90,7 @@ class _AdminScreenState extends State<AdminScreen> {
           padding: const EdgeInsets.all(12),
           children: [
             if (_busy) const LinearProgressIndicator(),
-            if (_error != null) Card(child: ListTile(leading: const Icon(Icons.error_outline), title: Text(_error!))),
+            if (_error != null) Card(child: ListTile(leading: const Icon(Icons.error_outline_rounded), title: Text(_error!))),
             if (d != null) ...[
               Padding(
                 padding: const EdgeInsets.all(4),
@@ -101,7 +101,7 @@ class _AdminScreenState extends State<AdminScreen> {
                 child: Column(children: [
                   for (final s in status)
                     ListTile(
-                      leading: Icon(s['ok'] == true ? Icons.check_circle : Icons.error,
+                      leading: Icon(s['ok'] == true ? Icons.check_circle_rounded : Icons.error_rounded,
                           color: s['ok'] == true ? Colors.green : Colors.orange),
                       title: Text('${s['label']}'),
                       subtitle: Text('${s['hint']}'),
@@ -123,7 +123,7 @@ class _AdminScreenState extends State<AdminScreen> {
                         style: TextStyle(color: d['fcm_client'] != null ? null : Colors.orange.shade800)),
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
-                      icon: const Icon(Icons.key),
+                      icon: const Icon(Icons.key_rounded),
                       label: Text(d['fcm_project'] != null ? 'Schlüssel ersetzen' : 'Schlüssel einfügen'),
                       onPressed: _busy
                           ? null
@@ -133,7 +133,7 @@ class _AdminScreenState extends State<AdminScreen> {
                     ),
                     if (d['fcm_project'] != null && d['fcm_client'] == null)
                       OutlinedButton.icon(
-                        icon: const Icon(Icons.refresh),
+                        icon: const Icon(Icons.refresh_rounded),
                         label: const Text('App-Werte automatisch holen'),
                         onPressed: _busy ? null : () => _run('fcm-discover'),
                       ),
@@ -165,7 +165,7 @@ class _AdminScreenState extends State<AdminScreen> {
               ),
               _section('Verbindung und Protokoll'),
               OutlinedButton.icon(
-                icon: const Icon(Icons.network_check),
+                icon: const Icon(Icons.network_check_rounded),
                 label: const Text('Verbindung zu ntfy prüfen'),
                 onPressed: _busy ? null : () => _run('probe'),
               ),
@@ -175,7 +175,7 @@ class _AdminScreenState extends State<AdminScreen> {
                   for (final l in log)
                     ListTile(
                       dense: true,
-                      leading: Icon(Icons.circle, size: 12, color: l['ok'] == true ? Colors.green : Colors.red),
+                      leading: Icon(Icons.circle_rounded, size: 12, color: l['ok'] == true ? Colors.green : Colors.red),
                       title: Text('${l['type']} → ${l['name']}'),
                       subtitle: Text('${day.format(DateTime.fromMillisecondsSinceEpoch((l['at'] as num).toInt() * 1000))} · ${l['detail']}'),
                     ),

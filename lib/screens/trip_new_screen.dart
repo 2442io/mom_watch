@@ -124,7 +124,7 @@ class _TripNewScreenState extends State<TripNewScreen> {
           if (_later)
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.play_arrow),
+              leading: const Icon(Icons.play_arrow_rounded),
               title: const Text('Start'),
               subtitle: Text(f.format(_start)),
               onTap: () async {
@@ -134,7 +134,7 @@ class _TripNewScreenState extends State<TripNewScreen> {
             ),
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.flag),
+            leading: const Icon(Icons.flag_rounded),
             title: const Text('Zurück spätestens'),
             subtitle: Text(f.format(_until), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             onTap: () async {
@@ -163,7 +163,7 @@ class _TripNewScreenState extends State<TripNewScreen> {
           const SizedBox(height: 16),
           FilledButton.icon(
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(60)),
-            icon: const Icon(Icons.send),
+            icon: const Icon(Icons.send_rounded),
             label: const Text('Melden', style: TextStyle(fontSize: 20)),
             onPressed: _busy ? null : _submit,
           ),

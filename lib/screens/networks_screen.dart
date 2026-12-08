@@ -122,7 +122,7 @@ class _NetworksScreenState extends State<NetworksScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Netzwerke')),
       floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.group_add),
+        icon: const Icon(Icons.group_add_rounded),
         label: const Text('Neues Netzwerk'),
         onPressed: _create,
       ),
@@ -136,7 +136,7 @@ class _NetworksScreenState extends State<NetworksScreen> {
               child: Text('Wer deine Unterwegs-Meldungen bekommt. Du kannst in mehreren '
                   'Netzwerken sein, z. B. Familie und Wanderfreunde.'),
             ),
-            if (_error != null) Card(child: ListTile(leading: const Icon(Icons.error_outline), title: Text(_error!))),
+            if (_error != null) Card(child: ListTile(leading: const Icon(Icons.error_outline_rounded), title: Text(_error!))),
             if (nets == null && _error == null) const Center(child: CircularProgressIndicator()),
             if (nets != null && nets.isEmpty)
               const Card(
@@ -148,17 +148,17 @@ class _NetworksScreenState extends State<NetworksScreen> {
             for (final n in nets ?? <NetworkDetail>[])
               Card(
                 child: ListTile(
-                  leading: const CircleAvatar(child: Icon(Icons.groups)),
+                  leading: const CircleAvatar(child: Icon(Icons.groups_rounded)),
                   title: Text(n.name, style: const TextStyle(fontWeight: FontWeight.bold)),
                   subtitle: Text('${n.members.length} ${n.members.length == 1 ? 'Person' : 'Personen'}'
                       ' · du bist ${roleLabels[n.role] ?? n.role}'),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => _open(n),
                 ),
               ),
             const SizedBox(height: 8),
             OutlinedButton.icon(
-              icon: const Icon(Icons.mark_email_read),
+              icon: const Icon(Icons.mark_email_read_rounded),
               label: const Text('Einladung annehmen'),
               onPressed: () async {
                 if (await acceptInviteDialog(context)) _load();
@@ -280,7 +280,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
               subtitle: Text(roleLabels[m.role] ?? m.role)),
           if (m.phone.isNotEmpty && !m.me)
             ListTile(
-                leading: const Icon(Icons.call),
+                leading: const Icon(Icons.call_rounded),
                 title: Text('${m.name} anrufen'),
                 onTap: () {
                   Navigator.pop(d);
@@ -288,7 +288,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
                 }),
           if (m.isMama && n.canManage)
             ListTile(
-                leading: const Icon(Icons.pin),
+                leading: const Icon(Icons.pin_rounded),
                 title: Text(m.paired ? 'Code für weiteres Handy' : 'Code fürs Handy'),
                 onTap: () async {
                   Navigator.pop(d);
@@ -298,7 +298,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
                 }),
           if (m.isMama && n.canManage)
             ListTile(
-                leading: const Icon(Icons.edit),
+                leading: const Icon(Icons.edit_rounded),
                 title: const Text('Name / Nummer ändern'),
                 onTap: () async {
                   Navigator.pop(d);
@@ -310,7 +310,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
                 }),
           if (n.isFounder && !m.me && !m.isMama)
             ListTile(
-                leading: const Icon(Icons.shield),
+                leading: const Icon(Icons.shield_rounded),
                 title: Text(m.role == 'moderator' ? 'Moderator entziehen' : 'Zum Moderator machen'),
                 subtitle: const Text('Moderatoren können einladen und Mitglieder verwalten'),
                 onTap: () {
@@ -319,7 +319,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
                 }),
           if (canRemove)
             ListTile(
-                leading: const Icon(Icons.person_remove, color: Colors.red),
+                leading: const Icon(Icons.person_remove_rounded, color: Colors.red),
                 title: const Text('Aus dem Netzwerk entfernen', style: TextStyle(color: Colors.red)),
                 onTap: () async {
                   Navigator.pop(d);
@@ -374,7 +374,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
           if (n.canManage) ...[
             FilledButton.icon(
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
-              icon: const Icon(Icons.share),
+              icon: const Icon(Icons.share_rounded),
               label: const Text('Jemanden einladen', style: TextStyle(fontSize: 18)),
               onPressed: _busy ? null : _invite,
             ),
@@ -399,14 +399,14 @@ class _NetworkScreenState extends State<NetworkScreen> {
                     if (m.isMama) m.paired ? 'Einfache App' : 'Handy noch nicht verbunden',
                     if (m.phone.isNotEmpty) m.phone,
                   ].join(' · ')),
-                  trailing: const Icon(Icons.more_vert),
+                  trailing: const Icon(Icons.more_vert_rounded),
                   onTap: () => _memberMenu(m),
                 ),
             ]),
           ),
           if (n.canManage)
             OutlinedButton.icon(
-              icon: const Icon(Icons.elderly),
+              icon: const Icon(Icons.elderly_rounded),
               label: const Text('Mama / Oma ohne eigenes Konto dazunehmen'),
               onPressed: _busy ? null : _addMama,
             ),
