@@ -1,7 +1,7 @@
 name: mom_watch
 description: "Check-in & Notfall-App für die Familie"
 publish_to: 'none'
-version: 0.13.1+1
+version: 0.14.0+1
 
 environment:
   sdk: ^3.8.0
@@ -28,3 +28,15 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.otf
+        - asset: assets/fonts/Inter-Medium.otf
+          weight: 500
+        - asset: assets/fonts/Inter-SemiBold.otf
+          weight: 600
+        - asset: assets/fonts/Inter-Bold.otf
+          weight: 700
+        - asset: assets/fonts/Inter-ExtraBold.otf
+          weight: 800

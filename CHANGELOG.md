@@ -4,6 +4,12 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.14.0
+- Neues App-Design: Schrift Inter, frischeres Grün mit Verläufen, Karten ohne Rahmen mit weichen Schatten, runde Knöpfe.
+- Übersicht: Begrüßung mit Datum, große Statuskarte (ruhig, unterwegs oder Alarm, mit Pulsieren), eigene Meldung mit Restzeit-Ring, Karten der anderen mit Avatar, Status und schnellen Knöpfen (Anrufen, Tour, Karte), Verlauf als Liste mit Häkchen. „Ich bin unterwegs“ schwebt unten.
+- „Ich bin unterwegs“: Aktivitäten als große Kacheln, Zeit mit Schnellwahl (+1/2/3/6 Std) und Dauer, Netzwerke zum Antippen, Melden-Knopf immer sichtbar.
+- Chat mit Sprechblasen im neuen Stil, Anmelden-Seite mit Logo. Sanfte Übergänge und gestaffeltes Einblenden, das „Bewegung reduzieren“ respektiert.
+
 ## 0.13.1
 - Fehler behoben: App-Update brach beim Herunterladen ab („Connection reset by peer“). Der Server liefert die APK jetzt ohne Zeitlimit und Puffer aus und kann abgebrochene Downloads fortsetzen. Die APK ist kleiner (nur ARM-Handys). Im Update-Fenster gibt es zusätzlich „Im Browser laden“.
 - Fehler behoben: „Ich bin unterwegs“ scheiterte mit „exact_alarms_not_permitted“. Die App darf exakte Wecker jetzt ohne Rückfrage stellen (Android 13+) und fällt sonst auf eine ungefähre Erinnerung zurück, statt abzubrechen.

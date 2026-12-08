@@ -55,8 +55,12 @@ class Api {
 
   Uri _u(String path) => Uri.parse('${server.replaceAll(RegExp(r'/+$'), '')}/api$path');
 
+  /// Nur für Bildschirmfotos/Tests: Antworten ohne Server.
+  static Future<Map<String, dynamic>> Function(String method, String path, Map<String, dynamic>? body)? mock;
+
   Future<Map<String, dynamic>> _call(String method, String path,
       [Map<String, dynamic>? body]) async {
+    if (mock != null) return mock!(method, path, body);
     final headers = {
       'Content-Type': 'application/json',
       'Accept': 'application/json',

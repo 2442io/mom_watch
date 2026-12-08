@@ -8,6 +8,8 @@ import '../services/api.dart';
 import '../services/location_service.dart';
 import '../services/notification_service.dart';
 import '../services/i18n.dart';
+import 'palette.dart';
+import 'ui.dart';
 
 /// Erster Start: anmelden (oder registrieren) über das Konto im Browser, die App
 /// verbindet sich danach von selbst. Für die einfache App (Mama) weiter mit Code.
@@ -115,32 +117,51 @@ class _PairScreenState extends State<PairScreen> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final waiting = _nonce != null;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Mom Watch einrichten'))),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(20, 28, 20, 20),
           children: [
-            Text(tr('Willkommen!'), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 8),
-            Text(
-              tr('Melde dich mit deinem Konto an. Neu hier? Dann registrierst du dich im selben Schritt. Danach ist die App verbunden.'),
-              style: const TextStyle(fontSize: 17),
-            ),
-            const SizedBox(height: 20),
-            if (!waiting) ...[
-              SizedBox(
-                height: 60,
-                child: FilledButton.icon(
-                  icon: const Icon(Icons.login_rounded),
-                  onPressed: _login,
-                  label: Text(tr('Anmelden oder registrieren'), style: const TextStyle(fontSize: 20)),
+            FadeSlideIn(
+              child: Center(
+                child: Container(
+                  width: 92,
+                  height: 92,
+                  decoration: BoxDecoration(
+                    gradient: Pal.of(context).brandGradient,
+                    borderRadius: BorderRadius.circular(30),
+                    boxShadow: [BoxShadow(color: Pal.of(context).brand.withValues(alpha: .3), blurRadius: 24, offset: const Offset(0, 8))],
+                  ),
+                  child: const Icon(Icons.favorite_rounded, color: Colors.white, size: 46),
                 ),
               ),
+            ),
+            const SizedBox(height: 22),
+            FadeSlideIn(
+              index: 1,
+              child: Text(tr('Willkommen bei Mom Watch'), textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: -.8)),
+            ),
+            const SizedBox(height: 10),
+            FadeSlideIn(
+              index: 2,
+              child: Text(
+                tr('Melde dich mit deinem Konto an. Neu hier? Dann registrierst du dich im selben Schritt. Danach ist die App verbunden.'),
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 16.5, color: Pal.of(context).muted, height: 1.45),
+              ),
+            ),
+            const SizedBox(height: 28),
+            if (!waiting) ...[
+              FadeSlideIn(
+                index: 3,
+                child: BrandButton(label: tr('Anmelden oder registrieren'), icon: Icons.login_rounded, height: 62, onPressed: _login),
+              ),
+              const SizedBox(height: 16),
               const SizedBox(height: 12),
               TextField(
                 controller: _invite,
                 decoration: InputDecoration(
-                  labelText: tr('Einladungs-Link (falls du einen hast)'),
+                  labelText: tr('Einladungs-Link (optional)'),
                   border: const OutlineInputBorder(),
                   suffixIcon: IconButton(
                     tooltip: tr('Einfügen'),
@@ -157,9 +178,9 @@ class _PairScreenState extends State<PairScreen> with WidgetsBindingObserver {
                 child: Text(tr('Einladungen per E-Mail erscheinen nach der Anmeldung von selbst.'), style: const TextStyle(fontSize: 13)),
               ),
             ] else
-              Card(
+              SoftCard(
                 child: Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: EdgeInsets.zero,
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     Row(children: [
                       const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 3)),

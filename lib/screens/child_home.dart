@@ -12,6 +12,7 @@ import 'networks_screen.dart';
 import 'trip_progress.dart';
 import 'motion.dart';
 import 'palette.dart';
+import 'ui.dart';
 import '../services/updater.dart';
 import '../services/notification_service.dart';
 import '../services/i18n.dart';
@@ -141,86 +142,64 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final s = _s;
+    final p = Pal.of(context);
+    final showCta = s != null && s.checkin == null && s.networks.isNotEmpty;
+    var i = 0; // Reihenfolge fürs gestaffelte Einblenden
     return Scaffold(
-      floatingActionButton: s == null || s.checkin != null || s.networks.isEmpty
-          ? null
-          : FloatingActionButton.extended(
-              icon: const Icon(Icons.hiking_rounded),
-              label: Text(tr('Ich bin unterwegs')),
-              onPressed: () => _newTrip(s),
-            ),
-      appBar: AppBar(
-        title: Text(s == null || s.myName.isEmpty ? 'Mom Watch' : tr('Hallo {name}', {'name': s.myName.split(' ').first})),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+      floatingActionButton: AnimatedSwitcher(
+        duration: Motion.move,
+        transitionBuilder: (c, a) => ScaleTransition(scale: CurvedAnimation(parent: a, curve: Motion.out), child: FadeTransition(opacity: a, child: c)),
+        child: !showCta
+            ? const SizedBox.shrink()
+            : Padding(
+                key: const ValueKey('cta'),
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: BrandButton(
+                  label: tr('Ich bin unterwegs'),
+                  icon: Icons.hiking_rounded,
+                  height: 62,
+                  onPressed: () => _newTrip(s),
+                ),
+              ),
       ),
       body: s == null
-          ? Center(
-              child: _error != null
-                  ? Text(_error!)
-                  : const CircularProgressIndicator())
+          ? Center(child: _error != null ? Padding(padding: const EdgeInsets.all(24), child: Text(_error!)) : const CircularProgressIndicator())
           : RefreshIndicator(
               onRefresh: _refresh,
               child: ListView(
-                padding: const EdgeInsets.all(12),
+                padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top + 12, 16, 110),
                 children: [
+                  FadeSlideIn(index: i++, child: _Header(name: s.myName)),
+                  const SizedBox(height: 14),
                   if (_error != null)
-                    Card(
-                        color: Pal.of(context).warnSoft,
-                        child: Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Text('⚠️ $_error'))),
+                    SoftCard(tint: p.warnSoft, child: Row(children: [
+                      Icon(Icons.wifi_off_rounded, color: p.warn),
+                      const SizedBox(width: 12),
+                      Expanded(child: Text(_error!)),
+                    ])),
                   UpdateBanner(update: s.update),
+                  FadeSlideIn(index: i++, child: _StatusHero(state: s)),
                   if (!s.push)
-                    Card(
-                      child: Padding(
-                        padding: EdgeInsets.all(12),
-                        child: Text(
-                            tr('Push ist am Server noch nicht eingerichtet. Meldungen kommen bis dahin über ntfy.')),
-                      ),
+                    SoftCard(
+                      child: Row(children: [
+                        Icon(Icons.notifications_paused_rounded, color: p.muted),
+                        const SizedBox(width: 12),
+                        Expanded(child: Text(tr('Push ist am Server noch nicht eingerichtet. Meldungen kommen bis dahin über ntfy.'))),
+                      ]),
                     ),
                   for (final inv in s.invites)
-                    Card(
-                      color: Pal.of(context).okSoft,
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                          Text(inv.by.isEmpty ? tr('Einladung') : tr('Einladung von {by}', {'by': inv.by}),
-                              style: const TextStyle(fontSize: 13)),
-                          const SizedBox(height: 4),
-                          Text(tr('„{n}“ beitreten?', {'n': inv.network}),
-                              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-                          const SizedBox(height: 4),
-                          Text(tr('Du siehst dann, wenn jemand aus diesem Netzwerk unterwegs ist, und bekommst einen Alarm, wenn sich jemand nicht rechtzeitig zurückmeldet.')),
-                          const SizedBox(height: 12),
-                          Row(children: [
-                            Expanded(
-                              child: FilledButton.icon(
-                                icon: const Icon(Icons.check_rounded),
-                                label: Text(tr('Beitreten')),
-                                onPressed: () => _answerInvite(inv, true),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            OutlinedButton(
-                              onPressed: () => _answerInvite(inv, false),
-                              child: Text(tr('Ablehnen')),
-                            ),
-                          ]),
-                        ]),
-                      ),
-                    ),
+                    FadeSlideIn(index: i++, child: _InviteCard(invite: inv, onAnswer: (ok) => _answerInvite(inv, ok))),
                   if (s.networks.isEmpty && s.invites.isEmpty)
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                          Text(tr('Du bist noch in keinem Netzwerk. Leg eins an, z. B. „Familie“, oder nimm eine Einladung an.')),
-                          const SizedBox(height: 12),
-                          FilledButton.icon(
-                            icon: const Icon(Icons.group_add_rounded),
-                            label: Text(tr('Netzwerk anlegen')),
-                            onPressed: _openNetworks,
-                          ),
-                          const SizedBox(height: 8),
+                    FadeSlideIn(
+                      index: i++,
+                      child: EmptyState(
+                        emoji: '👋',
+                        title: tr('Willkommen!'),
+                        text: tr('Du bist noch in keinem Netzwerk. Leg eins an, z. B. „Familie“, oder nimm eine Einladung an.'),
+                        action: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          BrandButton(label: tr('Netzwerk anlegen'), icon: Icons.group_add_rounded, height: 54, onPressed: _openNetworks),
+                          const SizedBox(height: 10),
                           OutlinedButton.icon(
                             icon: const Icon(Icons.mark_email_read_rounded),
                             label: Text(tr('Einladung annehmen')),
@@ -231,42 +210,227 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
                         ]),
                       ),
                     ),
-                  if (s.checkin != null)
-                    _MyTripCard(
-                      checkin: s.checkin!,
-                      onFinish: () => _finish(s.checkin!),
-                      onExtend: () => _extend(s.checkin!),
-                      onCancel: () => _cancel(s.checkin!),
-                    ),
-                  if (s.open.isEmpty)
-                    Card(
-                      child: Padding(
-                        padding: EdgeInsets.all(24),
-                        child: Text(tr('✅ Aus deinen Netzwerken ist gerade niemand unterwegs.'),
-                            style: TextStyle(fontSize: 18)),
+                  if (s.checkin != null) ...[
+                    SectionTitle(tr('Du')),
+                    FadeSlideIn(
+                      index: i++,
+                      child: _MyTripCard(
+                        checkin: s.checkin!,
+                        onFinish: () => _finish(s.checkin!),
+                        onExtend: () => _extend(s.checkin!),
+                        onCancel: () => _cancel(s.checkin!),
                       ),
                     ),
+                  ],
+                  if (s.open.isNotEmpty) SectionTitle(tr('Unterwegs in deinen Netzwerken')),
                   for (final c in s.open)
-                    _OpenCard(
-                      checkin: c,
-                      myId: s.myId,
-                      onAck: () => _do(() => api.ack(c.id)),
-                      onCare: () => _do(() => api.care(c.id)),
-                      onClose: () => _do(() => api.close(c.id)),
+                    FadeSlideIn(
+                      index: i++,
+                      child: _OpenCard(
+                        key: ValueKey(c.id),
+                        checkin: c,
+                        myId: s.myId,
+                        onAck: () => _do(() => api.ack(c.id)),
+                        onCare: () => _do(() => api.care(c.id)),
+                        onClose: () => _do(() => api.close(c.id)),
+                      ),
                     ),
                   if (s.recent.isNotEmpty) ...[
-                    Padding(
-                      padding: EdgeInsets.fromLTRB(4, 20, 4, 8),
-                      child: Text(tr('Verlauf'),
-                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    SectionTitle(tr('Verlauf')),
+                    FadeSlideIn(
+                      index: i++,
+                      child: SoftCard(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Column(children: [
+                          for (final (k, c) in s.recent.indexed) ...[
+                            if (k > 0) const Divider(indent: 72, endIndent: 18),
+                            _HistoryTile(checkin: c),
+                          ],
+                        ]),
+                      ),
                     ),
-                    for (final c in s.recent) _HistoryTile(checkin: c),
                   ],
                 ],
               ),
             ),
     );
   }
+}
+
+/// Kopf: Datum klein, Begrüßung groß.
+class _Header extends StatelessWidget {
+  final String name;
+  const _Header({required this.name});
+
+  @override
+  Widget build(BuildContext context) {
+    final first = name.trim().isEmpty ? '' : name.trim().split(' ').first;
+    final h = DateTime.now().hour;
+    final hello = h < 11 ? tr('Guten Morgen') : (h < 18 ? tr('Hallo') : tr('Guten Abend'));
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+      child: Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(DateFormat('EEEE, d. MMMM', I18n.locale).format(DateTime.now()),
+                style: TextStyle(color: Pal.of(context).muted, fontWeight: FontWeight.w600, fontSize: 14)),
+            const SizedBox(height: 2),
+            Text(first.isEmpty ? 'Mom Watch' : '$hello, $first',
+                style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: -1, height: 1.15)),
+          ]),
+        ),
+        Avatar(name.isEmpty ? '?' : name, size: 46),
+      ]),
+    );
+  }
+}
+
+/// Große Statuskarte oben: alles ruhig, jemand unterwegs oder Alarm.
+class _StatusHero extends StatelessWidget {
+  final AppState state;
+  const _StatusHero({required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    final alarm = state.open.where((c) => c.isAlarm).toList();
+    final out = state.open;
+    final (Gradient g, IconData icon, String title, String sub) = alarm.isNotEmpty
+        ? (
+            p.dangerGradient,
+            Icons.notifications_active_rounded,
+            alarm.first.status == 'sos' ? tr('{name} braucht Hilfe', {'name': alarm.first.traveler}) : tr('{name} hat sich nicht gemeldet', {'name': alarm.first.traveler}),
+            tr('Bitte kurz nachsehen oder anrufen.'),
+          )
+        : out.isNotEmpty
+            ? (
+                p.brandGradient,
+                Icons.route_rounded,
+                out.length == 1 ? tr('{name} ist unterwegs', {'name': out.first.traveler}) : tr('{n} sind unterwegs', {'n': out.length}),
+                tr('Alles im Zeitplan. Du wirst informiert, falls nicht.'),
+              )
+            : (
+                p.brandGradient,
+                Icons.home_rounded,
+                tr('Alle sind zu Hause'),
+                state.networks.isEmpty
+                    ? tr('Sobald du in einem Netzwerk bist, siehst du hier, wer unterwegs ist.')
+                    : tr('Niemand aus {n} ist gerade unterwegs.', {'n': state.networks.map((n) => n.name).join(', ')}),
+              );
+    return AnimatedContainer(
+      duration: Motion.move,
+      curve: Motion.out,
+      margin: const EdgeInsets.symmetric(vertical: 7),
+      decoration: BoxDecoration(
+        gradient: g,
+        borderRadius: BorderRadius.circular(28),
+        boxShadow: [BoxShadow(color: g.colors.first.withValues(alpha: .16), blurRadius: 20, offset: const Offset(0, 2))],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(children: [
+        Positioned(right: -18, bottom: -26, child: Icon(icon, size: 150, color: Colors.white.withValues(alpha: .12))),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(22, 20, 64, 22),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              PulseDot(color: Colors.white, size: 9),
+              const SizedBox(width: 4),
+              Text(alarm.isNotEmpty ? tr('ALARM') : (out.isNotEmpty ? tr('LIVE') : tr('RUHIG')),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12.5, letterSpacing: 1.4)),
+            ]),
+            const SizedBox(height: 8),
+            Text(title, style: const TextStyle(color: Colors.white, fontSize: 25, fontWeight: FontWeight.w800, letterSpacing: -.6, height: 1.15)),
+            const SizedBox(height: 6),
+            Text(sub, style: TextStyle(color: Colors.white.withValues(alpha: .88), fontSize: 15.5, height: 1.35)),
+            if (out.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              Row(children: [
+                SizedBox(
+                  height: 34,
+                  width: 34 + (out.length.clamp(1, 4) - 1) * 22.0,
+                  child: Stack(children: [
+                    for (final (k, c) in out.take(4).indexed)
+                      Positioned(
+                        left: k * 22.0,
+                        child: Container(
+                          padding: const EdgeInsets.all(2),
+                          decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                          child: Avatar(c.traveler, size: 30),
+                        ),
+                      ),
+                  ]),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(out.map((c) => '${activityByKey(c.activity).emoji} ${c.traveler}').join('   '),
+                      maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                ),
+              ]),
+            ],
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+class _InviteCard extends StatelessWidget {
+  final PendingInvite invite;
+  final void Function(bool) onAnswer;
+  const _InviteCard({required this.invite, required this.onAnswer});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    return SoftCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Avatar(invite.network, size: 46, icon: Icons.mail_rounded),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(invite.by.isEmpty ? tr('Einladung') : tr('Einladung von {by}', {'by': invite.by}),
+                  style: TextStyle(fontSize: 13.5, color: p.muted, fontWeight: FontWeight.w600)),
+              Text(tr('„{n}“ beitreten?', {'n': invite.network}), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 10),
+        Text(tr('Du siehst dann, wenn jemand aus diesem Netzwerk unterwegs ist, und bekommst einen Alarm, wenn sich jemand nicht rechtzeitig zurückmeldet.'),
+            style: TextStyle(color: p.muted, height: 1.4)),
+        const SizedBox(height: 14),
+        Row(children: [
+          Expanded(child: BrandButton(label: tr('Beitreten'), icon: Icons.check_rounded, height: 50, onPressed: () => onAnswer(true))),
+          const SizedBox(width: 10),
+          TextButton(onPressed: () => onAnswer(false), child: Text(tr('Ablehnen'))),
+        ]),
+      ]),
+    );
+  }
+}
+
+/// Restzeit kurz: „1:34“ (Std:Min) oder „12 Min“.
+String _leftShort(Checkin c) {
+  final d = c.deadline.difference(DateTime.now());
+  if (d.isNegative) return '0';
+  if (d.inMinutes < 60) return '${d.inMinutes}';
+  return '${d.inHours}:${(d.inMinutes % 60).toString().padLeft(2, '0')}';
+}
+
+String _leftUnit(Checkin c) => c.deadline.difference(DateTime.now()).inMinutes < 60 ? tr('Min.') : tr('Std.');
+
+double _progress(Checkin c) {
+  final total = c.deadline.difference(c.startedAt).inSeconds;
+  if (c.isPlanned || total <= 0) return 0;
+  return (DateTime.now().difference(c.startedAt).inSeconds / total).clamp(0.0, 1.0);
+}
+
+Color _tone(BuildContext context, Checkin c) {
+  final p = Pal.of(context);
+  if (c.status == 'sos' || c.status == 'escalated') return p.danger;
+  if (c.status == 'due' || c.deadline.difference(DateTime.now()).inMinutes < 15) return p.warn;
+  return p.brand;
 }
 
 class _OpenCard extends StatelessWidget {
@@ -276,6 +440,7 @@ class _OpenCard extends StatelessWidget {
   final VoidCallback onCare;
   final VoidCallback onClose;
   const _OpenCard({
+    super.key,
     required this.checkin,
     required this.myId,
     required this.onAck,
@@ -286,116 +451,169 @@ class _OpenCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = checkin;
+    final p = Pal.of(context);
     final a = activityByKey(c.activity);
     final t = DateFormat.Hm(I18n.locale);
     final left = c.deadline.difference(DateTime.now()).inMinutes;
     final iAcked = c.acks.any((x) => x.id == myId);
-
-    final (Color color, String status) = switch (c.status) {
-      'sos' => (Pal.of(context).dangerSoft, tr('🆘 HILFE: {r}', {'r': c.sosReason ?? tr('Notfall')})),
-      'escalated' => (Pal.of(context).dangerSoft, tr('🚨 Keine Rückmeldung seit {t}!', {'t': t.format(c.deadline)})),
-      'due' => (Pal.of(context).warnSoft, tr('⏰ Zeit um – Alarm ans Netzwerk in {t}', {'t': _mmss(c.escalateAt)})),
-      _ => (
-          Pal.of(context).okSoft,
-          left >= 0
-              ? tr('Zurück bis ca. {t} (noch {m} Min.)', {'t': t.format(c.deadline), 'm': left})
-              : tr('Zeit gerade abgelaufen')
-        ),
-    };
+    final tone = _tone(context, c);
     final acked = c.acks.map((x) => x.name).join(', ');
 
-    return Card(
-      color: color,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('${a.emoji} ${c.traveler}',
-                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-            Text(c.title.isNotEmpty ? c.title : a.label, style: const TextStyle(fontSize: 17)),
-            if (c.note != null && c.note!.isNotEmpty) Text('„${c.note}“'),
-            const SizedBox(height: 10),
-            TripProgress(checkin: c),
-            const SizedBox(height: 6),
-            if (c.status == 'due')
-              Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
-                Text(tr('⏰ Zeit um – Alarm ans Netzwerk in '), style: TextStyle(fontSize: 18)),
-                RollingText(_mmss(c.escalateAt),
-                    falling: true, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-              ])
-            else
-              Text(status, style: const TextStyle(fontSize: 18)),
-            Text(tr('Los um {t}', {'t': t.format(c.startedAt)}) +
-                (c.extensions > 0 ? tr(' · {n}× verlängert', {'n': c.extensions}) : '')),
-            Text(acked.isNotEmpty ? tr('Gesehen: {who}', {'who': acked}) : tr('Noch nicht gesehen')),
-            if (c.networks.isNotEmpty) Text(tr('Netzwerk: {n}', {'n': c.networks.join(', ')})),
-            if (c.handledBy != null)
-              Text(tr('👉 {name} kümmert sich', {'name': c.handledBy}),
-                  style: const TextStyle(fontWeight: FontWeight.bold)),
-            if (c.locAt != null) Text(tr('Standort von {t}', {'t': t.format(c.locAt!)})),
-            const SizedBox(height: 10),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              if (c.acks.isEmpty && !iAcked)
-                FilledButton.icon(
-                    icon: const Icon(Icons.thumb_up_rounded),
-                    label: Text(tr('Gesehen')),
-                    onPressed: onAck),
-              if (c.isAlarm && c.handledBy == null)
-                FilledButton.icon(
-                  style: FilledButton.styleFrom(backgroundColor: Pal.of(context).danger, foregroundColor: Colors.white),
-                  icon: const Icon(Icons.directions_run_rounded),
-                  label: Text(tr('Ich kümmere mich')),
-                  onPressed: onCare,
-                ),
-              if (c.travelerPhone.isNotEmpty)
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.call_rounded),
-                  label: Text(tr('{name} anrufen', {'name': c.traveler})),
-                  onPressed: () => callNumber(c.travelerPhone),
-                ),
-              if (c.link != null && c.link!.isNotEmpty)
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.route_rounded),
-                  label: Text(tr('Tour')),
-                  onPressed: () => launchUrl(Uri.parse(c.link!),
-                      mode: LaunchMode.externalApplication),
-                ),
-              if (c.mapUrl != null)
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.map_rounded),
-                  label: Text(tr('Karte')),
-                  onPressed: () => launchUrl(Uri.parse(c.mapUrl!),
-                      mode: LaunchMode.externalApplication),
-                ),
-              if (c.isAlarm)
-                TextButton(
-                  onPressed: () async {
-                    final ok = await showDialog<bool>(
-                      context: context,
-                      builder: (d) => AlertDialog(
-                        content: Text(
-                            tr('Ist {name} wohlauf? Dann wird der Alarm beendet.', {'name': c.traveler})),
-                        actions: [
-                          TextButton(
-                              onPressed: () => Navigator.pop(d, false),
-                              child: Text(tr('Nein'))),
-                          FilledButton(
-                              onPressed: () => Navigator.pop(d, true),
-                              child: Text(tr('Ja, alles ok'))),
-                        ],
-                      ),
-                    );
-                    if (ok == true) onClose();
-                  },
-                  child: Text(tr('Alles ok, beenden')),
-                ),
+    final (String pill, IconData pillIcon) = switch (c.status) {
+      'sos' => (tr('SOS'), Icons.sos_rounded),
+      'escalated' => (tr('Keine Rückmeldung'), Icons.warning_rounded),
+      'due' => (tr('Zeit um'), Icons.alarm_rounded),
+      _ => left >= 0 ? (tr('noch {m} Min.', {'m': left}), Icons.schedule_rounded) : (tr('überfällig'), Icons.alarm_rounded),
+    };
+
+    return SoftCard(
+      tint: c.isAlarm ? (c.status == 'due' ? p.warnSoft : p.dangerSoft) : null,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Stack(clipBehavior: Clip.none, children: [
+            Avatar(c.traveler, size: 50),
+            Positioned(
+              right: -4,
+              bottom: -4,
+              child: Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(color: p.card, shape: BoxShape.circle),
+                child: Text(a.emoji, style: const TextStyle(fontSize: 15)),
+              ),
+            ),
+          ]),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(c.traveler, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700, letterSpacing: -.3)),
+              Text(c.title.isNotEmpty ? c.title : a.label, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.muted)),
             ]),
+          ),
+          const SizedBox(width: 8),
+          Pill(pill, color: tone, icon: pillIcon, solid: c.isAlarm),
+        ]),
+        if (c.note != null && c.note!.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Text('„${c.note}“', style: const TextStyle(fontStyle: FontStyle.italic)),
+        ],
+        const SizedBox(height: 14),
+        TripProgress(checkin: c, height: 8),
+        const SizedBox(height: 8),
+        Row(children: [
+          Text(t.format(c.startedAt), style: TextStyle(color: p.muted, fontSize: 13.5, fontWeight: FontWeight.w600)),
+          const Spacer(),
+          Text(tr('zurück {t}', {'t': t.format(c.deadline)}), style: TextStyle(color: p.muted, fontSize: 13.5, fontWeight: FontWeight.w600)),
+        ]),
+        if (c.status == 'due') ...[
+          const SizedBox(height: 10),
+          Row(children: [
+            Icon(Icons.timer_outlined, color: p.warn, size: 20),
+            const SizedBox(width: 6),
+            Text(tr('Alarm ans Netzwerk in '), style: const TextStyle(fontWeight: FontWeight.w600)),
+            RollingText(_mmss(c.escalateAt), falling: true, style: TextStyle(fontWeight: FontWeight.w800, color: p.warn, fontSize: 17)),
+          ]),
+        ],
+        if (c.status == 'escalated')
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text(tr('🚨 Keine Rückmeldung seit {t}!', {'t': t.format(c.deadline)}), style: TextStyle(fontWeight: FontWeight.w700, color: p.danger)),
+          ),
+        if (c.status == 'sos')
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text(tr('🆘 HILFE: {r}', {'r': c.sosReason ?? tr('Notfall')}), style: TextStyle(fontWeight: FontWeight.w700, color: p.danger)),
+          ),
+        const SizedBox(height: 10),
+        Wrap(spacing: 14, runSpacing: 4, children: [
+          _Meta(icon: acked.isNotEmpty ? Icons.done_all_rounded : Icons.visibility_off_outlined, text: acked.isNotEmpty ? tr('Gesehen: {who}', {'who': acked}) : tr('Noch nicht gesehen')),
+          if (c.networks.isNotEmpty) _Meta(icon: Icons.groups_rounded, text: c.networks.join(', ')),
+          if (c.extensions > 0) _Meta(icon: Icons.more_time_rounded, text: tr('{n}× verlängert', {'n': c.extensions})),
+          if (c.locAt != null) _Meta(icon: Icons.my_location_rounded, text: tr('Standort von {t}', {'t': t.format(c.locAt!)})),
+        ]),
+        if (c.handledBy != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Pill(tr('{name} kümmert sich', {'name': c.handledBy}), color: p.brand, icon: Icons.directions_run_rounded),
+          ),
+        const SizedBox(height: 14),
+        Row(children: [
+          if (c.isAlarm && c.handledBy == null)
+            Expanded(
+              child: BrandButton(label: tr('Ich kümmere mich'), icon: Icons.directions_run_rounded, height: 50, gradient: p.dangerGradient, onPressed: onCare),
+            )
+          else if (c.acks.isEmpty && !iAcked)
+            Expanded(child: BrandButton(label: tr('Gesehen'), icon: Icons.thumb_up_rounded, height: 50, onPressed: onAck))
+          else
+            const Spacer(),
+          if (c.travelerPhone.isNotEmpty) ...[
+            const SizedBox(width: 8),
+            _RoundAction(icon: Icons.call_rounded, tip: tr('{name} anrufen', {'name': c.traveler}), onTap: () => callNumber(c.travelerPhone)),
           ],
-        ),
-      ),
+          if (c.link != null && c.link!.isNotEmpty) ...[
+            const SizedBox(width: 8),
+            _RoundAction(icon: Icons.route_rounded, tip: tr('Tour'), onTap: () => launchUrl(Uri.parse(c.link!), mode: LaunchMode.externalApplication)),
+          ],
+          if (c.mapUrl != null) ...[
+            const SizedBox(width: 8),
+            _RoundAction(icon: Icons.map_rounded, tip: tr('Karte'), onTap: () => launchUrl(Uri.parse(c.mapUrl!), mode: LaunchMode.externalApplication)),
+          ],
+        ]),
+        if (c.isAlarm)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () async {
+                final ok = await showDialog<bool>(
+                  context: context,
+                  builder: (d) => AlertDialog(
+                    content: Text(tr('Ist {name} wohlauf? Dann wird der Alarm beendet.', {'name': c.traveler})),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Nein'))),
+                      FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(tr('Ja, alles ok'))),
+                    ],
+                  ),
+                );
+                if (ok == true) onClose();
+              },
+              child: Text(tr('Alles ok, beenden')),
+            ),
+          ),
+      ]),
     );
   }
+}
+
+class _Meta extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  const _Meta({required this.icon, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    final m = Pal.of(context).muted;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Icon(icon, size: 16, color: m),
+      const SizedBox(width: 5),
+      Flexible(child: Text(text, style: TextStyle(fontSize: 13.5, color: m, fontWeight: FontWeight.w500))),
+    ]);
+  }
+}
+
+class _RoundAction extends StatelessWidget {
+  final IconData icon;
+  final String tip;
+  final VoidCallback onTap;
+  const _RoundAction({required this.icon, required this.tip, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Pressable(
+        child: IconButton.filledTonal(
+          tooltip: tip,
+          style: IconButton.styleFrom(minimumSize: const Size(50, 50)),
+          onPressed: onTap,
+          icon: Icon(icon),
+        ),
+      );
 }
 
 String _mmss(DateTime t) {
@@ -404,8 +622,8 @@ String _mmss(DateTime t) {
   return '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
 }
 
-/// Die eigene Meldung: zurück, verlängern (mit Grund), abbrechen (mit Grund).
-class _MyTripCard extends StatelessWidget {
+/// Die eigene Meldung: Ring mit Restzeit, zurück, verlängern (mit Grund), abbrechen (mit Grund).
+class _MyTripCard extends StatefulWidget {
   final Checkin checkin;
   final VoidCallback onFinish;
   final VoidCallback onExtend;
@@ -418,52 +636,74 @@ class _MyTripCard extends StatelessWidget {
   });
 
   @override
+  State<_MyTripCard> createState() => _MyTripCardState();
+}
+
+class _MyTripCardState extends State<_MyTripCard> {
+  Timer? _t;
+
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final c = checkin;
+    final c = widget.checkin;
+    final p = Pal.of(context);
     final a = activityByKey(c.activity);
     final t = DateFormat.Hm(I18n.locale);
-    final left = c.deadline.difference(DateTime.now()).inMinutes;
-    final soon = left <= 15;
+    final tone = _tone(context, c);
     final acked = c.acks.map((x) => x.name).join(', ');
-    return Card(
-      color: c.isAlarm || soon ? Pal.of(context).warnSoft : Pal.of(context).okSoft,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(c.isPlanned ? '${a.emoji} ${tr('Du bist ab {t} unterwegs', {'t': t.format(c.startedAt)})}' : '${a.emoji} ${tr('Du bist unterwegs')}',
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-          Text(c.title.isNotEmpty ? c.title : a.label, style: const TextStyle(fontSize: 17)),
-          const SizedBox(height: 12),
-          TripProgress(checkin: c),
-          const SizedBox(height: 6),
-          Text(c.isAlarm ? tr('Zeit ist um! Bitte melde dich zurück.') : tripWindowText(c, t.format)),
-          Text(acked.isNotEmpty ? tr('Gesehen von {who}', {'who': acked}) : tr('Noch nicht gesehen')),
-          if (c.networks.isNotEmpty) Text(tr('Netzwerk: {n}', {'n': c.networks.join(', ')})),
-          const SizedBox(height: 12),
-          Pressable(
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
-              icon: const Icon(Icons.home_rounded),
-              label: Text(tr('Bin zurück'), style: TextStyle(fontSize: 20)),
-              onPressed: onFinish,
-            ),
+    return SoftCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          CountdownRing(
+            value: _progress(c),
+            color: tone,
+            size: 96,
+            center: Column(mainAxisSize: MainAxisSize.min, children: [
+              c.isPlanned
+                  ? Text(t.format(c.startedAt), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800))
+                  : RollingText(_leftShort(c), falling: true, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: tone, letterSpacing: -.5)),
+              Text(c.isPlanned ? tr('Start') : _leftUnit(c), style: TextStyle(fontSize: 12, color: p.muted, fontWeight: FontWeight.w600)),
+            ]),
           ),
-          const SizedBox(height: 8),
-          Row(children: [
-            Expanded(
-                child: OutlinedButton.icon(
-                    icon: const Icon(Icons.more_time_rounded),
-                    label: Text(tr('Verlängern')),
-                    onPressed: onExtend)),
-            const SizedBox(width: 8),
-            Expanded(
-                child: OutlinedButton.icon(
-                    icon: const Icon(Icons.close_rounded),
-                    label: Text(tr('Abbrechen')),
-                    onPressed: onCancel)),
-          ]),
+          const SizedBox(width: 18),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Pill(c.isAlarm ? tr('Zeit ist um') : (c.isPlanned ? tr('geplant') : tr('unterwegs')), color: tone, icon: c.isAlarm ? Icons.alarm_rounded : null),
+              const SizedBox(height: 8),
+              Text('${a.emoji}  ${c.title.isNotEmpty ? c.title : a.label}',
+                  maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700, letterSpacing: -.3, height: 1.2)),
+              const SizedBox(height: 4),
+              Text(c.isAlarm ? tr('Bitte melde dich zurück.') : tripWindowText(c, t.format), style: TextStyle(color: p.muted, fontSize: 14)),
+            ]),
+          ),
         ]),
-      ),
+        const SizedBox(height: 14),
+        Wrap(spacing: 14, runSpacing: 4, children: [
+          _Meta(icon: acked.isNotEmpty ? Icons.done_all_rounded : Icons.visibility_off_outlined, text: acked.isNotEmpty ? tr('Gesehen von {who}', {'who': acked}) : tr('Noch nicht gesehen')),
+          if (c.networks.isNotEmpty) _Meta(icon: Icons.groups_rounded, text: c.networks.join(', ')),
+        ]),
+        const SizedBox(height: 16),
+        BrandButton(label: tr('Bin zurück'), icon: Icons.home_rounded, onPressed: widget.onFinish),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(child: OutlinedButton.icon(icon: const Icon(Icons.more_time_rounded), label: Text(tr('Verlängern')), onPressed: widget.onExtend)),
+          const SizedBox(width: 10),
+          Expanded(child: OutlinedButton.icon(icon: const Icon(Icons.close_rounded), label: Text(tr('Abbrechen')), onPressed: widget.onCancel)),
+        ]),
+      ]),
     );
   }
 }
@@ -475,17 +715,27 @@ class _HistoryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = checkin;
+    final p = Pal.of(context);
     final a = activityByKey(c.activity);
-    final d = DateFormat('E d.M. HH:mm', I18n.locale);
+    final d = DateFormat('E d.M.', I18n.locale);
     final t = DateFormat.Hm(I18n.locale);
+    final bad = c.sosReason != null;
     return ListTile(
-      dense: true,
-      leading: Text(a.emoji, style: const TextStyle(fontSize: 24)),
-      title: Text('${c.traveler}: ${c.title.isNotEmpty ? c.title : a.label}'),
-      subtitle: Text('${d.format(c.startedAt)}'
-          '${c.endedAt != null ? ' – ${t.format(c.endedAt!)}' : ''}'
-          '${c.sosReason != null ? ' · SOS' : ''}'
-          '${c.endKind == 'cancel' ? tr(' · abgebrochen') : ''}'),
+      leading: Container(
+        width: 42,
+        height: 42,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: bad ? p.dangerSoft : p.okSoft, borderRadius: BorderRadius.circular(14)),
+        child: Text(a.emoji, style: const TextStyle(fontSize: 20)),
+      ),
+      title: Text('${c.traveler} · ${c.title.isNotEmpty ? c.title : a.label}', maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.w600)),
+      subtitle: Text('${d.format(c.startedAt)}, ${t.format(c.startedAt)}'
+          '${c.endedAt != null ? '–${t.format(c.endedAt!)}' : ''}'
+          '${bad ? ' · SOS' : ''}'
+          '${c.endKind == 'cancel' ? tr(' · abgebrochen') : ''}', style: TextStyle(color: p.muted, fontSize: 13.5)),
+      trailing: Icon(c.endKind == 'cancel' ? Icons.cancel_outlined : (bad ? Icons.warning_amber_rounded : Icons.check_circle_rounded),
+          color: c.endKind == 'cancel' ? p.muted : (bad ? p.danger : p.ok), size: 22),
     );
   }
 }

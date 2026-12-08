@@ -6,6 +6,9 @@ import 'package:intl/intl.dart';
 import '../services/api.dart';
 import '../services/i18n.dart';
 import '../services/models.dart';
+import 'motion.dart';
+import 'palette.dart';
+import 'ui.dart';
 
 /// Reiter „Chat“: ein Chat je Netzwerk (alle lesen mit) und je Person.
 class ChatListScreen extends StatefulWidget {
@@ -64,11 +67,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
     final nets = chats?.where((c) => c.isNetwork).toList() ?? [];
     final people = chats?.where((c) => !c.isNetwork).toList() ?? [];
     Widget tile(ChatInfo c) => ListTile(
-          leading: CircleAvatar(
-            child: c.isNetwork
-                ? const Icon(Icons.groups_rounded)
-                : Text(c.name.isEmpty ? '?' : c.name.characters.first.toUpperCase()),
-          ),
+          leading: Avatar(c.name, size: 48, icon: c.isNetwork ? Icons.groups_rounded : null),
           title: Text(c.name, style: TextStyle(fontWeight: c.unread > 0 ? FontWeight.w700 : FontWeight.w500)),
           subtitle: Text(
             c.last == null
@@ -94,14 +93,14 @@ class _ChatListScreenState extends State<ChatListScreen> {
             if (_error != null) Card(child: ListTile(leading: const Icon(Icons.error_outline_rounded), title: Text(_error!))),
             if (chats == null && _error == null) const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator())),
             if (chats != null && chats.isEmpty)
-              Card(child: Padding(padding: const EdgeInsets.all(16), child: Text(tr('Sobald du in einem Netzwerk bist, kannst du hier schreiben.')))),
+              EmptyState(emoji: '💬', title: tr('Noch keine Chats'), text: tr('Sobald du in einem Netzwerk bist, kannst du hier schreiben.')),
             if (nets.isNotEmpty) ...[
-              Padding(padding: const EdgeInsets.fromLTRB(4, 4, 4, 6), child: Text(tr('Netzwerke'), style: Theme.of(context).textTheme.titleSmall)),
-              Card(child: Column(children: nets.map(tile).toList())),
+              SectionTitle(tr('Netzwerke')),
+              SoftCard(padding: const EdgeInsets.symmetric(vertical: 6), child: Column(children: nets.map(tile).toList())),
             ],
             if (people.isNotEmpty) ...[
-              Padding(padding: const EdgeInsets.fromLTRB(4, 12, 4, 6), child: Text(tr('Personen'), style: Theme.of(context).textTheme.titleSmall)),
-              Card(child: Column(children: people.map(tile).toList())),
+              SectionTitle(tr('Personen')),
+              SoftCard(padding: const EdgeInsets.symmetric(vertical: 6), child: Column(children: people.map(tile).toList())),
             ],
           ],
         ),
@@ -199,14 +198,16 @@ class _ChatScreenState extends State<ChatScreen> {
           child: Center(child: Text(day.format(d), style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant))),
         ));
       }
-      items.add(Align(
+      items.add(FadeSlideIn(child: Align(
         alignment: m.mine ? Alignment.centerRight : Alignment.centerLeft,
         child: Container(
           constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .78),
           margin: const EdgeInsets.symmetric(vertical: 3),
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
           decoration: BoxDecoration(
-            color: m.mine ? cs.primary : cs.surfaceContainerHighest,
+            gradient: m.mine ? Pal.of(context).brandGradient : null,
+            color: m.mine ? null : Pal.of(context).card,
+            boxShadow: m.mine ? null : Pal.of(context).shadow(context, lift: .4),
             borderRadius: BorderRadius.only(
               topLeft: const Radius.circular(16),
               topRight: const Radius.circular(16),
@@ -225,7 +226,7 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
           ]),
         ),
-      ));
+      )));
     }
     return Scaffold(
       appBar: AppBar(
@@ -251,6 +252,7 @@ class _ChatScreenState extends State<ChatScreen> {
               Expanded(
                 child: TextField(
                   controller: _text,
+                  onSubmitted: (_) => _send(),
                   minLines: 1,
                   maxLines: 5,
                   maxLength: 2000,
@@ -264,12 +266,19 @@ class _ChatScreenState extends State<ChatScreen> {
                 ),
               ),
               const SizedBox(width: 8),
-              IconButton.filled(
-                tooltip: tr('Senden'),
-                onPressed: _sending ? null : _send,
-                icon: _sending
-                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.send_rounded),
+              Pressable(
+                child: Container(
+                  width: 50,
+                  height: 50,
+                  decoration: BoxDecoration(shape: BoxShape.circle, gradient: Pal.of(context).brandGradient),
+                  child: IconButton(
+                    tooltip: tr('Senden'),
+                    onPressed: _sending ? null : _send,
+                    icon: _sending
+                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        : const Icon(Icons.send_rounded, color: Colors.white),
+                  ),
+                ),
               ),
             ]),
           ),
