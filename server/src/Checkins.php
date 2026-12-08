@@ -131,10 +131,18 @@ final class Checkins
         return self::change($c, ['status' => 'done', 'ended_at' => time(), 'end_kind' => 'cancel', 'end_reason' => $reason], null, $reason);
     }
 
-    public static function location(array $c, array $loc, ?string $secret = null): array
+    /**
+     * Neuer Standort während der Tour. $ts = Messzeit vom Handy (Unix-Sekunden): Ein älterer
+     * Fix (z. B. letzter bekannter Standort) wird mit seiner echten Zeit gespeichert und überschreibt
+     * nie einen neueren.
+     */
+    public static function location(array $c, array $loc, ?string $secret = null, ?int $ts = null): array
     {
         $f = $secret !== null ? self::secretFields($secret, true) : self::locFields($loc);
         if (!$f) return $c;
+        $now = time();
+        if ($ts !== null && $ts > $now - 86400 && $ts < $now) $f['loc_at'] = $ts;
+        if (!empty($c['loc_at']) && isset($f['loc_at']) && (int) $c['loc_at'] > $f['loc_at']) return $c;
         Db::update('checkins', $f + ['updated_at' => time()], 'id = ?', [$c['id']]);
         return self::load($c['id']);
     }

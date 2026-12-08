@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:geolocator/geolocator.dart' show Position;
 
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -150,6 +151,10 @@ class Api {
     }
     last = st;
     role = st.role;
+    // Live-Standort, solange die eigene Meldung läuft (geplante erst ab 5 Min. vor Start)
+    final mine = st.checkin;
+    final live = mine != null && mine.startedAt.isBefore(DateTime.now().add(const Duration(minutes: 5)));
+    if (mock == null) LiveLocation.follow(live ? mine.id : null, (id, pos) => sendLocation(id, pos)).catchError((_) {});
     dailyState.value = st.daily;
     appState.value = st;
     if (j['chat_unread'] is num) chatUnread.value = (j['chat_unread'] as num).toInt();
@@ -270,11 +275,14 @@ class Api {
   Future<AppState> finish(String id) async =>
       _state(await _call('POST', '/checkins/$id/finish'));
 
-  Future<void> sendLocation(String id) async {
-    final l = await _loc();
-    if (l.isEmpty) return;
+  /// Standort zur laufenden Meldung schicken. [pos] aus dem Live-Standort, sonst wird neu gemessen.
+  /// loc_ts = Messzeit, damit ein älterer Fix nicht als „jetzt“ angezeigt wird.
+  Future<void> sendLocation(String id, [Position? pos]) async {
+    pos ??= await LocationService.current();
+    if (pos == null) return;
+    final l = {'lat': pos.latitude, 'lng': pos.longitude, 'acc': pos.accuracy};
     final sec = await _secret('checkin=$id', loc: l);
-    await _call('POST', '/checkins/$id/location', sec ?? l);
+    await _call('POST', '/checkins/$id/location', {...(sec ?? l), 'loc_ts': pos.timestamp.millisecondsSinceEpoch ~/ 1000});
   }
 
   /// Notruf: Standort verschlüsselt; klappt das nicht (kein Netz zum Schlüsselholen), lieber unverschlüsselt als gar nicht.

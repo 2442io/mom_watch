@@ -7,7 +7,7 @@ declare(strict_types=1);
  */
 
 if (!defined('MWW_ROOT')) define('MWW_ROOT', dirname(__DIR__));
-const MWW_RELEASE = '0.20.0';
+const MWW_RELEASE = '0.20.1';
 // Versionsnummer für die Weiche (= Ordnername versions/vNN), setzt der Build: define('MWW_VERSION', 'vNN')
 if (!defined('MWW_VERSION')) define('MWW_VERSION', 'v0');
 

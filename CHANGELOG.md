@@ -4,6 +4,13 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.20.1
+- Fehler behoben: **Live-Standort war verspätet.** Bisher ging der Standort nur beim Melden mit (bei Mama alle 3 Min., solange die App offen war). Jetzt läuft während einer eigenen Unterwegs-Meldung ein Live-Standort: bei Bewegung höchstens alle 30 Sekunden, sonst spätestens alle 2 Minuten, auch bei geschlossener App (Hinweis „Mom Watch: du bist unterwegs“ in der Statusleiste). Beim Öffnen der App wird sofort neu gemessen.
+- Der Standort trägt jetzt seine echte Messzeit: Ein alter „letzter bekannter Standort“ wird nicht mehr als „jetzt“ angezeigt und überschreibt keinen neueren.
+- Fehler behoben: **Seiten unten abgeschnitten** (Chat, Netzwerke, Statistik, Chat-Eingabe in der Mitte, „Neues Netzwerk“ über „Einladung annehmen“). Ursache: Manche Samsung-Handys melden nach dem Schließen der Tastatur weiter deren Höhe. Die App ignoriert diesen Abstand jetzt, wenn kein Eingabefeld aktiv ist.
+- „Verlängern“: +30 Min / +1 Std / +2 Std stehen in einer Zeile. Statistik: Zeitraum und Netzwerke in je einer wischbaren Zeile statt umgebrochen.
+- Server-Upload empfohlen (Messzeit des Standorts), keine Datenbank-Änderung.
+
 ## 0.20.0
 - Täglicher Check-in als Hauptfunktion: eigener Reiter **Check-in** unten (zweite Stelle, mit Zahl, wenn jemand Hilfe braucht oder dein Check-in fällig ist). Dort: dein Slider zum Melden (jederzeit), wer Hilfe braucht, alle von heute, die letzten 7 Tage und „Einrichten“.
 - Übersicht: Karte „Täglicher Check-in“ ist immer da, mit einem farbigen Punkt pro Person und „Jetzt melden“. Ohne Einrichtung mit dem Knopf „Täglichen Check-in einrichten“. Gelb, Rot und verpasste Check-ins stehen ganz oben.

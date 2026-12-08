@@ -53,7 +53,7 @@ class _StatsScreenState extends State<StatsScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
-            Wrap(spacing: 8, runSpacing: 8, children: [
+            _ChipRow(children: [
               for (final e in _periods.entries)
                 ChoiceChip(
                   label: Text(e.value),
@@ -66,7 +66,7 @@ class _StatsScreenState extends State<StatsScreen> {
             ]),
             if (nets.length > 1) ...[
               const SizedBox(height: 8),
-              Wrap(spacing: 8, runSpacing: 8, children: [
+              _ChipRow(children: [
                 ChoiceChip(
                     label: Text(tr('Alle')),
                     selected: _net == null,
@@ -342,4 +342,22 @@ class _Meters extends StatelessWidget {
         ),
     ]);
   }
+}
+
+/// Auswahl-Chips in einer Zeile, seitlich wischbar statt umzubrechen.
+class _ChipRow extends StatelessWidget {
+  final List<Widget> children;
+  const _ChipRow({required this.children});
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        child: Row(children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            children[i],
+          ],
+        ]),
+      );
 }

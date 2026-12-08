@@ -6,6 +6,7 @@ import 'palette.dart';
 import 'package:intl/intl.dart';
 
 import '../services/api.dart';
+import '../services/location_service.dart';
 import '../services/models.dart';
 import '../services/notification_service.dart';
 import 'emergency_screen.dart';
@@ -29,7 +30,6 @@ class _TravelerHomeState extends State<TravelerHome> with WidgetsBindingObserver
   AppState? _s;
   String? _error;
   Timer? _poll;
-  Timer? _loc;
 
   @override
   void initState() {
@@ -38,24 +38,22 @@ class _TravelerHomeState extends State<TravelerHome> with WidgetsBindingObserver
     _s = api.last;
     _refresh();
     _poll = Timer.periodic(const Duration(seconds: 20), (_) => _refresh());
-    // Standort aktualisieren, solange die App offen ist und Mama unterwegs ist
-    _loc = Timer.periodic(const Duration(minutes: 3), (_) {
-      final c = _s?.checkin;
-      if (c != null) api.sendLocation(c.id).catchError((_) {});
-    });
+    // Standort während der Meldung: LiveLocation (über Api._state)
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _poll?.cancel();
-    _loc?.cancel();
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _refresh();
+    if (state == AppLifecycleState.resumed) {
+      _refresh();
+      LiveLocation.nudge();
+    }
   }
 
   Future<void> _refresh() async {

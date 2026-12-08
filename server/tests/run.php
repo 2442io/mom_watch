@@ -98,6 +98,14 @@ Db::run('UPDATE {devices} SET fcm_token = ? WHERE member_id = ?', ['tok-chris', 
 $sent = []; $fcmSent = [];
 $c = Checkins::start($mama, 'garten', 30, ['lat' => 47.1, 'lng' => 15.4, 'acc' => 12]);
 check('Check-in angelegt', $c['status'] === 'active' && (float) $c['lat'] === 47.1);
+// Live-Standort: Messzeit vom Handy zählt, ein älterer Fix überschreibt keinen neueren
+$cl = Checkins::location($c, ['lat' => 40.0, 'lng' => 10.0], null, time() - 600);
+check('Älterer Fix (letzter bekannter Standort) überschreibt neueren nicht', (float) $cl['lat'] === 47.1);
+$cl = Checkins::location($cl, ['lat' => 47.3, 'lng' => 15.6]);
+check('Standort ohne Messzeit = jetzt', (float) $cl['lat'] === 47.3 && (int) $cl['loc_at'] >= time() - 1);
+Db::update('checkins', ['loc_at' => time() - 3600], 'id = ?', [$c['id']]);
+$cl = Checkins::location(Checkins::load($c['id']), ['lat' => 47.4, 'lng' => 15.7], null, time() - 90);
+check('Live-Standort mit Messzeit vom Handy', (float) $cl['lat'] === 47.4 && (int) $cl['loc_at'] === time() - 90);
 check('Christoph per FCM benachrichtigt', count($fcmSent) === 1 && $fcmSent[0]['token'] === 'tok-chris' && $fcmSent[0]['data']['type'] === 'checkin');
 check('Bruder per ntfy benachrichtigt', count($sent) === 1 && $sent[0]['topic'] === $bro['ntfy_topic']);
 check('ntfy-Meldung hat Knopf „Gesehen“', str_contains($sent[0]['actions'][0]['url'] ?? '', '/a/'));
