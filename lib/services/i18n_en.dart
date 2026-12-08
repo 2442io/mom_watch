@@ -69,6 +69,8 @@ const en = <String, String>{
   'Gesehen von {who}': 'Seen by {who}',
   'Bin zurück': 'I\'m back',
   'Verlängern': 'Extend',
+  'Mom Watch: du bist unterwegs': 'Mom Watch: you are out',
+  'Dein Netzwerk sieht deinen aktuellen Standort, bis du zurück bist.': 'Your network sees your current location until you are back.',
   ' · abgebrochen': ' · cancelled',
   'Familie wurde alarmiert.': 'Family has been alerted.',
   'Notruf': 'Emergency call',

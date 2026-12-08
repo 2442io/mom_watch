@@ -188,7 +188,9 @@ final class Api
                 'extend' => Checkins::extend($c, (int) ($in['minutes'] ?? 15), (string) ($in['reason'] ?? ''), $me),
                 'finish' => Checkins::finish($c),
                 'cancel' => Checkins::cancel($c, (string) ($in['reason'] ?? ''), $me),
-                'location' => isset($in['secret']) ? Checkins::location($c, [], (string) $in['secret']) : ($loc ? Checkins::location($c, $loc) : $c),
+                'location' => isset($in['secret'])
+                    ? Checkins::location($c, [], (string) $in['secret'], is_numeric($in['loc_ts'] ?? null) ? (int) $in['loc_ts'] : null)
+                    : ($loc ? Checkins::location($c, $loc, null, is_numeric($in['loc_ts'] ?? null) ? (int) $in['loc_ts'] : null) : $c),
             };
             self::state($me);
             return;

@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/api.dart';
+import '../services/location_service.dart';
 import '../services/models.dart';
 import 'emergency_screen.dart';
 import 'trip_new_screen.dart';
@@ -61,7 +62,10 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _refresh();
+    if (state == AppLifecycleState.resumed) {
+      _refresh();
+      LiveLocation.nudge();
+    }
   }
 
   Future<void> _answerInvite(PendingInvite inv, bool accept) async {

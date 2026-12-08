@@ -364,15 +364,22 @@ Future<(int, String)?> askReason(BuildContext context, {required bool extend}) {
       builder: (d, set) => AlertDialog(
         title: Text(extend ? tr('Verlängern') : tr('Abbrechen')),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (extend)
-            Wrap(spacing: 8, children: [
-              for (final m in [30, 60, 120])
-                ChoiceChip(
-                  label: Text(m < 60 ? '+$m Min' : tr('+{h} Std', {'h': m ~/ 60})),
-                  selected: minutes == m,
-                  onSelected: (_) => set(() => minutes = m),
-                ),
-            ]),
+          if (extend) ...[
+            // drei gleich breite Knöpfe in einer Zeile (früher brach „+2 Std“ um)
+            SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<int>(
+                showSelectedIcon: false,
+                segments: [
+                  for (final m in [30, 60, 120])
+                    ButtonSegment(value: m, label: Text(m < 60 ? '+$m Min' : tr('+{h} Std', {'h': m ~/ 60}), maxLines: 1, softWrap: false)),
+                ],
+                selected: {minutes},
+                onSelectionChanged: (v) => set(() => minutes = v.first),
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
           TextField(
             controller: ctrl,
             autofocus: true,

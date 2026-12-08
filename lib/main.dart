@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'screens/child_home.dart';
+import 'screens/keyboard_guard.dart';
 import 'screens/daily_board.dart';
 import 'screens/daily_checkin_screen.dart';
 import 'screens/networks_screen.dart';
@@ -173,6 +174,8 @@ class MomWatchApp extends StatelessWidget {
         theme: buildTheme(Brightness.light),
         darkTheme: buildTheme(Brightness.dark),
         navigatorKey: appNavigator,
+        // hängender Tastatur-Abstand (Samsung) schneidet sonst Seiten ab
+        builder: (context, child) => KeyboardGuard(child: child ?? const SizedBox()),
         home: Root(key: ValueKey(lang)),
       ),
     );
