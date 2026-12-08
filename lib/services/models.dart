@@ -51,6 +51,22 @@ class Network {
       );
 }
 
+/// Neue App am eigenen Server (aus dem Server-ZIP).
+class AppUpdate {
+  final int build;
+  final String url;
+  final String? sha256;
+  AppUpdate(this.build, this.url, this.sha256);
+
+  static AppUpdate? fromJson(dynamic j) {
+    if (j is! Map) return null;
+    final b = (j['build'] as num?)?.toInt() ?? 0;
+    final u = j['url'] as String? ?? '';
+    if (b <= 0 || u.isEmpty) return null;
+    return AppUpdate(b, u, j['sha256'] as String?);
+  }
+}
+
 class Ack {
   final String id;
   final String name;
@@ -158,6 +174,7 @@ class AppState {
   final List<Checkin> open; // offene Meldungen der anderen
   final List<Checkin> recent; // Kinder: Verlauf
   final bool push;
+  final AppUpdate? update;
 
   AppState({
     required this.myId,
@@ -169,6 +186,7 @@ class AppState {
     this.open = const [],
     this.recent = const [],
     this.push = false,
+    this.update,
   });
 
   bool get isMama => role == 'mama';
@@ -194,6 +212,7 @@ class AppState {
       open: list(j['open']),
       recent: list(j['recent']),
       push: j['push'] == true,
+      update: AppUpdate.fromJson(j['app']),
     );
   }
 }

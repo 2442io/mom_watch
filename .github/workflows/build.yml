@@ -77,7 +77,7 @@ jobs:
       - run: flutter test
 
       - name: Build Android APK
-        run: flutter build apk --release --dart-define=SERVER_URL=$SERVER_URL $PUSH_DEFINE
+        run: flutter build apk --release --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }} --dart-define=SERVER_URL=$SERVER_URL $PUSH_DEFINE
 
       - uses: actions/upload-artifact@v7
         with:
@@ -101,6 +101,8 @@ jobs:
           cp -r server/. dist/$V/
           rm -rf dist/$V/tests
           cp apk/app-release.apk dist/$V/public/mom-watch.apk
+          # Für das Update aus der App: Build-Nummer und Prüfsumme der APK
+          printf '{"build":%s,"sha256":"%s"}\n' "${{ github.run_number }}" "$(sha256sum apk/app-release.apk | cut -d' ' -f1)" > dist/$V/public/mom-watch.json
           sed -i "s/const MW_RELEASE = '\([^']*\)';/const MW_RELEASE = '\1 ($V)';/" dist/$V/src/bootstrap.php
           sed -i "s/define('MW_VERSION', 'v0')/define('MW_VERSION', '$V')/" dist/$V/src/bootstrap.php
           grep -q "define('MW_VERSION', '$V')" dist/$V/src/bootstrap.php

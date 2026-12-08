@@ -9,6 +9,7 @@ import '../services/models.dart';
 import 'emergency_screen.dart';
 import 'settings_screen.dart';
 import 'trip_new_screen.dart';
+import '../services/updater.dart';
 import '../services/notification_service.dart';
 
 /// Ansicht für alle mit eigenem Konto: selbst unterwegs melden, die Meldungen
@@ -154,6 +155,7 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
                         child: Padding(
                             padding: const EdgeInsets.all(12),
                             child: Text('⚠️ $_error'))),
+                  UpdateBanner(update: s.update),
                   if (!s.push)
                     const Card(
                       child: Padding(

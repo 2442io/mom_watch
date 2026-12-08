@@ -83,6 +83,17 @@ final class App
     }
 
     /** Die Android-App (liegt im Paket unter public/). */
+    /** Infos zur mitgelieferten APK (von CI geschrieben): build, sha256. Für das Update aus der App. */
+    public static function apkInfo(): ?array
+    {
+        $f = MW_ROOT . '/public/mom-watch.json';
+        if (!self::apkFile() || !is_file($f)) return null;
+        $j = json_decode((string) file_get_contents($f), true);
+        if (!is_array($j) || (int) ($j['build'] ?? 0) <= 0) return null;
+        return ['build' => (int) $j['build'], 'sha256' => preg_match('/^[a-f0-9]{64}$/', (string) ($j['sha256'] ?? '')) ? $j['sha256'] : null,
+            'size' => (int) filesize((string) self::apkFile()), 'url' => Config::appUrl() . '/mom-watch.apk'];
+    }
+
     public static function apkFile(): ?string
     {
         $f = MW_ROOT . '/public/mom-watch.apk';

@@ -188,6 +188,16 @@ check('…und Christoph bekommt es dann über ntfy', (bool) array_filter($sent, 
 Checkins::finish($c2);
 check('Rate-Limit greift', (function () { $ok = true; for ($i = 0; $i < 11; $i++) $ok = \MomWatch\RateLimit::hit('x', 10, 900); return $ok === false; })());
 
+echo "App-Update\n";
+$apk = MW_ROOT . '/public/mom-watch.apk'; $meta = MW_ROOT . '/public/mom-watch.json';
+check('ohne APK kein Update-Angebot', \MomWatch\App::apkInfo() === null || is_file($apk));
+if (!is_file($apk)) {
+    file_put_contents($apk, 'APK'); file_put_contents($meta, json_encode(['build' => 18, 'sha256' => hash('sha256', 'APK')]));
+    $info = \MomWatch\App::apkInfo();
+    unlink($apk); unlink($meta);
+    check('APK-Build und Prüfsumme für die App', ($info['build'] ?? 0) === 18 && $info['sha256'] === hash('sha256', 'APK') && str_ends_with($info['url'], '/mom-watch.apk'));
+}
+
 echo "\n$count Tests, $failures fehlgeschlagen\n";
 exec('rm -rf ' . escapeshellarg($tmp));
 exit($failures ? 1 : 0);
