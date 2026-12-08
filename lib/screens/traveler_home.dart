@@ -7,6 +7,7 @@ import '../services/api.dart';
 import '../services/models.dart';
 import '../services/notification_service.dart';
 import 'emergency_screen.dart';
+import 'trip_progress.dart';
 import 'settings_screen.dart';
 
 /// Startseite für Mama: sehr groß, wenige Knöpfe.
@@ -292,6 +293,11 @@ class _ActiveCheckin extends StatelessWidget {
                   fontSize: 30,
                   fontWeight: FontWeight.bold,
                   color: overdue ? Colors.red.shade800 : null)),
+          if (!overdue)
+            Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: TripProgress(checkin: c, height: 16),
+            ),
           if (!overdue)
             Padding(
               padding: const EdgeInsets.only(top: 8),

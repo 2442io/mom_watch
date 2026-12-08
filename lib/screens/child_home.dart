@@ -10,6 +10,7 @@ import 'emergency_screen.dart';
 import 'settings_screen.dart';
 import 'trip_new_screen.dart';
 import 'networks_screen.dart';
+import 'trip_progress.dart';
 import '../services/updater.dart';
 import '../services/notification_service.dart';
 
@@ -284,6 +285,8 @@ class _OpenCard extends StatelessWidget {
                 style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
             Text(c.title.isNotEmpty ? c.title : a.label, style: const TextStyle(fontSize: 17)),
             if (c.note != null && c.note!.isNotEmpty) Text('„${c.note}“'),
+            const SizedBox(height: 10),
+            TripProgress(checkin: c),
             const SizedBox(height: 6),
             Text(status, style: const TextStyle(fontSize: 18)),
             Text('Los um ${t.format(c.startedAt)}'
@@ -393,11 +396,10 @@ class _MyTripCard extends StatelessWidget {
           Text(c.isPlanned ? '${a.emoji} Du bist ab ${t.format(c.startedAt)} unterwegs' : '${a.emoji} Du bist unterwegs',
               style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
           Text(c.title.isNotEmpty ? c.title : a.label, style: const TextStyle(fontSize: 17)),
+          const SizedBox(height: 12),
+          TripProgress(checkin: c),
           const SizedBox(height: 6),
-          Text(c.isAlarm
-              ? 'Zeit ist um! Bitte melde dich zurück.'
-              : 'Zurück bis ${t.format(c.deadline)} (noch $left Min.)'
-                  '${c.extensions > 0 ? ' · ${c.extensions}× verlängert' : ''}'),
+          Text(c.isAlarm ? 'Zeit ist um! Bitte melde dich zurück.' : tripWindowText(c, t.format)),
           Text(acked.isNotEmpty ? 'Gesehen von $acked' : 'Noch nicht gesehen'),
           if (c.networks.isNotEmpty) Text('Netzwerk: ${c.networks.join(', ')}'),
           const SizedBox(height: 12),

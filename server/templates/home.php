@@ -24,8 +24,8 @@ $calm = array_values(array_filter($others, static fn($c) => !in_array($c['status
     <div class="hero">
       <div class="badge-ic"><?= V::icon('home', 28) ?></div>
       <div>
-        <h2>Alle sind zu Hause</h2>
-        <p class="muted small">Niemand aus <?= V::e(implode(', ', array_column($networks, 'name')) ?: 'deinen Netzwerken') ?> ist gerade unterwegs.</p>
+        <h2><?= $mine ? 'Sonst ist niemand unterwegs' : 'Alle sind zu Hause' ?></h2>
+        <p class="muted small"><?= $mine ? 'Außer dir ist niemand' : 'Niemand' ?> aus <?= V::e(implode(', ', array_column($networks, 'name')) ?: 'deinen Netzwerken') ?> gerade unterwegs.</p>
       </div>
     </div>
   </section>
