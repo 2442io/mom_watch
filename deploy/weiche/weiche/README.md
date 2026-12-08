@@ -1,4 +1,8 @@
-# Weiche 1.6.0 – Versionsverwaltung für blastified, snaff, das SSO und Mom Watch
+# Weiche 1.6.1 – Versionsverwaltung für blastified, snaff, das SSO und Mom Watch
+
+## Neu in 1.6.1
+
+- `/start` zeigt die Webseite (Bereich mit der Startseite an der Wurzel) auch dann, wenn das Profil noch aus einer älteren Weiche stammt. So kommen Angemeldete immer zur Webseite.
 
 ## Neu in 1.6.0 – Weiche per ZIP aktualisieren
 

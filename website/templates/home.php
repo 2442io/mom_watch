@@ -13,6 +13,8 @@ $faq = [
     [V::t('Braucht Mama ein Konto?'), V::t('Nein. Du fügst sie im Netzwerk hinzu und tippst den sechsstelligen Code in ihr Handy. Sie sieht dann nur zwei große Knöpfe: „Ich gehe weg“ und „Bin zurück“.')],
     [V::t('Was passiert, wenn ich kein Netz habe?'), V::t('Dann meldest du dich zurück, sobald du wieder Empfang hast. Reicht die Zeit nicht, verlängerst du kurz vorher. Der Alarm kommt erst nach dem Countdown, wenn wirklich keine Rückmeldung da ist.')],
     [V::t('Sieht mein Netzwerk, wo ich gerade bin?'), V::t('Nein. Mom Watch verfolgt dich nicht. Dein Netzwerk sieht nur, was du selbst angibst, zum Beispiel einen Link zur Wandertour.')],
+    [V::t('Ist der Chat sicher?'), V::t('Die Verbindung ist verschlüsselt, und Nachrichten, Fotos und Dateien liegen verschlüsselt auf dem eigenen Server. Die Benachrichtigung am Handy zeigt keinen Inhalt, nur von wem die Nachricht ist.')],
+    [V::t('Wie kommen neue Versionen aufs Handy?'), V::t('Die App sucht selbst nach Updates und installiert sie mit einem Tipp. Der Server holt sich neue App-Versionen automatisch.')],
     [V::t('Kann ich in mehreren Netzwerken sein?'), V::t('Ja, zum Beispiel Familie, Freunde und die Wandergruppe. Bei jeder Meldung wählst du, wer Bescheid bekommt.')],
 ];
 ?>
@@ -147,6 +149,44 @@ $faq = [
       <p class="m-sub"><?= V::e(V::t('Touren pro Woche')) ?></p>
     </div>
   </div>
+</section>
+
+<section class="wrap gallery-sec" id="app">
+  <p class="eyebrow center"><?= V::e(V::t('So sieht die App aus')) ?></p>
+  <h2 class="center"><?= V::e(V::t('Ruhig, wenn alles gut ist. Deutlich, wenn nicht.')) ?></h2>
+  <div class="gallery" tabindex="0" aria-label="<?= V::e(V::t('Bilder der App')) ?>">
+    <?php $gl = V::lang() === 'en' ? 'en' : 'de';
+    foreach ([['home', V::t('Übersicht: wer unterwegs ist, mit Animation je nach Aktivität')], ['trip', V::t('Unterwegs melden: Aktivität, Zeit, Netzwerke')], ['chat', V::t('Chat mit Fotos, Dateien und Smileys')], ['help', V::t('Hilfe mit häufigen Fragen und direkter Frage an die Verwalter')]] as [$k, $cap]): ?>
+      <figure><img src="<?= V::asset('/shot-' . $k . '-' . $gl . '.webp') ?>" alt="<?= V::e($cap) ?>" width="420" height="909" loading="lazy"><figcaption><?= V::e($cap) ?></figcaption></figure>
+    <?php endforeach; ?>
+  </div>
+</section>
+
+<section class="wrap feature" id="chat">
+  <div class="f-copy">
+    <p class="eyebrow"><?= V::e(V::t('Chat')) ?></p>
+    <h2><?= V::e(V::t('Kurz absprechen, ohne eine weitere App.')) ?></h2>
+    <ul class="bul">
+      <li><?= V::e(V::t('Ein Chat pro Netzwerk und direkte Nachrichten an einzelne Personen.')) ?></li>
+      <li><?= V::e(V::t('Fotos aufnehmen oder aus der Galerie, Dateien wie die Tourenbeschreibung als PDF.')) ?></li>
+      <li><?= V::e(V::t('Smileys mit einem Tipp, nur Smileys werden groß gezeigt.')) ?></li>
+      <li><?= V::e(V::t('Verschlüsselt gespeichert, Benachrichtigungen ohne Inhalt.')) ?></li>
+    </ul>
+  </div>
+  <div class="f-art" aria-hidden="true">
+    <div class="mock chat">
+      <div class="b in"><b>Anna</b><?= V::e(V::t('Hier die Route für Samstag')) ?><span class="file"><?= V::icon('download', 16) ?> Hochschwab.pdf</span></div>
+      <div class="b out"><?= V::e(V::t('Super, ich bin dabei!')) ?></div>
+      <div class="b out emoji">👍🥾</div>
+    </div>
+  </div>
+</section>
+
+<section class="wrap minis" aria-label="<?= V::e(V::t('Mehr Sicherheit')) ?>">
+  <div class="mini"><span class="mi">🔋</span><b><?= V::e(V::t('Akku-Warnung')) ?></b><p><?= V::e(V::t('Fällt ein Handy auf 15 %, wissen alle im Netzwerk Bescheid.')) ?></p></div>
+  <div class="mini"><span class="mi">🏡</span><b><?= V::e(V::t('Alles auf einen Blick')) ?></b><p><?= V::e(V::t('Kleine Animationen zeigen, ob alle zu Hause sind oder wer wandert, radelt oder reist.')) ?></p></div>
+  <div class="mini"><span class="mi">💬</span><b><?= V::e(V::t('Hilfe in der App')) ?></b><p><?= V::e(V::t('Häufige Fragen nachlesen oder eine eigene Frage an die Verwalter schicken.')) ?></p></div>
+  <div class="mini"><span class="mi">⬆️</span><b><?= V::e(V::t('Immer aktuell')) ?></b><p><?= V::e(V::t('Updates kommen automatisch, ein Tipp zum Installieren.')) ?></p></div>
 </section>
 
 <section class="wrap steps-sec" id="so-gehts">

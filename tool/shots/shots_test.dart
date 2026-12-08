@@ -13,6 +13,7 @@ import 'package:mom_watch/services/api.dart';
 import 'package:mom_watch/services/i18n.dart';
 import 'package:mom_watch/screens/child_home.dart';
 import 'package:mom_watch/screens/scenes.dart';
+import 'package:mom_watch/screens/help_screen.dart';
 import 'package:mom_watch/screens/trip_new_screen.dart';
 import 'package:mom_watch/screens/chat_screen.dart';
 import 'package:mom_watch/screens/pair_screen.dart';
@@ -85,6 +86,18 @@ Future<Map<String, dynamic>> mock(String m, String path, Map<String, dynamic>? b
     };
   }
   if (path == '/networks') return {'networks': []};
+  if (path == '/help') {
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    return {
+      'admin': true,
+      'inbox': [
+        {'id': 'h1', 'question': 'Kann ich auch eine Tour für morgen schon vormerken?', 'from': 'Anna', 'at': now - 900, 'answer': null},
+      ],
+      'mine': [
+        {'id': 'h2', 'question': 'Wie lade ich meinen Bruder ein?', 'at': now - 86400, 'answer': 'Netzwerke › Familie › Einladen, dann seine E-Mail eingeben.', 'by': 'Christoph'},
+      ],
+    };
+  }
   return {};
 }
 
@@ -141,6 +154,15 @@ void main() {
     await shot(t, '6-chat-familie', ChatScreen(chat: ChatInfo('n-n1', 'n', 'Familie', 0, null, null, null)));
     await shot(t, '7-anmelden', PairScreen(onDone: () {}));
     await shot(t, '8-netzwerke', const NetworksScreen());
+    await shot(t, '10-hilfe', const HelpScreen());
+    // Englische Fassungen für die Webseite
+    I18n.lang.value = 'en';
+    Api.mock = (m, p, b) => mock(m, p, b);
+    await shot(t, 'en-1-uebersicht', HomeShellForShots());
+    await shot(t, 'en-4-unterwegs-melden', TripNewScreen(networks: [Network('n1', 'Family', 'founder', 5), Network('n2', 'Hiking friends', 'member', 4)]));
+    await shot(t, 'en-6-chat-familie', ChatScreen(chat: ChatInfo('n-n1', 'n', 'Family', 0, null, null, null)));
+    await shot(t, 'en-10-hilfe', const HelpScreen());
+    I18n.lang.value = 'de';
     await shot(t, '9-szenen', Scaffold(
       body: SafeArea(
         child: Wrap(spacing: 8, runSpacing: 8, children: [

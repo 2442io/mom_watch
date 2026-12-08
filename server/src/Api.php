@@ -95,6 +95,21 @@ final class Api
             self::admin($method, $path, $in);
             return;
         }
+        // Hilfe: Fragen an die Verwalter
+        if ($path === '/help' || preg_match('#^/help/([a-f0-9]{16})/answer$#', $path, $hm)) {
+            $err = null;
+            if ($method === 'POST' && $path === '/help') $err = Help::ask($me, (string) ($in['question'] ?? ''));
+            elseif ($method === 'POST' && isset($hm[1])) $err = Help::answer($me, $hm[1], (string) ($in['answer'] ?? ''));
+            elseif ($method !== 'GET') { View::json(['error' => 'Nicht gefunden'], 404); return; }
+            if ($err !== null) { View::json(['error' => $err], 400); return; }
+            View::json(['mine' => Help::mine($me), 'inbox' => $me['is_admin'] ? Help::inbox() : null, 'admin' => (bool) $me['is_admin']]);
+            return;
+        }
+        if ($method === 'POST' && $path === '/battery') {
+            if (!isset($in['level']) || !is_numeric($in['level'])) { View::json(['error' => 'level fehlt'], 400); return; }
+            View::json(['ok' => true, 'warned' => Battery::report($me, (int) $in['level'], !empty($in['charging']))]);
+            return;
+        }
         if ($method === 'POST' && $path === '/push-token') {
             $t = trim((string) ($in['token'] ?? ''));
             if ($t !== '' && strlen($t) <= 255) {
@@ -258,6 +273,7 @@ final class Api
             'invites' => $me['role'] === 'mama' ? [] : array_map(static fn($i) => ['id' => $i['id'], 'network' => $i['network_name'],
                 'by' => (string) ($i['by_name'] ?? ''), 'at' => (int) $i['created_at']], Networks::pendingFor($me)),
             'chat_unread' => $me['role'] === 'mama' ? 0 : Chat::unreadTotal($me),
+            'low_battery' => $me['role'] === 'mama' ? [] : Battery::lowPeers($me),
             'activities' => array_map(static fn($k, $v) => ['key' => $k, 'label' => $v[0], 'emoji' => $v[1]], array_keys(Logic::ACTIVITIES), Logic::ACTIVITIES),
         ];
         if ($me['role'] !== 'mama') {

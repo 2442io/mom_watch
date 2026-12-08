@@ -45,10 +45,10 @@ final class App
                 return;
             }
 
-            // /start gehört der Webseite (Weiche-Bereich „Webseite“). Kommt die Anfrage hier an, gibt es auf diesem
-            // Kanal keine Webseite: dann zur Übersicht.
+            // /start gehört der Webseite (Weiche-Bereich „Webseite“). Kommt die Anfrage trotzdem hier an (ältere Weiche
+            // oder älteres Profil), zur Webseite unter ihrem eigenen Pfad (/web, bei T/Q /web/t) – sonst zur Übersicht.
             if ($path === '/start') {
-                header('Location: ' . Config::appUrl() . '/', true, 302);
+                header('Location: ' . (self::websiteUrl() ?? Config::appUrl() . '/'), true, 302);
                 return;
             }
             if ($path === '/app') {
@@ -62,6 +62,7 @@ final class App
                 if ($key === '' || !hash_equals($key, $given)) { View::json(['error' => 'forbidden'], 403); return; }
                 $n = Checkins::tick();
                 Checkins::markCron('web');
+                Chat::sealLegacy();
                 AppRelease::maybeCheck();
                 View::json(['ok' => true, 'changed' => $n]);
                 return;
@@ -141,6 +142,15 @@ final class App
     public static function apkFile(): ?string
     {
         return self::apk()['file'] ?? null;
+    }
+
+    /** Adresse der Webseite in derselben Weiche (Bereich „web“), oder null. */
+    public static function websiteUrl(): ?string
+    {
+        if (!class_exists('Weiche', false) || !in_array('web', \Weiche::areaNames(), true)) return null;
+        $mount = \Weiche::areaMount('web');
+        $u = Config::appUrl();
+        return (preg_match('#^(.*?)(/_?(?:prod|q|t))$#', $u, $m) ? $m[1] . $mount . $m[2] : $u . $mount) . '/';
     }
 
     private static function servePublic(string $path): bool

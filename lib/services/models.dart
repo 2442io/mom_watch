@@ -332,6 +332,7 @@ class AppState {
   final String myPhone;
   final FirebaseCfg? firebase;
   final List<PendingInvite> invites;
+  final List<(String name, int level)> lowBattery; // fast leere Handys im Netzwerk
 
   AppState({
     required this.myId,
@@ -349,6 +350,7 @@ class AppState {
     this.myPhone = '',
     this.firebase,
     this.invites = const [],
+    this.lowBattery = const [],
   });
 
   bool get isMama => role == 'mama';
@@ -381,6 +383,10 @@ class AppState {
       invites: ((j['invites'] as List?) ?? [])
           .map((e) => PendingInvite.fromJson(e as Map<String, dynamic>))
           .toList(),
+      lowBattery: [
+        for (final b in (j['low_battery'] as List?) ?? [])
+          if (b is Map) ('${b['name'] ?? '?'}', (b['level'] as num?)?.toInt() ?? 0),
+      ],
       serverVersion: () {
         final sv = j['server'];
         if (sv is! Map) return '';

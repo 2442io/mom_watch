@@ -74,7 +74,7 @@ final class Notify
         if (count($actions) < 3) $actions[] = ['action' => 'view', 'label' => 'App öffnen', 'url' => Config::appUrl() . ($checkin ? '/m/' . $checkin['id'] : '/')];
 
         $tags = ['escalated' => ['rotating_light'], 'sos' => ['sos'], 'due' => ['alarm_clock'], 'done' => ['white_check_mark'],
-            'checkin' => ['walking'], 'handled' => ['point_right'], 'remind' => ['bell'], 'test' => ['test_tube'], 'soon' => ['hourglass_flowing_sand'], 'acked' => ['+1'], 'noack' => ['warning'], 'chat' => ['speech_balloon'], 'invite' => ['envelope']][$msg['type']] ?? [];
+            'checkin' => ['walking'], 'handled' => ['point_right'], 'remind' => ['bell'], 'test' => ['test_tube'], 'soon' => ['hourglass_flowing_sand'], 'acked' => ['+1'], 'noack' => ['warning'], 'chat' => ['speech_balloon'], 'invite' => ['envelope'], 'battery' => ['battery'], 'help' => ['question']][$msg['type']] ?? [];
 
         $payload = [
             'topic' => $member['ntfy_topic'],

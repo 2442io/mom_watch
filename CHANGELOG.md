@@ -4,6 +4,13 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.17.0
+- Chat: Nachrichten, Dateinamen und Dateien liegen verschlüsselt auf dem Server (libsodium, Schlüssel `vault.key` im Datenordner, nicht in der Datenbank). Ältere Nachrichten verschlüsselt der Timer nachträglich. Push-Meldungen zeigen keinen Inhalt mehr, nur „Neue Nachricht/Neues Foto/Neue Datei“ und von wem.
+- Akku-Warnung: Android-Handys melden ihren Akkustand (im Hintergrund etwa alle 15 Minuten). Bei 15 % und nicht am Laden bekommen die Person selbst und alle aus ihren Netzwerken einmal eine Meldung; in der Übersicht steht ein Hinweis.
+- Hilfe in der App (Einstellungen › Hilfe und Fragen): häufige Fragen und eigene Frage an die Verwalter. Verwalter sehen offene Fragen und antworten direkt, die Antwort kommt als Meldung.
+- Webseite: Bilder der App (Deutsch/Englisch), Abschnitt Chat, Akku-Warnung, Hilfe und Updates, neue Fragen.
+- Weiche 1.6.1: `/start` zeigt die Webseite auch mit einem älteren Profil; der Server leitet `/start` notfalls selbst zur Webseite (`/web/`) weiter. Damit kommen Angemeldete zuverlässig auf die Webseite.
+
 ## 0.16.0
 - Chat: Fotos (Kamera oder Galerie, verkleinert), Dateien bis 10 MB (z. B. PDF) und eine Smiley-Auswahl. Bilder zum Antippen in groß mit Zoom, Dateien öffnen/teilen. Nachrichten nur aus Smileys werden groß gezeigt. Im Web-Chat (iPhones) Fotos ansehen und hochladen.
 - Dateien liegen im Datenordner des Servers und sind nur für Leute im jeweiligen Chat abrufbar. Die Art wird am Inhalt erkannt; nur echte Bilder werden angezeigt, alles andere nur heruntergeladen.

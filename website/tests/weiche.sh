@@ -55,6 +55,10 @@ t "…und Links an der Wurzel" '[[ "$root" == *"href=\"/datenschutz\""* && "$(cu
 t "/start zeigt immer die Webseite (auch Angemeldeten)" '[[ "$(curl -s $B/start)" == *"Kurz Bescheid sagen."* ]]'
 t "…Startseiten-Links an der Wurzel über /start" '[[ "$root" == *"href=\"/start#funktionen\""* ]]'
 t "Server verlinkt die Webseite" '[[ "$(curl -s $B/app)" == *"/start\">Webseite</a>"* ]]'
+cp "$R/areas/web/data/app.php" "$TMP/prof.bak"; sed -i "s#'/', '/start', #'/', #" "$R/areas/web/data/app.php"
+oldprof=$(grep root_paths "$R/areas/web/data/app.php" | grep -c "'/start'" || true); st=$(curl -s $B/start)
+t "/start klappt auch mit altem Profil (ohne /start)" '[[ $oldprof == 0 && "$st" == *"Kurz Bescheid sagen."* ]]'
+cp "$TMP/prof.bak" "$R/areas/web/data/app.php"
 t "Anmelden bleibt beim Server" '[[ "$(curl -s -o /dev/null -w "%{redirect_url}" $B/anmelden)" != *"/web"* && $(code $B/anmelden) != 404 ]]'
 t "Englisch über die Browser-Sprache" '[[ "$(curl -s -H "Accept-Language: en-GB,en;q=0.9" $B/)" == *"Just let us know."* ]]'
 t "Englisch umschaltbar (?lang=en, merkt sich die Wahl)" '[[ "$(curl -s "$B/web/?lang=en")" == *"lang=\"en\""* && "$(curl -s -b "mww_lang=en" $B/web/datenschutz)" == *"What is stored"* ]]'

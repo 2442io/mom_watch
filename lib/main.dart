@@ -8,6 +8,7 @@ import 'screens/stats_screen.dart';
 import 'screens/pair_screen.dart';
 import 'screens/traveler_home.dart';
 import 'services/api.dart';
+import 'services/battery_service.dart';
 import 'services/i18n.dart';
 import 'services/notification_service.dart';
 
@@ -17,6 +18,7 @@ Future<void> main() async {
   await Api.instance.load();
   await initLocalNotifications();
   initPush();
+  initBatteryWatch();
   runApp(const MomWatchApp());
 }
 
@@ -181,7 +183,10 @@ class Root extends StatefulWidget {
 class _RootState extends State<Root> {
   void _changed() {
     setState(() {});
-    if (Api.instance.paired) initPush();
+    if (Api.instance.paired) {
+      initPush();
+      initBatteryWatch();
+    }
   }
 
   @override

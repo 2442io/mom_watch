@@ -74,6 +74,10 @@ Damit du für ein neues App-Build nicht jedes Mal den Server neu hochladen musst
 
 Danach schaut der Timer höchstens einmal pro Stunde nach dem neuesten Release (`build-N`), lädt `mom-watch.apk`, prüft die SHA-256-Prüfsumme von GitHub und bietet die App den Handys an. „Jetzt prüfen“ macht das sofort. Ein Server-ZIP brauchst du nur noch für Änderungen am Server. Die APK im Server-ZIP bleibt als Rückfall; angeboten wird immer die mit der höheren Build-Nummer. Ein anderes Repo stellst du mit `GITHUB_REPO=besitzer/repo` in der env-Datei ein.
 
+### Sicherung
+
+Chat-Nachrichten und -Dateien liegen verschlüsselt. Der Schlüssel ist `vault.key` im Datenordner des Kanals (hinter der Weiche `shared/<kanal>/storage/`). Sichere ihn zusammen mit der Datenbank, sonst sind die Nachrichten nach einer Wiederherstellung nicht mehr lesbar.
+
 ### 1. Server mit Weiche (easyname)
 
 Wie beim SSO: Konfiguration, SSO-Kopplung, Firebase-Schlüssel und Datenbank gehören dem **Kanal** (T, Q, Prod), nicht der Version. Neue Versionen kommen nur noch als ZIP über `/control`.

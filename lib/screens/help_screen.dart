@@ -1,0 +1,192 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+import '../services/api.dart';
+import '../services/i18n.dart';
+import 'palette.dart';
+import 'ui.dart';
+
+/// Häufige Fragen (zum Aufklappen). Texte auf Deutsch, Englisch über tr().
+const helpFaq = <(String, String)>[
+  ('Wie sage ich Bescheid, dass ich unterwegs bin?',
+      'Auf der Übersicht unten „Ich bin unterwegs“ antippen, Aktivität und Rückkehrzeit wählen, Netzwerke auswählen und melden. 15 Minuten vor Ablauf erinnert dich die App. Zurück? „Bin zurück“ antippen.'),
+  ('Was passiert, wenn ich mich nicht zurückmelde?',
+      'Ist die Zeit um, bekommst du zuerst selbst eine Erinnerung. Meldest du dich 5 Minuten lang nicht, bekommen alle in den gewählten Netzwerken einen Alarm mit deinem letzten Standort. Wer sich kümmert, tippt „Ich kümmere mich“.'),
+  ('Wer sieht meine Meldungen?',
+      'Nur die Leute in den Netzwerken, die du beim Melden auswählst. Netzwerke legst du unter „Netzwerke“ an; dort lädst du auch Leute ein.'),
+  ('Wie lade ich jemanden ein?',
+      'Netzwerke › Netzwerk öffnen › Einladen. Du kannst eine E-Mail-Adresse angeben (die Einladung erscheint dann direkt in der App) oder einen Link teilen.'),
+  ('Wie kopple ich das Handy von Mama?',
+      'Netzwerke › Familie › „Jemanden ohne eigenes Konto dazunehmen“. Du bekommst einen Code. Auf Mamas Handy die App installieren und den Code eingeben. Wichtig: Benachrichtigungen, Wecker und Vollbild erlauben und den Akku auf „Nicht eingeschränkt“ stellen.'),
+  ('Warum bekomme ich keine Benachrichtigungen?',
+      'Prüfe in den Handy-Einstellungen, ob Mom Watch Benachrichtigungen senden darf und der Akku auf „Nicht eingeschränkt“ steht (bei Samsung: Apps › Mom Watch › Akku). Mit „Test-Meldung“ in den Einstellungen kannst du es ausprobieren.'),
+  ('Was bedeutet die Akku-Warnung?',
+      'Fällt ein Android-Handy auf 15 % und lädt nicht, bekommen die Person selbst und alle aus ihren Netzwerken einmal eine Meldung. So weiß man, warum jemand vielleicht nicht erreichbar ist.'),
+  ('Ist der Chat verschlüsselt?',
+      'Die Verbindung ist verschlüsselt (HTTPS), und Nachrichten und Dateien liegen verschlüsselt auf eurem eigenen Server. Die Meldung am Handy zeigt keinen Inhalt, nur „Neue Nachricht von …“.'),
+  ('Wie bekomme ich die neueste App?',
+      'Die App sucht selbst nach Updates und zeigt oben einen Hinweis. Unter Einstellungen › Version kannst du auch selbst nachsehen.'),
+  ('Geht das auch auf dem iPhone?',
+      'Ja, über die kostenlose App ntfy für die Meldungen und die Webseite deines Servers für Chat und Melden. Eine eigene iPhone-App gibt es noch nicht.'),
+];
+
+class HelpScreen extends StatefulWidget {
+  const HelpScreen({super.key});
+
+  @override
+  State<HelpScreen> createState() => _HelpScreenState();
+}
+
+class _HelpScreenState extends State<HelpScreen> {
+  final _q = TextEditingController();
+  Map<String, dynamic>? _d;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _q.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load({String? ask, String? answerId, String? answer}) async {
+    setState(() => _busy = true);
+    try {
+      final d = await Api.instance.help(ask: ask, answerId: answerId, answer: answer);
+      if (!mounted) return;
+      setState(() => _d = d);
+      if (ask != null) {
+        _q.clear();
+        FocusScope.of(context).unfocus();
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Frage gesendet. Du bekommst eine Meldung, sobald jemand antwortet.'))));
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _answer(Map q) async {
+    final c = TextEditingController(text: q['answer'] as String? ?? '');
+    final a = await showDialog<String>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text(tr('Antworten')),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${q['from'] ?? '?'}: ${q['question']}', style: const TextStyle(fontStyle: FontStyle.italic)),
+          const SizedBox(height: 10),
+          TextField(controller: c, maxLines: 5, autofocus: true, decoration: const InputDecoration(border: OutlineInputBorder())),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('Abbrechen'))),
+          FilledButton(onPressed: () => Navigator.pop(d, c.text.trim()), child: Text(tr('Senden'))),
+        ],
+      ),
+    );
+    if (a != null && a.isNotEmpty) await _load(answerId: q['id'] as String, answer: a);
+  }
+
+  Widget _qa(Map q, {bool inbox = false}) {
+    final p = Pal.of(context);
+    final when = DateFormat('d.M. HH:mm', I18n.locale).format(DateTime.fromMillisecondsSinceEpoch((q['at'] as int) * 1000));
+    final answered = q['answer'] != null;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: SoftCard(
+        onTap: inbox ? () => _answer(q) : null,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(
+              child: Text(inbox ? '${q['from'] ?? '?'} · $when' : when, style: TextStyle(color: p.muted, fontSize: 13)),
+            ),
+            Pill(answered ? tr('beantwortet') : tr('offen'), color: answered ? Colors.green.shade700 : Colors.orange.shade800),
+          ]),
+          const SizedBox(height: 6),
+          Text('${q['question']}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+          if (answered) ...[
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: .08), borderRadius: BorderRadius.circular(14)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if (q['by'] != null) Text('${q['by']}', style: TextStyle(fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary, fontSize: 13)),
+                Text('${q['answer']}', style: const TextStyle(fontSize: 15.5)),
+              ]),
+            ),
+          ] else if (inbox)
+            Padding(padding: const EdgeInsets.only(top: 6), child: Text(tr('Antippen zum Antworten'), style: TextStyle(color: p.muted, fontSize: 13))),
+        ]),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final mine = ((_d?['mine'] as List?) ?? []).cast<Map>();
+    final inbox = ((_d?['inbox'] as List?) ?? []).cast<Map>();
+    final open = inbox.where((q) => q['answer'] == null).length;
+    return Scaffold(
+      appBar: AppBar(title: Text(tr('Hilfe'))),
+      body: RefreshIndicator(
+        onRefresh: () => _load(),
+        child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 32), children: [
+          if (_d?['admin'] == true) ...[
+            SectionTitle(open > 0 ? tr('Fragen an dich ({n} offen)', {'n': open}) : tr('Fragen an dich')),
+            if (inbox.isEmpty) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(tr('Noch keine Fragen.'))),
+            for (final q in inbox.take(20)) _qa(q, inbox: true),
+          ],
+          SectionTitle(tr('Häufige Fragen')),
+          SoftCard(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(children: [
+              for (final (q, a) in helpFaq)
+                Theme(
+                  data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                  child: ExpansionTile(
+                    title: Text(tr(q), style: const TextStyle(fontWeight: FontWeight.w600)),
+                    childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                    expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                    children: [Text(tr(a), style: const TextStyle(fontSize: 15.5, height: 1.4))],
+                  ),
+                ),
+            ]),
+          ),
+          ...[
+            SectionTitle(tr('Frage stellen')),
+            SoftCard(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text(tr('Nichts gefunden? Schreib deine Frage. Sie geht an die Verwalter deines Mom-Watch-Servers.')),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _q,
+                  minLines: 2,
+                  maxLines: 6,
+                  maxLength: 2000,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: InputDecoration(hintText: tr('Deine Frage'), border: const OutlineInputBorder(), counterText: ''),
+                ),
+                const SizedBox(height: 10),
+                BrandButton(
+                  label: tr('Frage senden'),
+                  icon: Icons.send_rounded,
+                  onPressed: _busy ? null : () => _q.text.trim().length >= 3 ? _load(ask: _q.text.trim()) : null,
+                ),
+              ]),
+            ),
+          ],
+          if (mine.isNotEmpty) ...[
+            SectionTitle(tr('Deine Fragen')),
+            for (final q in mine) _qa(q),
+          ],
+        ]),
+      ),
+    );
+  }
+}

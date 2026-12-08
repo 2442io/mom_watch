@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'battery_service.dart';
 import 'location_service.dart';
 import 'models.dart';
 import 'i18n.dart';
@@ -134,7 +135,21 @@ class Api {
     return last!;
   }
 
-  Future<AppState> state() async => _state(await _call('GET', '/state'));
+  Future<AppState> state() async {
+    final s = _state(await _call('GET', '/state'));
+    reportBattery(); // nebenbei, Fehler egal
+    return s;
+  }
+
+  // ── Hilfe ──
+  Future<Map<String, dynamic>> help({String? ask, String? answerId, String? answer}) async => ask != null
+      ? _call('POST', '/help', {'question': ask})
+      : answerId != null
+          ? _call('POST', '/help/$answerId/answer', {'answer': answer ?? ''})
+          : _call('GET', '/help');
+
+  /// Akkustand melden (für die Warnung bei 15 %). Höchstens alle 10 Minuten, außer der Wert ist neu niedrig.
+  Future<void> battery(int level, bool charging) async => _call('POST', '/battery', {'level': level, 'charging': charging});
 
   Future<Map<String, dynamic>> _loc() async {
     final pos = await LocationService.current();

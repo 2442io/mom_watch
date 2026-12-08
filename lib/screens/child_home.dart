@@ -189,6 +189,21 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
                         Expanded(child: Text(tr('Push ist am Server noch nicht eingerichtet. Meldungen kommen bis dahin über ntfy.'))),
                       ]),
                     ),
+                  for (final (name, level) in s.lowBattery)
+                    FadeSlideIn(
+                      index: i++,
+                      child: SoftCard(
+                        tint: Colors.orange.withValues(alpha: .12),
+                        child: Row(children: [
+                          Icon(Icons.battery_alert_rounded, color: Colors.orange.shade800, size: 30),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(tr('{name}: Akku nur noch {n} %', {'name': name, 'n': level}),
+                                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                          ),
+                        ]),
+                      ),
+                    ),
                   for (final inv in s.invites)
                     FadeSlideIn(index: i++, child: _InviteCard(invite: inv, onAnswer: (ok) => _answerInvite(inv, ok))),
                   if (s.networks.isEmpty && s.invites.isEmpty)

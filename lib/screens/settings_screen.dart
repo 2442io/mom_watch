@@ -5,6 +5,7 @@ import '../services/api.dart';
 import '../services/notification_service.dart';
 import '../services/updater.dart';
 import 'admin_screen.dart';
+import 'help_screen.dart';
 import '../services/i18n.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -67,6 +68,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.help_outline_rounded),
+              title: Text(tr('Hilfe und Fragen')),
+              subtitle: Text(tr('Häufige Fragen, eigene Frage stellen')),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpScreen())),
+            ),
+          ),
           ListTile(
             title: Text(tr('Verbunden mit')),
             subtitle: Text(api.server),

@@ -24,6 +24,7 @@ $desc = V::t('Mom Watch: kurz Bescheid sagen, wenn du unterwegs bist. Meldest du
     <a class="brand" href="<?= V::home() ?>"><img src="<?= V::asset('/icon.svg') ?>" alt="" width="32" height="32"><span>Mom Watch</span></a>
     <nav class="links" aria-label="<?= V::e(V::t('Seite')) ?>">
       <a href="<?= V::home('#funktionen') ?>"><?= V::e(V::t('Funktionen')) ?></a>
+      <a href="<?= V::home('#app') ?>"><?= V::e(V::t('App')) ?></a>
       <a href="<?= V::home('#so-gehts') ?>"><?= V::e(V::t('So geht\'s')) ?></a>
       <a href="<?= V::home('#fragen') ?>"><?= V::e(V::t('Fragen')) ?></a>
     </nav>

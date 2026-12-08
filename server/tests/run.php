@@ -290,14 +290,26 @@ $sent = [];
 check('Bild im Chat ohne Text', Chat::send($dm, $friend, '', ['name' => 'urlaub.png', 'data' => $png]) === null);
 $img = array_values(array_filter(Chat::messages(Chat::resolve('p-' . $friend['id'], $chris), $chris), fn($g) => $g['file'] !== null))[0] ?? null;
 check('…als Bild erkannt (am Inhalt)', $img && $img['file']['image'] && $img['file']['mime'] === 'image/png' && $img['file']['name'] === 'urlaub.png');
-check('…Push sagt „Foto“', str_contains(json_encode($sent, JSON_UNESCAPED_UNICODE), '📷 Foto'), json_encode($sent, JSON_UNESCAPED_UNICODE));
-check('…Christoph darf es laden', ($f = Chat::file(Chat::resolve('p-' . $friend['id'], $chris), $chris, $img['id'])) !== null && file_get_contents($f['path']) === $png);
+check('…Push sagt nur „Neues Foto“', str_contains(json_encode($sent, JSON_UNESCAPED_UNICODE), 'Neues Foto'), json_encode($sent, JSON_UNESCAPED_UNICODE));
+check('…Christoph darf es laden', ($f = Chat::file(Chat::resolve('p-' . $friend['id'], $chris), $chris, $img['id'])) !== null && \MomWatch\Vault::openBytes((string) file_get_contents($f['path'])) === $png);
 check('…der Bruder nicht', Chat::resolve('p-' . $friend['id'], $bro) === null || Chat::file(Chat::resolve('p-' . $friend['id'], $bro), $bro, $img['id']) === null);
 check('…und nicht über einen anderen Chat', Chat::file(Chat::resolve('n-' . $hikers['id'], $chris), $chris, $img['id']) === null);
 check('HTML als „Bild“ getarnt wird nur Download', Chat::sniff('<html><script>alert(1)</script>') === 'application/octet-stream' && Chat::sniff('%PDF-1.4') === 'application/pdf');
 check('Dateiname ohne Pfad', Chat::send($dm, $friend, 'Plan', ['name' => '../../etc/passwd', 'data' => 'x']) === null
     && !array_filter(Chat::messages(Chat::resolve('p-' . $friend['id'], $chris), $chris), fn($g) => $g['file'] && str_contains($g['file']['name'], '/')));
 check('zu große Datei abgelehnt', Chat::send($dm, $friend, '', ['name' => 'a.bin', 'data' => str_repeat('a', Chat::MAX_FILE + 1)]) !== null);
+$sent = [];
+Chat::send($dm, $friend, 'Geheimer Treffpunkt beim Brunnen');
+check('Push ohne Nachrichtentext', !str_contains(json_encode($sent, JSON_UNESCAPED_UNICODE), 'Brunnen') && str_contains(json_encode($sent, JSON_UNESCAPED_UNICODE), 'Neue Nachricht'));
+check('Datenbank enthält keinen Klartext', !\MomWatch\Db::value("SELECT COUNT(*) FROM {messages} WHERE body LIKE '%Brunnen%' OR body LIKE '%Ich komme%' OR file_name LIKE '%urlaub%'")
+    && \MomWatch\Db::value("SELECT COUNT(*) FROM {messages} WHERE body LIKE 'v1:%'") > 0, 'evtl. alte unverschlüsselte Zeilen');
+check('…aber lesbar im Chat', str_contains(json_encode(Chat::messages(Chat::resolve('p-' . $friend['id'], $chris), $chris), JSON_UNESCAPED_UNICODE), 'Brunnen'));
+$f = Chat::file(Chat::resolve('p-' . $friend['id'], $chris), $chris, $img['id']);
+check('Datei auf der Platte verschlüsselt', !str_contains((string) file_get_contents($f['path']), 'IHDR') && \MomWatch\Vault::openBytes((string) file_get_contents($f['path'])) === $png);
+\MomWatch\Db::insert('messages', ['id' => \MomWatch\Db::id(), 'network_id' => null, 'to_member' => $chris['id'], 'from_member' => $friend['id'], 'body' => 'alt und offen', 'created_at' => time()]);
+check('alte Nachrichten werden nachträglich verschlüsselt', Chat::sealLegacy() >= 1 && !\MomWatch\Db::value("SELECT COUNT(*) FROM {messages} WHERE body LIKE '%alt und offen%'")
+    && str_contains(json_encode(Chat::messages(Chat::resolve('p-' . $friend['id'], $chris), $chris), JSON_UNESCAPED_UNICODE), 'alt und offen'));
+check('Schlüssel nur für den Server lesbar', (fileperms(\MomWatch\Paths::data('vault.key')) & 0077) === 0);
 check('Vorschau für Foto und Datei', Chat::preview(['body' => '', 'file_id' => 'x', 'file_mime' => 'image/png', 'file_name' => 'a.png']) === '📷 Foto'
     && Chat::preview(['body' => '', 'file_id' => 'x', 'file_mime' => 'application/pdf', 'file_name' => 'Plan.pdf']) === '📎 Plan.pdf');
 $nonce = bin2hex(random_bytes(16));
@@ -306,6 +318,32 @@ check('App-Login: wartet vor der Anmeldung', \MomWatch\Auth::loginPoll($nonce, '
 $lg = \MomWatch\Auth::loginPoll($nonce, 'Pixel');
 check('App-Login: nach der Anmeldung Geräte-Token', strlen($lg['token'] ?? '') === 64 && $lg['member']['id'] === $friend['id']);
 check('App-Login: nur einmal', \MomWatch\Auth::loginPoll($nonce, 'Pixel') === null);
+
+echo "Akku\n";
+use MomWatch\Battery;
+$sent = [];
+check('Akku 40 %: keine Warnung', Battery::report($friend, 40, false) === false && $sent === []);
+$tp = static fn($m) => \MomWatch\Members::get($m['id'])['ntfy_topic'] ?? '-';
+check('Akku 15 %: Warnung an sie selbst und ihre Netzwerke', Battery::report($friend, 15, false) === true
+    && in_array($tp($friend), array_column($sent, 'topic'), true) && in_array($tp($chris), array_column($sent, 'topic'), true)
+    && str_contains(json_encode($sent, JSON_UNESCAPED_UNICODE), 'Akku nur noch 15 %'), json_encode($sent, JSON_UNESCAPED_UNICODE));
+check('…nicht an Mama', !in_array($tp($mama), array_column($sent, 'topic'), true));
+$sent = [];
+check('…nur einmal', Battery::report($friend, 12, false) === false && $sent === []);
+check('…Christoph sieht den Akku in der Übersicht', ($lb = Battery::lowPeers($chris)) && $lb[0]['level'] === 12);
+check('beim Laden keine Warnung und wieder scharf', Battery::report($friend, 10, true) === false && Battery::lowPeers($chris) === [] && Battery::report($friend, 14, false) === true);
+Battery::report($friend, 80, false);
+
+echo "Hilfe\n";
+use MomWatch\Help;
+$sent = [];
+check('Frage stellen', Help::ask($friend, 'Wie lade ich meinen Bruder ein?') === null);
+check('…Verwalter bekommt eine Meldung', str_contains(json_encode($sent, JSON_UNESCAPED_UNICODE), 'Frage von Anna'), json_encode($sent, JSON_UNESCAPED_UNICODE));
+$hq = Help::mine($friend)[0];
+check('…steht bei ihr, noch ohne Antwort', $hq['question'] === 'Wie lade ich meinen Bruder ein?' && $hq['answer'] === null);
+check('…nur Verwalter dürfen antworten', Help::answer($bro, $hq['id'], 'x') !== null);
+check('Antworten', Help::answer($chris, $hq['id'], 'Netzwerke › Familie › Einladen') === null && Help::mine($friend)[0]['answer'] === 'Netzwerke › Familie › Einladen');
+check('…Posteingang des Verwalters', Help::inbox()[0]['from'] === 'Anna' && !\MomWatch\Db::value("SELECT COUNT(*) FROM {help_questions} WHERE question LIKE '%Bruder%'"));
 
 echo "Webseite\n";
 $pj = \MomWatch\Site::publicJson();

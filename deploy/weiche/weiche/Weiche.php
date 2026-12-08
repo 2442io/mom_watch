@@ -15,7 +15,7 @@ date_default_timezone_set('Europe/Vienna');   // Zeiten in Verlauf, Wartungsseit
 
 final class Weiche
 {
-    const VERSION = '1.6.0';
+    const VERSION = '1.6.1';
 
     // ───────────────────────────── Bereiche (ab 1.5.0) ─────────────────────────
     // Eine Weiche, mehrere getrennt hochladbare Bereiche (z. B. Server und Webseite), jeder mit eigenen
@@ -273,7 +273,10 @@ final class Weiche
                 $acfg = self::config();
                 $aver = $acfg['channels'][$ch]['version'] ?? null;
                 self::$area = '';
-                if (!in_array($path, (array)($prof['root_paths'] ?? []), true) || !$aver || !is_file(self::base() . "/areas/$a/versions/$aver/index.php")) continue;
+                $rp = (array)($prof['root_paths'] ?? []);
+                // ab 1.6.1: wer die Startseite an der Wurzel hat, bekommt auch /start (Webseite für Angemeldete), auch mit älterem Profil
+                if (in_array('/', $rp, true)) $rp[] = '/start';
+                if (!in_array($path, $rp, true) || !$aver || !is_file(self::base() . "/areas/$a/versions/$aver/index.php")) continue;
                 if ($path === '/' && !empty($prof['root_visitors_only']) && self::signedIn($ctx)) continue;
                 self::$area = $a;
                 $ctx['area'] = $a;

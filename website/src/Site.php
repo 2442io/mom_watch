@@ -237,7 +237,7 @@ final class Site
         if (!preg_match('#^/assets/([a-z0-9._-]+)$#', $path, $m)) return false;
         $f = MWW_ROOT . '/public/assets/' . $m[1];
         if (!is_file($f)) { http_response_code(404); return true; }
-        $types = ['css' => 'text/css; charset=utf-8', 'js' => 'application/javascript; charset=utf-8', 'svg' => 'image/svg+xml', 'png' => 'image/png'];
+        $types = ['css' => 'text/css; charset=utf-8', 'js' => 'application/javascript; charset=utf-8', 'svg' => 'image/svg+xml', 'png' => 'image/png', 'webp' => 'image/webp'];
         header('Content-Type: ' . ($types[pathinfo($f, PATHINFO_EXTENSION)] ?? 'application/octet-stream'));
         header('Cache-Control: public, max-age=86400');
         readfile($f);

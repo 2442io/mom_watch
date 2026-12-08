@@ -12,5 +12,6 @@ require_once __DIR__ . '/src/bootstrap.php';
 if (!\MomWatch\Config::loaded()) { fwrite(STDERR, "Mom Watch: keine Konfiguration (" . \MomWatch\Paths::envFile() . ")\n"); exit(1); }
 $n = \MomWatch\Checkins::tick();
 \MomWatch\Checkins::markCron('cli');
+\MomWatch\Chat::sealLegacy(); // alte Nachrichten nachträglich verschlüsseln
 \MomWatch\AppRelease::maybeCheck(); // höchstens stündlich: neue App von GitHub holen
 echo 'Mom Watch ' . MW_RELEASE . ': ' . $n . " Check-in(s) geändert\n";
