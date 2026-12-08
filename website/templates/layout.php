@@ -1,5 +1,5 @@
 <?php use MomWatchWeb\Site as V;
-$desc = V::t('Mom Watch: kurz Bescheid sagen, wenn du unterwegs bist. Meldest du dich nicht zurück, bekommt deine Familie einen Alarm. Kostenlos, eigener Server.');
+$desc = V::t('Mom Watch: kurz Bescheid sagen, wenn du unterwegs bist, und täglicher Check-in für alle, die allein leben. Meldest du dich nicht zurück, bekommt deine Familie einen Alarm. Kostenlos, eigener Server.');
 ?>
 <!doctype html>
 <html lang="<?= V::lang() ?>">
@@ -10,9 +10,38 @@ $desc = V::t('Mom Watch: kurz Bescheid sagen, wenn du unterwegs bist. Meldest du
 <meta name="theme-color" content="#141513" media="(prefers-color-scheme: dark)">
 <title><?= V::e($title) ?></title>
 <meta name="description" content="<?= V::e($desc) ?>">
-<meta property="og:title" content="Mom Watch">
+<?php $canon = V::canonical(); $img = V::origin() . html_entity_decode(V::asset('/shot-home-' . (V::lang() === 'en' ? 'en' : 'de') . '.webp')); ?>
+<?php if (empty($missing)): ?>
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="<?= V::e($canon . (V::lang() === 'en' ? '?lang=en' : '')) ?>">
+<link rel="alternate" hreflang="de" href="<?= V::e($canon) ?>">
+<link rel="alternate" hreflang="en" href="<?= V::e($canon . '?lang=en') ?>">
+<link rel="alternate" hreflang="x-default" href="<?= V::e($canon) ?>">
+<?php else: ?>
+<meta name="robots" content="noindex">
+<?php endif; ?>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Mom Watch">
+<meta property="og:title" content="<?= V::e($title) ?>">
 <meta property="og:description" content="<?= V::e($desc) ?>">
-<meta property="og:image" content="<?= V::asset('/icon-512.png') ?>">
+<meta property="og:url" content="<?= V::e($canon) ?>">
+<meta property="og:locale" content="<?= V::lang() === 'en' ? 'en_GB' : 'de_AT' ?>">
+<meta property="og:image" content="<?= V::e($img) ?>">
+<meta name="twitter:card" content="summary_large_image">
+<?php if (V::path() === '/' || V::path() === '/start'): ?>
+<script type="application/ld+json"><?= json_encode([
+    '@context' => 'https://schema.org',
+    '@type' => 'MobileApplication',
+    'name' => 'Mom Watch',
+    'operatingSystem' => 'Android',
+    'applicationCategory' => 'LifestyleApplication',
+    'description' => $desc,
+    'url' => $canon,
+    'image' => $img,
+    'inLanguage' => ['de', 'en'],
+    'offers' => ['@type' => 'Offer', 'price' => '0', 'priceCurrency' => 'EUR'],
+], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
+<?php endif; ?>
 <link rel="icon" href="<?= V::asset('/icon.svg') ?>" type="image/svg+xml">
 <link rel="apple-touch-icon" href="<?= V::asset('/icon-192.png') ?>">
 <link rel="stylesheet" href="<?= V::asset('/site.css') ?>?v=<?= V::e(MWW_VERSION . MWW_RELEASE) ?>">

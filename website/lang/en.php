@@ -2,6 +2,8 @@
 // Englische Texte der Webseite: deutscher Text => englischer Text. Fehlt ein Eintrag, bleibt der deutsche Text stehen.
 return [
     'Mom Watch – Check-in für Familie und Freunde' => 'Mom Watch – check-ins for family and friends',
+    'Mom Watch – kostenlose Check-in- und Sicherheits-App für Familie und Freunde' => 'Mom Watch – free check-in and safety app for family and friends',
+    'Mom Watch: kurz Bescheid sagen, wenn du unterwegs bist, und täglicher Check-in für alle, die allein leben. Meldest du dich nicht zurück, bekommt deine Familie einen Alarm. Kostenlos, eigener Server.' => 'Mom Watch: let people know when you head out, plus a daily check-in for anyone who lives alone. If you don\'t check back in, your family gets an alarm. Free, on your own server.',
     'Mom Watch: kurz Bescheid sagen, wenn du unterwegs bist. Meldest du dich nicht zurück, bekommt deine Familie einen Alarm. Kostenlos, eigener Server.' => 'Mom Watch: let people know when you head out. If you don\'t check back in, your family gets an alarm. Free, on your own server.',
     'Seite' => 'Page',
     'Funktionen' => 'Features',

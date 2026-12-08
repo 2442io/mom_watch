@@ -9,7 +9,7 @@
     <?php else: ?>
       <p>Die Tabellen sind angelegt, aber die Datei <code><?= V::e($envFile) ?></code> konnte nicht geschrieben werden
         (z. B. hinter der Weiche). Bitte diesen Inhalt dort speichern und die Seite neu laden:</p>
-      <textarea rows="18" readonly><?= V::e($done['env']) ?></textarea>
+      <textarea class="code" rows="18" readonly><?= V::e($done['env']) ?></textarea>
     <?php endif; ?>
   </section>
 <?php else: ?>

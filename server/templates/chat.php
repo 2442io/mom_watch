@@ -6,7 +6,7 @@
 <?php $day = ''; foreach ($messages as $g): $d = date('d.m.Y', $g['at']); if ($d !== $day): $day = $d; ?>
   <p class="muted small" style="text-align:center;margin:8px 0 0"><?= V::e($d) ?></p>
 <?php endif; ?>
-  <div id="m-<?= V::e($g['id']) ?>" style="max-width:82%;align-self:<?= $g['mine'] ? 'flex-end' : 'flex-start' ?>;background:<?= $g['mine'] ? 'var(--brand)' : 'var(--surface)' ?>;color:<?= $g['mine'] ? '#fff' : 'inherit' ?>;border:1px solid var(--line);border-radius:16px;padding:8px 12px">
+  <div id="m-<?= V::e($g['id']) ?>" class="bubble<?= $g['mine'] ? ' mine' : '' ?>">
     <?php if (!$g['mine'] && $chat['kind'] === 'n'): ?><b class="small" style="display:block"><?= V::e($g['from']) ?></b><?php endif; ?>
     <?php if (!empty($g['e2e'])): ?>
       <div data-e2e="<?= V::e($g['e2e']) ?>"<?= $g['file'] ? ' data-file-url="' . V::url('/nachrichten/' . $chat['key'] . '/datei/' . $g['file']['id']) . '"' : '' ?>><div class="e2e-file"></div><span class="e2e-text" style="white-space:pre-wrap;overflow-wrap:anywhere">🔒 …</span></div>

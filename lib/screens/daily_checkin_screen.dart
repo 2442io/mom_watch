@@ -57,6 +57,20 @@ Future<void> maybeShowDaily(NavigatorState nav, DailyMine? d) async {
   }
 }
 
+/// Aus der Erinnerung geöffnet (oder sie läutet gerade): sofort den Check-in zeigen,
+/// auch wenn der Server den Termin noch nicht kennt – die Antwort zählt trotzdem für ihn.
+Future<void> openDailyNow(NavigatorState nav) async {
+  if (_showing) return;
+  _showing = true;
+  try {
+    // Bildschirm sofort zeigen; den offenen Termin (für die Uhrzeit) nachladen, wenn er da ist
+    final open = dailyState.value?.open;
+    await nav.push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => DailyCheckinScreen(slot: open)));
+  } finally {
+    _showing = false;
+  }
+}
+
 /// Vollbild: „Wie geht es dir?“ mit Slider Grün → Gelb → Rot.
 /// Lässt sich nicht wegdrücken, solange ein Termin offen ist – erst der Code beendet die Erinnerung.
 class DailyCheckinScreen extends StatefulWidget {

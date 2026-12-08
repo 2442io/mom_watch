@@ -16,7 +16,7 @@ final class Paths
     /** Konstanten, die eine Weiche setzen kann (erste vollständige Gruppe gewinnt). */
     private const WEICHE_PREFIXES = ['MW_', 'APP_', 'WEICHE_', 'SSO_'];
 
-    private static function weicheConst(string $name): ?string
+    public static function weicheConst(string $name): ?string
     {
         foreach (self::WEICHE_PREFIXES as $p) {
             if (defined($p . 'CHANNEL') && defined($p . 'STORAGE') && defined($p . 'ENV_FILE')) {
