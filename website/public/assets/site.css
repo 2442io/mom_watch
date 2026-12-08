@@ -202,3 +202,6 @@ h2{font-size:clamp(26px,3.4vw,38px)}
   *,*::before,*::after,::details-content{animation:none!important;transition:none!important}
 }
 @media (max-width:520px){.hero .cta .btn{width:100%}}
+.langs{display:inline-flex;gap:2px;padding:3px;border-radius:99px;background:var(--surface-2)}
+.foot .langs a{padding:4px 10px;border-radius:99px;font-size:14px}
+.foot .langs a[aria-current]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}

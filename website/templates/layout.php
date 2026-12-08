@@ -1,8 +1,8 @@
 <?php use MomWatchWeb\Site as V;
-$desc = 'Mom Watch: kurz Bescheid sagen, wenn du unterwegs bist. Meldest du dich nicht zurück, bekommt deine Familie einen Alarm. Kostenlos, eigener Server.';
+$desc = V::t('Mom Watch: kurz Bescheid sagen, wenn du unterwegs bist. Meldest du dich nicht zurück, bekommt deine Familie einen Alarm. Kostenlos, eigener Server.');
 ?>
 <!doctype html>
-<html lang="de">
+<html lang="<?= V::lang() ?>">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -22,23 +22,24 @@ $desc = 'Mom Watch: kurz Bescheid sagen, wenn du unterwegs bist. Meldest du dich
 <header class="nav">
   <div class="wrap nav-in">
     <a class="brand" href="<?= V::url('/') ?>"><img src="<?= V::asset('/icon.svg') ?>" alt="" width="32" height="32"><span>Mom Watch</span></a>
-    <nav class="links" aria-label="Seite">
-      <a href="<?= V::url('/') ?>#funktionen">Funktionen</a>
-      <a href="<?= V::url('/') ?>#so-gehts">So geht's</a>
-      <a href="<?= V::url('/') ?>#fragen">Fragen</a>
+    <nav class="links" aria-label="<?= V::e(V::t('Seite')) ?>">
+      <a href="<?= V::url('/') ?>#funktionen"><?= V::e(V::t('Funktionen')) ?></a>
+      <a href="<?= V::url('/') ?>#so-gehts"><?= V::e(V::t('So geht\'s')) ?></a>
+      <a href="<?= V::url('/') ?>#fragen"><?= V::e(V::t('Fragen')) ?></a>
     </nav>
-    <a class="btn sm" href="<?= V::e($d['backend'] . '/anmelden') ?>">Anmelden</a>
+    <a class="btn sm" href="<?= V::e($d['backend'] . '/anmelden') ?>"><?= V::e(V::t('Anmelden')) ?></a>
   </div>
 </header>
 <?= $content ?>
 <footer class="foot">
   <div class="wrap foot-in">
-    <p><strong>Mom Watch</strong> · Check-in für Familie und Freunde · Made in Austria</p>
-    <nav aria-label="Rechtliches">
-      <?php if ($s['impressum'] !== ''): ?><a href="<?= V::url('/impressum') ?>">Impressum</a><?php endif; ?>
-      <a href="<?= V::url('/datenschutz') ?>">Datenschutz</a>
-      <a href="<?= V::e($d['backend'] . '/anmelden') ?>">Mein Konto</a>
-      <span class="ver" title="Webseite<?= $d['server'] ? ' · Server ' . V::e($d['server']['release'] . ' (' . $d['server']['version'] . ')') : '' ?>"><?= V::e(MWW_RELEASE) ?> (<?= V::e(MWW_VERSION) ?>)</span>
+    <p><strong>Mom Watch</strong> · <?= V::e(V::t('Check-in für Familie und Freunde')) ?> · Made in Austria</p>
+    <nav aria-label="<?= V::e(V::t('Rechtliches')) ?>">
+      <?php if ($s['impressum'] !== ''): ?><a href="<?= V::url('/impressum') ?>"><?= V::e(V::t('Impressum')) ?></a><?php endif; ?>
+      <a href="<?= V::url('/datenschutz') ?>"><?= V::e(V::t('Datenschutz')) ?></a>
+      <a href="<?= V::e($d['backend'] . '/anmelden') ?>"><?= V::e(V::t('Mein Konto')) ?></a>
+      <span class="langs" aria-label="<?= V::e(V::t('Sprache')) ?>"><?php foreach (['de' => 'Deutsch', 'en' => 'English'] as $code => $name): ?><a href="?lang=<?= $code ?>"<?= V::lang() === $code ? ' aria-current="true"' : '' ?> hreflang="<?= $code ?>" lang="<?= $code ?>"><?= $name ?></a><?php endforeach; ?></span>
+      <span class="ver" title="<?= V::e(V::t('Webseite')) ?><?= $d['server'] ? ' · Server ' . V::e($d['server']['release'] . ' (' . $d['server']['version'] . ')') : '' ?>"><?= V::e(MWW_RELEASE) ?> (<?= V::e(MWW_VERSION) ?>)</span>
     </nav>
   </div>
 </footer>

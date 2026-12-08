@@ -17,6 +17,11 @@ final class Site
         'contact'  => ['Kontakt-E-Mail (Fragen, Datenschutz)', 'line'],
         'impressum' => ['Impressum (Name, Adresse, Kontakt)', 'text'],
         'privacy'  => ['Zusatz zur Datenschutzerklärung', 'text'],
+        'badge_en'  => ['Englisch: Hinweis über der Überschrift (leer = Übersetzung des Standardtexts)', 'line'],
+        'title1_en' => ['Englisch: Überschrift, erste Zeile', 'line'],
+        'title2_en' => ['Englisch: Überschrift, zweite Zeile', 'line'],
+        'lead_en'   => ['Englisch: Einleitung', 'text'],
+        'privacy_en' => ['Englisch: Zusatz zur Datenschutzerklärung', 'text'],
     ];
 
     public const DEFAULTS = [
@@ -27,6 +32,7 @@ final class Site
         'contact' => '',
         'impressum' => '',
         'privacy' => '',
+        'badge_en' => '', 'title1_en' => '', 'title2_en' => '', 'lead_en' => '', 'privacy_en' => '',
     ];
 
     public static function settings(): array

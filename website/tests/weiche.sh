@@ -53,6 +53,8 @@ t "Wurzel zeigt Besuchern die Webseite" '[[ "$root" == *"Kurz Bescheid sagen."* 
 t "…mit Dateien aus /web/assets" '[[ "$root" == *"/web/assets/site.css"* && $(code $B/web/assets/site.css) == 200 ]]'
 t "…und Links an der Wurzel" '[[ "$root" == *"href=\"/datenschutz\""* && "$(curl -s $B/datenschutz)" == *"Was gespeichert wird"* ]]'
 t "Anmelden bleibt beim Server" '[[ "$(curl -s -o /dev/null -w "%{redirect_url}" $B/anmelden)" != *"/web"* && $(code $B/anmelden) != 404 ]]'
+t "Englisch über die Browser-Sprache" '[[ "$(curl -s -H "Accept-Language: en-GB,en;q=0.9" $B/)" == *"Just let us know."* ]]'
+t "Englisch umschaltbar (?lang=en, merkt sich die Wahl)" '[[ "$(curl -s "$B/web/?lang=en")" == *"lang=\"en\""* && "$(curl -s -b "mww_lang=en" $B/web/datenschutz)" == *"What is stored"* ]]'
 home=$(curl -s -D "$TMP/h.txt" $B/web/)
 t "Webseite unter /web/" '[[ "$home" == *"Kurz Bescheid sagen."* && "$home" == *"In drei Schritten startklar"* ]]'
 t "Anmelden führt zum Server" '[[ "$home" == *"href=\"$B/anmelden\""* ]]'

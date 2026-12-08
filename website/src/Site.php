@@ -12,12 +12,14 @@ final class Site
         'title2' => 'Wir passen auf dich auf.',
         'lead' => 'Mom Watch ist die einfache Check-in-App für unterwegs. Du sagst, wohin du gehst und bis wann du zurück bist. Meldest du dich nicht, bekommt dein Netzwerk einen Alarm.',
         'contact' => '', 'impressum' => '', 'privacy' => '',
+        'badge_en' => '', 'title1_en' => '', 'title2_en' => '', 'lead_en' => '', 'privacy_en' => '',
     ];
     private const CACHE_SECONDS = 300;
 
     public static function run(): void
     {
         self::headers();
+        header('Vary: Accept-Language, Cookie');
         $path = self::path();
         $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
         if (self::serveAsset($path)) return;
@@ -32,13 +34,13 @@ final class Site
         $s = $d['site'];
         switch ($path) {
             case '/':
-                self::page('home', ['d' => $d, 's' => $s, 'title' => 'Mom Watch – Check-in für Familie und Freunde']);
+                self::page('home', ['d' => $d, 's' => $s, 'title' => self::t('Mom Watch – Check-in für Familie und Freunde')]);
                 return;
             case '/impressum':
-                self::page('legal', ['d' => $d, 's' => $s, 'title' => 'Impressum · Mom Watch', 'body' => $s['impressum'] !== '' ? $s['impressum'] : null], $s['impressum'] !== '' ? 200 : 404);
+                self::page('legal', ['d' => $d, 's' => $s, 'title' => self::t('Impressum') . ' · Mom Watch', 'body' => $s['impressum'] !== '' ? $s['impressum'] : null], $s['impressum'] !== '' ? 200 : 404);
                 return;
             case '/datenschutz':
-                self::page('privacy', ['d' => $d, 's' => $s, 'title' => 'Datenschutz · Mom Watch']);
+                self::page('privacy', ['d' => $d, 's' => $s, 'title' => self::t('Datenschutz') . ' · Mom Watch']);
                 return;
             case '/robots.txt':
                 header('Content-Type: text/plain; charset=utf-8');
@@ -48,7 +50,46 @@ final class Site
                 header('Location: ' . $d['backend'] . '/anmelden', true, 302);
                 return;
         }
-        self::page('legal', ['d' => $d, 's' => $s, 'title' => 'Nicht gefunden · Mom Watch', 'body' => null, 'missing' => true], 404);
+        self::page('legal', ['d' => $d, 's' => $s, 'title' => self::t('Nicht gefunden') . ' · Mom Watch', 'body' => null, 'missing' => true], 404);
+    }
+
+    // ───────────── Sprache ─────────────
+
+    private static ?string $lang = null;
+
+    /** 'de' oder 'en': ?lang= (merkt sich ein Cookie), sonst Cookie, sonst Browser-Sprache. Standard Deutsch. */
+    public static function lang(): string
+    {
+        if (self::$lang !== null) return self::$lang;
+        $q = (string) ($_GET['lang'] ?? '');
+        if ($q === 'de' || $q === 'en') {
+            if (!headers_sent()) setcookie('mww_lang', $q, ['expires' => time() + 31536000, 'path' => '/', 'secure' => str_starts_with(self::origin(), 'https://'), 'httponly' => true, 'samesite' => 'Lax']);
+            return self::$lang = $q;
+        }
+        $c = (string) ($_COOKIE['mww_lang'] ?? '');
+        if ($c === 'de' || $c === 'en') return self::$lang = $c;
+        $al = strtolower((string) ($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? ''));
+        return self::$lang = preg_match('/^\s*en\b/', $al) ? 'en' : 'de';
+    }
+
+    /** Deutscher Text → Text in der gewählten Sprache. */
+    public static function t(string $de): string
+    {
+        static $en = null;
+        if (self::lang() === 'de') return $de;
+        $en ??= require MWW_ROOT . '/lang/en.php';
+        return $en[$de] ?? $de;
+    }
+
+    /** Text aus den Einstellungen des Servers: englische Fassung (<key>_en), sonst Übersetzung des Standardtexts. */
+    public static function setting(array $s, string $key): string
+    {
+        if (self::lang() === 'en') {
+            $v = trim((string) ($s[$key . '_en'] ?? ''));
+            if ($v !== '') return $v;
+            if (($s[$key] ?? '') === (self::DEFAULTS[$key] ?? null)) return self::t(self::DEFAULTS[$key]);
+        }
+        return (string) ($s[$key] ?? '');
     }
 
     // ───────────── Adressen ─────────────
