@@ -398,7 +398,7 @@ class _StatusHero extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(out.map((c) => '${activityByKey(c.activity).emoji} ${c.traveler}').join('   '),
+                  child: Text(out.map((c) => '${c.act.emoji} ${c.traveler}').join('   '),
                       maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
                 ),
@@ -488,7 +488,7 @@ class _OpenCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = checkin;
     final p = Pal.of(context);
-    final a = activityByKey(c.activity);
+    final a = c.act;
     final t = DateFormat.Hm(I18n.locale);
     final left = c.deadline.difference(DateTime.now()).inMinutes;
     final iAcked = c.acks.any((x) => x.id == myId);
@@ -696,7 +696,7 @@ class _MyTripCardState extends State<_MyTripCard> {
   Widget build(BuildContext context) {
     final c = widget.checkin;
     final p = Pal.of(context);
-    final a = activityByKey(c.activity);
+    final a = c.act;
     final t = DateFormat.Hm(I18n.locale);
     final tone = _tone(context, c);
     final acked = c.acks.map((x) => x.name).join(', ');
@@ -752,7 +752,7 @@ class _HistoryTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = checkin;
     final p = Pal.of(context);
-    final a = activityByKey(c.activity);
+    final a = c.act;
     final d = DateFormat('E d.M.', I18n.locale);
     final t = DateFormat.Hm(I18n.locale);
     final bad = c.sosReason != null;

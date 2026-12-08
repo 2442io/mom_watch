@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoTimerPicker, CupertinoTimerPickerMode;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -21,6 +22,7 @@ class TripNewScreen extends StatefulWidget {
 
 class _TripNewScreenState extends State<TripNewScreen> {
   String _activity = 'wandern';
+  late List<Activity> _mine = Api.instance.last?.myActivities ?? const [];
   final _title = TextEditingController();
   final _link = TextEditingController();
   final _note = TextEditingController();
@@ -55,6 +57,49 @@ class _TripNewScreenState extends State<TripNewScreen> {
     return DateTime(d.year, d.month, d.day, t.hour, t.minute);
   }
 
+  /// „Eigenes …“: Name und Symbol wählen; der Server merkt es sich für nächstes Mal.
+  Future<void> _addOwn() async {
+    final a = await showModalBottomSheet<Activity>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => const _OwnActivitySheet(),
+    );
+    if (a == null || !mounted) return;
+    setState(() {
+      _mine = [a, ..._mine.where((x) => x.label != a.label)];
+      _activity = a.key;
+    });
+    try {
+      final s = await Api.instance.addActivity(a.label, a.emoji);
+      if (mounted && s.myActivities.isNotEmpty) setState(() => _mine = s.myActivities);
+    } catch (_) {
+      // nicht schlimm: beim Melden wird sie ohnehin gemerkt
+    }
+  }
+
+  Future<void> _removeOwn(Activity a) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text(tr('„{a}“ entfernen?', {'a': a.label})),
+        content: Text(tr('Frühere Meldungen bleiben, wie sie sind.')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('Zurück'))),
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(tr('Entfernen'))),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() {
+      _mine = _mine.where((x) => x.key != a.key).toList();
+      if (_activity == a.key) _activity = 'wandern';
+    });
+    try {
+      await Api.instance.removeActivity(a.label);
+    } catch (_) {}
+  }
+
   Future<void> _submit() async {
     if (!_until.isAfter(_from.add(const Duration(minutes: 4)))) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -68,8 +113,10 @@ class _TripNewScreenState extends State<TripNewScreen> {
     }
     setState(() => _busy = true);
     try {
+      final own = _mine.where((a) => a.key == _activity).firstOrNull;
       final s = await Api.instance.startTrip(
-        activity: _activity,
+        activity: own != null ? 'sonstiges' : _activity,
+        custom: own,
         until: _until,
         startsAt: _later ? _start : null,
         title: _title.text.trim(),
@@ -128,9 +175,19 @@ class _TripNewScreenState extends State<TripNewScreen> {
               mainAxisSpacing: 10,
               crossAxisSpacing: 10,
               childAspectRatio: 1.15,
-              children: [for (final a in activities) _ActivityTile(a: a, selected: _activity == a.key, onTap: () => setState(() => _activity = a.key))],
+              children: [
+                for (final a in activities) _ActivityTile(a: a, selected: _activity == a.key, onTap: () => setState(() => _activity = a.key)),
+                for (final a in _mine)
+                  _ActivityTile(a: a, selected: _activity == a.key, onTap: () => setState(() => _activity = a.key), onLongPress: () => _removeOwn(a)),
+                _ActivityTile(a: Activity('neu', tr('Eigenes …'), '➕', custom: true), selected: false, onTap: _addOwn),
+              ],
             ),
           ),
+          if (_mine.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+              child: Text(tr('Eigene lange drücken zum Entfernen.'), style: TextStyle(color: p.muted, fontSize: 13)),
+            ),
           SectionTitle(tr('Wann?')),
           FadeSlideIn(
             index: i++,
@@ -172,7 +229,7 @@ class _TripNewScreenState extends State<TripNewScreen> {
                 ),
                 const SizedBox(height: 4),
                 Row(children: [
-                  for (final h in [1, 2, 3, 6]) ...[
+                  for (final h in [1, 3, 6]) ...[
                     Expanded(
                       child: Pressable(
                         child: ActionChip(
@@ -181,8 +238,21 @@ class _TripNewScreenState extends State<TripNewScreen> {
                         ),
                       ),
                     ),
-                    if (h != 6) const SizedBox(width: 6),
+                    const SizedBox(width: 6),
                   ],
+                  // Dauer frei wählen (Stunden und Minuten)
+                  Expanded(
+                    child: Pressable(
+                      child: ActionChip(
+                        avatar: const Icon(Icons.tune_rounded, size: 16),
+                        label: Text(tr('Dauer'), textAlign: TextAlign.center),
+                        onPressed: () async {
+                          final d = await pickDuration(context, dur.isNegative ? const Duration(hours: 2) : dur);
+                          if (d != null && mounted) setState(() => _until = _from.add(d));
+                        },
+                      ),
+                    ),
+                  ),
                 ]),
                 const SizedBox(height: 8),
                 Row(children: [
@@ -243,7 +313,8 @@ class _ActivityTile extends StatelessWidget {
   final Activity a;
   final bool selected;
   final VoidCallback onTap;
-  const _ActivityTile({required this.a, required this.selected, required this.onTap});
+  final VoidCallback? onLongPress;
+  const _ActivityTile({required this.a, required this.selected, required this.onTap, this.onLongPress});
 
   @override
   Widget build(BuildContext context) {
@@ -263,6 +334,7 @@ class _ActivityTile extends StatelessWidget {
           child: InkWell(
             borderRadius: BorderRadius.circular(22),
             onTap: onTap,
+            onLongPress: onLongPress,
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
               AnimatedScale(
                 scale: selected ? 1.18 : 1,
@@ -271,8 +343,13 @@ class _ActivityTile extends StatelessWidget {
                 child: Text(a.emoji, style: const TextStyle(fontSize: 30)),
               ),
               const SizedBox(height: 6),
-              Text(a.label,
-                  style: TextStyle(fontWeight: selected ? FontWeight.w700 : FontWeight.w600, fontSize: 14, color: selected ? p.brand : null)),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Text(a.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontWeight: selected ? FontWeight.w700 : FontWeight.w600, fontSize: 14, color: selected ? p.brand : null)),
+              ),
             ]),
           ),
         ),
@@ -399,6 +476,99 @@ Future<(int, String)?> askReason(BuildContext context, {required bool extend}) {
             child: Text(extend ? tr('Verlängern') : tr('Abbrechen')),
           ),
         ],
+      ),
+    ),
+  );
+}
+
+/// Nur für die Bilder in tool/shots.
+@visibleForTesting
+class OwnActivitySheetForShots extends _OwnActivitySheet {
+  const OwnActivitySheetForShots();
+}
+
+/// Eigene Aktivität anlegen: Name + Symbol.
+class _OwnActivitySheet extends StatefulWidget {
+  const _OwnActivitySheet();
+
+  @override
+  State<_OwnActivitySheet> createState() => _OwnActivitySheetState();
+}
+
+class _OwnActivitySheetState extends State<_OwnActivitySheet> {
+  static const emojis = ['😌', '🧘', '😴', '🏠', '🚗', '🏊', '⛷️', '🎣', '⛪', '🏥', '🎉', '📍'];
+  final _name = TextEditingController();
+  String _emoji = emojis.first;
+
+  void _done() {
+    final n = _name.text.trim();
+    if (n.isEmpty) return;
+    Navigator.pop(context, Activity.own(n, _emoji));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(tr('Eigene Aktivität'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        Text(tr('Z. B. Ruhe, Auszeit oder Schlafen. Sie steht dann jedes Mal zur Auswahl.'), style: TextStyle(color: p.muted)),
+        const SizedBox(height: 16),
+        TextField(
+          controller: _name,
+          autofocus: true,
+          maxLength: 40,
+          textCapitalization: TextCapitalization.sentences,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _done(),
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(labelText: tr('Was machst du?'), hintText: tr('z. B. Auszeit')),
+        ),
+        const SizedBox(height: 4),
+        Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
+          for (final e in emojis)
+            ChoiceChip(
+              showCheckmark: false,
+              label: Text(e, style: const TextStyle(fontSize: 22)),
+              selected: _emoji == e,
+              onSelected: (_) => setState(() => _emoji = e),
+            ),
+        ]),
+        const SizedBox(height: 16),
+        BrandButton(label: tr('Übernehmen'), icon: Icons.check_rounded, onPressed: _name.text.trim().isEmpty ? null : _done),
+      ]),
+    );
+  }
+}
+
+/// Dauer frei wählen (Stunden und Minuten, in 5-Minuten-Schritten, bis 23:55).
+Future<Duration?> pickDuration(BuildContext context, Duration initial) {
+  var d = Duration(minutes: (initial.inMinutes.clamp(5, 23 * 60 + 55) ~/ 5) * 5);
+  return showModalBottomSheet<Duration>(
+    context: context,
+    showDragHandle: true,
+    builder: (s) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(tr('Wie lange?'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+          SizedBox(
+            height: 200,
+            child: CupertinoTimerPicker(
+              mode: CupertinoTimerPickerMode.hm,
+              minuteInterval: 5,
+              initialTimerDuration: d,
+              onTimerDurationChanged: (v) => d = v,
+            ),
+          ),
+          BrandButton(
+            label: tr('Übernehmen'),
+            icon: Icons.check_rounded,
+            onPressed: () => Navigator.pop(s, d.inMinutes < 5 ? const Duration(minutes: 5) : d),
+          ),
+        ]),
       ),
     ),
   );

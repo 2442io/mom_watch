@@ -36,11 +36,20 @@ final class Logic
         return ['label' => $label, 'emoji' => $emoji];
     }
 
+    /** Aktivität einer Meldung – auch eine eigene („Auszeit“ 🧘). */
+    public static function actOf(array $c): array
+    {
+        $a = self::activity((string) ($c['activity'] ?? 'sonstiges'));
+        if (!empty($c['activity_label'])) $a['label'] = (string) $c['activity_label'];
+        if (!empty($c['emoji'])) $a['emoji'] = (string) $c['emoji'];
+        return $a;
+    }
+
     /** Titel einer Meldung: eigener Titel oder die Aktivität. */
     public static function label(array $c): string
     {
         $t = trim((string) ($c['title'] ?? ''));
-        return $t !== '' ? $t : self::activity((string) $c['activity'])['label'];
+        return $t !== '' ? $t : self::actOf($c)['label'];
     }
 
     /** „9:00–15:30“ bzw. mit Tag, wenn nicht heute. */
@@ -130,7 +139,7 @@ final class Logic
     {
         $out = [];
         $name = $after['traveler_name'] ?? 'Mama';
-        $a = self::activity((string) $after['activity']);
+        $a = self::actOf($after);
         $a['label'] = self::label($after);
         $reason = trim((string) ($after['event_reason'] ?? ''));
         $deadline = (int) $after['deadline'];
@@ -214,7 +223,7 @@ final class Logic
 
     public static function reescalation(array $c): array
     {
-        $a = self::activity((string) $c['activity']);
+        $a = self::actOf($c);
         return self::msg('kids', 'escalated', 5, true,
             '🚨 NOCH IMMER: ' . ($c['traveler_name'] ?? 'Mama') . ' braucht Hilfe!',
             "{$a['label']}. Niemand hat „Ich kümmere mich“ gedrückt. " . self::locationText($c));

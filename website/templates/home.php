@@ -4,7 +4,7 @@ $kpis = [
     [V::t('15 Min'), V::t('Erinnerung vor deinem Ende')],
     [V::t('5 Min'), V::t('Countdown bis zum Alarm')],
     [V::t('1 Tipp'), V::t('„Gesehen“ und alle wissen Bescheid')],
-    ['0 €', V::t('keine Kosten, keine Werbung')],
+    ['0 €', V::t('keine einmaligen oder laufenden Kosten')],
 ];
 $faq = [
     [V::t('Was kostet Mom Watch?'), V::t('Nichts. Die App läuft auf dem eigenen Server deiner Familie. Es gibt kein Abo, keine Werbung und keine Käufe in der App.')],
@@ -67,7 +67,7 @@ $faq = [
 <section class="wrap feature" id="funktionen">
   <div class="f-copy">
     <p class="eyebrow"><?= V::e(V::t('Unterwegs melden')) ?></p>
-    <h2><?= V::e(V::t('Zwei Tipps, und alle wissen, wo du bist.')) ?></h2>
+    <h2><?= V::e(V::t('Zwei Klicks, und alle wissen, wo du bist.')) ?></h2>
     <ul class="bul">
       <li><?= V::e(V::t('Aktivität wählen: Wandern, Rad, Laufen, Einkaufen, Reise und mehr.')) ?></li>
       <li><?= V::e(V::t('Zeitfenster festlegen, jetzt oder später, mit +1, +3 oder +6 Stunden.')) ?></li>

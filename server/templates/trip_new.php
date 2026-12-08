@@ -16,7 +16,20 @@ $round = (int) (ceil(time() / 900) * 900);
     <?php $i = 0; foreach (L::ACTIVITIES as $key => [$lab, $emo]): ?>
       <label class="pick"><input type="radio" name="activity" value="<?= V::e($key) ?>"<?= $i++ === 0 ? ' checked' : '' ?>><span><b><?= $emo ?></b><?= V::e($lab) ?></span></label>
     <?php endforeach; ?>
+    <?php foreach ($mine ?? [] as $a): ?>
+      <label class="pick"><input type="radio" name="activity" value="eigen:<?= V::e($a['label']) ?>"><span><b><?= V::e($a['emoji']) ?></b><?= V::e($a['label']) ?></span></label>
+    <?php endforeach; ?>
+    <label class="pick"><input type="radio" name="activity" value="eigen" onchange="document.getElementById('own').hidden=false"><span><b>＋</b>Eigenes …</span></label>
   </div>
+  <div id="own" hidden>
+    <label>Was machst du? <span class="hint">z. B. Ruhe, Auszeit, Schlafen – wird für nächstes Mal gemerkt</span><input name="activity_label" maxlength="40" placeholder="z. B. Auszeit"></label>
+    <div class="acts" role="radiogroup" aria-label="Symbol">
+      <?php foreach (['😌', '🧘', '😴', '🏠', '🚗', '🏊', '⛷️', '🎣', '⛪', '🏥', '🎉', '📍'] as $k => $e): ?>
+        <label class="pick"><input type="radio" name="activity_emoji" value="<?= $e ?>"<?= $k === 0 ? ' checked' : '' ?>><span><b><?= $e ?></b></span></label>
+      <?php endforeach; ?>
+    </div>
+  </div>
+  <script>document.querySelectorAll('[name=activity]').forEach(function(r){r.addEventListener('change',function(){document.getElementById('own').hidden=r.value!=='eigen'||!r.checked})})</script>
   <label>Titel <span class="hint">optional, z. B. „Hochschwab über die Häuselalm“</span><input name="title" maxlength="80"></label>
   <label>Link zur Tour <span class="hint">optional, z. B. Komoot, Outdooractive, Google Maps · 🔒 nur dein Netzwerk kann ihn lesen</span><input name="link" type="url" inputmode="url" placeholder="https://…" maxlength="500"></label>
 </section>
@@ -31,9 +44,12 @@ $round = (int) (ceil(time() / 900) * 900);
   <label>Zurück spätestens <input type="datetime-local" name="until" id="until" value="<?= $fmt($round + 2 * 3600) ?>" required></label>
   <div class="btn-row three" style="margin-top:8px">
     <?php foreach ([1 => '1 Std', 3 => '3 Std', 6 => '6 Std'] as $h => $lab): ?>
-      <button type="button" class="btn quiet sm" onclick="var s=document.querySelector('[name=when]:checked').value==='later'?new Date(document.querySelector('[name=starts_at]').value):new Date();s.setMinutes(s.getMinutes()+<?= $h * 60 ?>);var p=n=>String(n).padStart(2,'0');document.getElementById('until').value=s.getFullYear()+'-'+p(s.getMonth()+1)+'-'+p(s.getDate())+'T'+p(s.getHours())+':'+p(s.getMinutes())">+<?= $lab ?></button>
+      <button type="button" class="btn quiet sm" onclick="mwDur(<?= $h * 60 ?>)">+<?= $lab ?></button>
     <?php endforeach; ?>
   </div>
+  <label>Oder Dauer selbst einstellen <span class="hint">Stunden:Minuten, z. B. 0:45 oder 4:30</span>
+    <input type="time" id="dur" step="300" onchange="var v=this.value.split(':');if(v.length===2)mwDur(+v[0]*60+ +v[1])"></label>
+  <script>function mwDur(m){if(!m)return;var s=document.querySelector('[name=when]:checked').value==='later'?new Date(document.querySelector('[name=starts_at]').value):new Date();s.setMinutes(s.getMinutes()+m);var p=function(n){return String(n).padStart(2,'0')};document.getElementById('until').value=s.getFullYear()+'-'+p(s.getMonth()+1)+'-'+p(s.getDate())+'T'+p(s.getHours())+':'+p(s.getMinutes())}</script>
 </section>
 
 <section class="card">

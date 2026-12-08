@@ -172,7 +172,15 @@ final class Api
                 'starts_at' => $in['starts_at'] ?? null, 'until' => $in['until'] ?? null,
                 'networks' => isset($in['networks']) && is_array($in['networks']) ? $in['networks'] : null,
                 'secret' => $in['secret'] ?? null, 'secret_loc' => !empty($in['secret_loc']),
+                'activity_label' => $in['activity_label'] ?? null, 'emoji' => $in['emoji'] ?? null,
             ]);
+            self::state($me);
+            return;
+        }
+        // Eigene Aktivitäten („Was?“ selbst definieren): anlegen bzw. entfernen
+        if ($method === 'POST' && ($path === '/activities' || $path === '/activities/delete')) {
+            if ($path === '/activities') Activities::add($me['id'], $in['label'] ?? null, $in['emoji'] ?? null);
+            else Activities::forget($me['id'], (string) ($in['label'] ?? ''));
             self::state($me);
             return;
         }
@@ -342,6 +350,7 @@ final class Api
             'daily_board' => $me['role'] === 'mama' ? [] : Daily::board($me),
             'low_battery' => $me['role'] === 'mama' ? [] : Battery::lowPeers($me),
             'activities' => array_map(static fn($k, $v) => ['key' => $k, 'label' => $v[0], 'emoji' => $v[1]], array_keys(Logic::ACTIVITIES), Logic::ACTIVITIES),
+            'my_activities' => Activities::mine($me['id']),
         ];
         if ($me['role'] !== 'mama') {
             $out['open'] = array_values(array_map([self::class, 'checkin'],
@@ -356,6 +365,8 @@ final class Api
         return [
             'id' => $c['id'],
             'activity' => $c['activity'],
+            'activity_label' => $c['activity_label'] ?? null,
+            'emoji' => Logic::actOf($c)['emoji'],
             'traveler' => $c['traveler_name'],
             'traveler_phone' => $c['traveler_phone'],
             'status' => $c['status'],

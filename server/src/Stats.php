@@ -75,10 +75,11 @@ final class Stats
             $p['extensions'] += (int) $c['extensions'];
             unset($p);
 
-            $a = Logic::activity($c['activity']);
-            $acts[$c['activity']] ??= ['label' => $a['label'], 'emoji' => $a['emoji'], 'trips' => 0, 'hours' => 0.0];
-            $acts[$c['activity']]['trips']++;
-            $acts[$c['activity']]['hours'] += $h;
+            $a = Logic::actOf($c);
+            $ak = !empty($c['activity_label']) ? 'eigen:' . mb_strtolower((string) $c['activity_label']) : $c['activity'];
+            $acts[$ak] ??= ['label' => $a['label'], 'emoji' => $a['emoji'], 'trips' => 0, 'hours' => 0.0];
+            $acts[$ak]['trips']++;
+            $acts[$ak]['hours'] += $h;
 
             $dt = (new \DateTimeImmutable('@' . $start))->setTimezone($tz);
             $weekday[(int) $dt->format('N') - 1]++;

@@ -244,9 +244,16 @@ class Api {
     return s;
   }
 
-  /// Unterwegs melden (alle): Tour-Link, Zeitfenster, Netzwerke.
+  /// Eigene Aktivität anlegen bzw. entfernen („Was?“ selbst definieren).
+  Future<AppState> addActivity(String label, String emoji) async =>
+      _state(await _call('POST', '/activities', {'label': label, 'emoji': emoji}));
+  Future<AppState> removeActivity(String label) async =>
+      _state(await _call('POST', '/activities/delete', {'label': label}));
+
+  /// Unterwegs melden (alle): Tour-Link, Zeitfenster, Netzwerke. [custom]: eigene Aktivität.
   Future<AppState> startTrip({
     required String activity,
+    Activity? custom,
     required DateTime until,
     DateTime? startsAt,
     String title = '',
@@ -263,6 +270,7 @@ class Api {
       'minutes': until.difference(startsAt ?? DateTime.now()).inMinutes,
       'title': title,
       'note': note,
+      if (custom != null) ...{'activity_label': custom.label, 'emoji': custom.emoji},
       if (networks != null) 'networks': networks,
       // Ende-zu-Ende: Link und Standort nur im Umschlag; älterer Server: wie bisher
       ...(sec ?? {'link': link, ...loc}),
