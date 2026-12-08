@@ -33,4 +33,25 @@ void main() {
     expect(s.checkin!.deadline.difference(s.checkin!.startedAt).inMinutes, 30);
     expect(s.checkin!.acks.single.name, 'Christoph');
   });
+
+  test('täglicher Check-in aus Server-JSON', () {
+    final st = AppState.fromJson({
+      'me': {'id': 'a', 'name': 'Mama', 'role': 'mama'},
+      'daily': {
+        'plan': {'times': ['09:00'], 'grace_min': 45},
+        'open': {'id': 's1', 'due_at': 1700000000, 'status': 'open', 'missed': true},
+        'next': 1700086400,
+        'upcoming': [1700086400],
+        'problems': ['Bitte ruft mich an'],
+      },
+      'daily_board': [
+        {'id': 'b', 'name': 'Peter', 'kind': 'kind', 'latest': {'id': 's2', 'due_at': 1700000000, 'status': 'problem', 'answered_at': 1700000100}, 'week': [{'day': '2023-11-14', 'codes': ['ok', 'problem']}]},
+      ],
+    });
+    expect(st.daily!.open!.missed, isTrue);
+    expect(st.daily!.graceMin, 45);
+    expect(st.daily!.upcoming.length, 1);
+    expect(st.dailyBoard.single.needsAttention, isTrue);
+    expect(st.dailyBoard.single.week.single.$2, ['ok', 'problem']);
+  });
 }

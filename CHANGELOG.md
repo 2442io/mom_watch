@@ -4,6 +4,17 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.19.0
+- Neu: **Täglicher Check-in**. Zu festen Zeiten (z. B. 9:00 und 20:00, Tage wählbar) meldet eine Person per Slider **Grün** (alles gut), **Gelb** (Problem) oder **Rot** (Alarm).
+- Erinnerung: Auf Android geht zur Zeit ein Vollbild-Wecker auf (auch am Sperrbildschirm), der läutet und sich nicht wegwischen lässt, bis ein Code abgegeben ist. Der Server erinnert zusätzlich alle 1–10 Min. (iPhones über ntfy mit dem Knopf „Jetzt melden“, Seite `/taeglich`).
+- Gelb: kurze Auswahl „Was ist los?“ (z. B. „Bitte ruft mich an“) oder eigene Nachricht, das Netzwerk bekommt einen Push mit „Anrufen“ und „Ich kümmere mich“.
+- Rot: 5 Sekunden zum Abbrechen, dann derselbe Notruf wie der Hilfe-Knopf (Alarm an alle, Standort, „Ich kümmere mich“, zweiter Alarm). Knopf „Rettung 144 anrufen“.
+- Ohne Meldung: nach der Frist (Standard 30 Min.) „hat sich noch nicht gemeldet“ ans Netzwerk, nach der doppelten Frist ein Alarm. Meldet sich die Person danach, gibt es Entwarnung. Grün ist sonst still (einstellbar).
+- Übersicht in der App: Karte „Check-in heute“ mit allen Personen, Hinweis oben bei Gelb/Rot/verpasst, Verlauf der letzten 7 Tage. Mama sieht auf ihrer Startseite „Täglicher Check-in“ und kann sich jederzeit melden.
+- Einrichten in der App: Einstellungen › Täglicher Check-in oder Netzwerke › Person antippen. Für sich selbst jede Person, für andere (z. B. Mama) Gründer und Moderatoren. Zeiten, Tage, Wiederholung, Frist, welche Netzwerke informiert werden, Pause (Urlaub, Spital).
+- Bis 60 Min. vor einem Termin zählt eine Meldung schon für diesen Termin. Gelb oder Rot geht auch zwischendurch.
+- Datenbank: Migration `011_daily` (Tabellen `daily_plans`, `daily_slots`). Der Grund bei Gelb wird wie die Gründe bei Touren im Klartext gespeichert (nicht Ende-zu-Ende).
+
 ## 0.18.0
 - Ende-zu-Ende-Verschlüsselung für Chat (Text, Fotos, Dateien), Tour-Link und Standort, in der App und im Web. Jedes Handy und jeder Browser hat einen eigenen Schlüssel (X25519 + AES-256-GCM); der Server speichert nur Geheimtext und verteilt die öffentlichen Schlüssel.
 - Alarme über ntfy (iPhones) enthalten keinen Standort mehr, nur den Knopf „Standort ansehen“, der die Seite im Web öffnet und dort entschlüsselt.

@@ -29,6 +29,13 @@ class ApiException implements Exception {
 /// Ungelesene Chat-Nachrichten (für das Abzeichen unten).
 final chatUnread = ValueNotifier<int>(0);
 
+/// Mein täglicher Check-in (für den Vollbild-Wecker, der sich selbst öffnet).
+final dailyState = ValueNotifier<DailyMine?>(null);
+
+/// Zuletzt selbst gemeldet (lokal): verhindert, dass der Wecker nach dem Melden ohne Netz wieder aufgeht.
+DateTime? lastDailyAnswer;
+void dailyAnswered(DateTime t) => lastDailyAnswer = t;
+
 class Api {
   Api._();
   static final instance = Api._();
@@ -137,6 +144,7 @@ class Api {
     }
     last = st;
     role = st.role;
+    dailyState.value = st.daily;
     if (j['chat_unread'] is num) chatUnread.value = (j['chat_unread'] as num).toInt();
     return st;
   }
@@ -271,6 +279,31 @@ class Api {
     } catch (_) {}
     return _state(await _call('POST', '/sos', {'reason': reason, ...(sec ?? loc)}));
   }
+
+  // ── Täglicher Check-in ──
+  /// Code abgeben: ok | problem | alarm. Bei Rot geht der Standort mit (verschlüsselt, wenn möglich).
+  Future<AppState> dailyAnswer(String code, {String note = ''}) async {
+    Map<String, dynamic> extra = {};
+    if (code == 'alarm') {
+      final loc = await _loc();
+      Map<String, dynamic>? sec;
+      try {
+        sec = await _secret('', loc: loc);
+      } catch (_) {}
+      extra = sec ?? loc;
+    }
+    final s = await _state(await _call('POST', '/daily/answer', {'code': code, 'note': note, ...extra}));
+    dailyAnswered(DateTime.now());
+    return s;
+  }
+
+  Future<AppState> dailyCare(String slotId) async => _state(await _call('POST', '/daily/$slotId/care'));
+
+  /// Wen ich einrichten darf (ich selbst und Leute in Netzwerken, die ich verwalte), mit Plan.
+  Future<Map<String, dynamic>> dailyPlans() async => _call('GET', '/daily/plans');
+
+  Future<Map<String, dynamic>> saveDailyPlan(String memberId, Map<String, dynamic> plan) async =>
+      _call('POST', '/daily/plans/$memberId', plan);
 
   // ── Kinder ──
   Future<AppState> ack(String id) async =>

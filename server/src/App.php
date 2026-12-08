@@ -238,6 +238,22 @@ final class App
     {
         $a = Auth::verifyAction($token);
         $member = $a ? Members::get($a[0]) : null;
+        // Täglicher Check-in: „Ich kümmere mich“ (Termin statt Unterwegs-Meldung)
+        if ($a && $member && $a[2] === 'dcare') {
+            $slot = Db::one('SELECT s.*, m.name FROM {daily_slots} s JOIN {members} m ON m.id = s.member_id WHERE s.id = ?', [$a[1]]);
+            if (!$slot) { View::page('message', ['title' => 'Link abgelaufen', 'text' => 'Bitte die App öffnen.'], 410); return; }
+            if ($method !== 'POST') {
+                View::page('message', ['title' => 'Ich kümmere mich', 'text' => 'Um ' . $slot['name'] . '? Bitte in der App oder auf der Seite „Täglicher Check-in“ bestätigen.', 'link' => Config::appUrl() . '/taeglich']);
+                return;
+            }
+            $err = Daily::care($member, $slot['id']);
+            if (str_contains((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'text/html')) {
+                View::page('message', ['title' => $err ? 'Hat nicht geklappt' : '✓ Ich kümmere mich', 'text' => $err ?? 'Danke, die anderen wissen Bescheid.', 'link' => Config::appUrl() . '/taeglich']);
+            } else {
+                View::json(['ok' => $err === null]);
+            }
+            return;
+        }
         $c = $a ? Checkins::load($a[1]) : null;
         if (!$a || !$member || !$c) {
             View::page('message', ['title' => 'Link abgelaufen', 'text' => 'Bitte die App öffnen.'], 410);

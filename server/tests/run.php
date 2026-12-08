@@ -383,6 +383,82 @@ check('…nur Verwalter dürfen antworten', Help::answer($bro, $hq['id'], 'x') !
 check('Antworten', Help::answer($chris, $hq['id'], 'Netzwerke › Familie › Einladen') === null && Help::mine($friend)[0]['answer'] === 'Netzwerke › Familie › Einladen');
 check('…Posteingang des Verwalters', Help::inbox()[0]['from'] === 'Anna' && !\MomWatch\Db::value("SELECT COUNT(*) FROM {help_questions} WHERE question LIKE '%Bruder%'"));
 
+echo "Täglicher Check-in\n";
+use MomWatch\Daily;
+foreach (\MomWatch\Db::all("SELECT id FROM {checkins} WHERE status IN ('active','due','escalated','sos')") as $r) Checkins::finish(Checkins::load($r['id']));
+Db::run('UPDATE {devices} SET fcm_token = ? WHERE member_id = ?', ['tok-chris', $chris['id']]);
+$tzv = new DateTimeZone('Europe/Vienna');
+$d0 = (new DateTimeImmutable('2030-03-04 00:00', $tzv))->getTimestamp(); // Montag
+check('Bruder darf Mama nicht einrichten (kein Moderator)', Daily::save($bro, $mama['id'], ['times' => ['09:00']], $d0) !== null);
+check('Mama richtet sich nicht selbst ein', Daily::save($mama, $mama['id'], ['times' => ['09:00']], $d0) !== null);
+$sent = []; $fcmSent = [];
+check('Christoph (Gründer) richtet Mama ein', Daily::save($chris, $mama['id'], ['times' => ['20:00', '9:00', 'x'], 'days' => '7123456', 'repeat_min' => 4, 'grace_min' => 29], $d0) === null);
+$pl = Daily::plan($mama['id']);
+check('…Zeiten sortiert, Werte gerundet', $pl['times'] === ['09:00', '20:00'] && $pl['days'] === '1234567' && (int) $pl['repeat_min'] === 3 && (int) $pl['grace_min'] === 30, json_encode($pl));
+check('…Mama erfährt es', (bool) array_filter($fcmSent, fn($m) => $m['token'] === 'tok-mama' && $m['data']['type'] === 'daily_info'));
+check('Termine nach Wiener Zeit', Daily::dueTimes($pl, $d0, $d0 + 86399) === [$d0 + 9 * 3600, $d0 + 20 * 3600]);
+check('nächster Termin', Daily::nextDue($pl, $d0 + 10 * 3600) === $d0 + 20 * 3600);
+$nine = $d0 + 9 * 3600;
+$sent = []; $fcmSent = [];
+Daily::tick($nine - 60);
+check('vor 9:00 nichts', $fcmSent === [] && Daily::openSlot($mama['id']) === null);
+Daily::tick($nine + 30);
+$sl = Daily::openSlot($mama['id']);
+check('9:00: Termin offen, Mama bekommt den Wecker (FCM)', $sl && (int) $sl['due_at'] === $nine
+    && (bool) array_filter($fcmSent, fn($m) => $m['token'] === 'tok-mama' && $m['data']['type'] === 'daily_due' && $m['data']['alarm'] === '1'));
+check('…Netzwerk noch nicht', !array_filter($fcmSent, fn($m) => $m['token'] === 'tok-chris'));
+$fcmSent = [];
+Daily::tick($nine + 90);
+check('…nicht schon nach 1 Min. wieder', $fcmSent === []);
+Daily::tick($nine + 200);
+check('…nach 3 Min. wieder', count(array_filter($fcmSent, fn($m) => $m['data']['type'] === 'daily_due')) === 1);
+$sent = []; $fcmSent = [];
+Daily::tick($nine + 30 * 60 + 5);
+check('nach 30 Min.: „noch nicht gemeldet“ an Christoph und Bruder', (bool) array_filter($fcmSent, fn($m) => $m['token'] === 'tok-chris' && $m['data']['type'] === 'daily_missed')
+    && (bool) array_filter($sent, fn($m) => $m['topic'] === $bro['ntfy_topic'] && str_contains($m['title'], 'noch nicht gemeldet')));
+$miss = array_values(array_filter($sent, fn($m) => $m['topic'] === $bro['ntfy_topic']))[0] ?? [];
+check('…ntfy mit „Ich kümmere mich“ und Anrufen', str_contains(json_encode($miss['actions'] ?? [], JSON_UNESCAPED_UNICODE), 'Ich kümmere mich')
+    && str_contains(json_encode($miss['actions'] ?? []), 'tel:'), json_encode($miss, JSON_UNESCAPED_UNICODE));
+check('…Anna (anderes Netzwerk) bekommt nichts', !array_filter($sent, fn($m) => $m['topic'] === $friend['ntfy_topic']));
+$sent = []; $fcmSent = [];
+Daily::tick($nine + 60 * 60 + 5);
+check('nach 60 Min.: Alarm', (bool) array_filter($fcmSent, fn($m) => $m['token'] === 'tok-chris' && $m['data']['type'] === 'daily_alarm' && $m['data']['alarm'] === '1'));
+$sent = []; $fcmSent = [];
+$r = Daily::answer($mama, 'ok', '', null, null, $nine + 61 * 60);
+check('Mama meldet Grün: Termin erledigt', ($r['slot']['status'] ?? '') === 'ok' && Daily::openSlot($mama['id']) === null);
+check('…Entwarnung ans Netzwerk (war schon gemeldet)', (bool) array_filter($fcmSent, fn($m) => $m['token'] === 'tok-chris' && $m['data']['type'] === 'daily_ok'));
+check('…Wecker auf Mamas Handy aus', (bool) array_filter($fcmSent, fn($m) => $m['token'] === 'tok-mama' && $m['data']['type'] === 'daily_stop'));
+$sent = []; $fcmSent = [];
+$r = Daily::answer($mama, 'ok', '', null, null, $d0 + 19 * 3600 + 40 * 60);
+check('Grün 20 Min. vor 20:00 zählt für 20:00 – still', ($r['slot']['due_at'] ?? 0) === $d0 + 20 * 3600 && !array_filter($fcmSent, fn($m) => $m['token'] === 'tok-chris') && $sent === []);
+Daily::tick($d0 + 20 * 3600 + 60);
+check('…um 20:00 kein Wecker mehr', !array_filter($fcmSent, fn($m) => $m['data']['type'] === 'daily_due'));
+$sent = []; $fcmSent = [];
+$r = Daily::answer($mama, 'problem', 'Bitte ruft mich an', null, null, $d0 + 21 * 3600);
+check('Gelb zwischendurch → Netzwerk mit Grund', ($r['slot']['status'] ?? '') === 'problem'
+    && (bool) array_filter($fcmSent, fn($m) => $m['token'] === 'tok-chris' && $m['data']['type'] === 'daily_problem' && str_contains($m['data']['body'], 'Bitte ruft mich an')));
+check('Bruder kümmert sich', Daily::care($bro, $r['slot']['id']) === null);
+$b = Daily::board($chris, $d0 + 21 * 3600 + 60);
+check('Übersicht: Mama mit Gelb, kümmert sich: Bruder', ($b[0]['name'] ?? '') === 'Mama' && $b[0]['latest']['status'] === 'problem' && $b[0]['latest']['handled_by'] === 'Bruder'
+    && $b[0]['week'][6]['codes'] === ['ok', 'ok', 'problem'], json_encode($b, JSON_UNESCAPED_UNICODE));
+check('Anna sieht Mama nicht', Daily::board($friend, $d0 + 21 * 3600) === []);
+check('Anna darf nicht kümmern', Daily::care($friend, $r['slot']['id']) !== null);
+$sent = []; $fcmSent = [];
+$r = Daily::answer($mama, 'alarm', 'gestürzt', ['lat' => 47.2, 'lng' => 15.5], null, $d0 + 22 * 3600);
+$ck = Checkins::openFor($mama['id']);
+check('Rot → Notruf wie Hilfe-Knopf (Alarm, Standort)', $ck && $ck['status'] === 'sos' && str_contains((string) $ck['sos_reason'], 'gestürzt') && $r['slot']['checkin_id'] === $ck['id']
+    && (bool) array_filter($fcmSent, fn($m) => $m['token'] === 'tok-chris' && $m['data']['type'] === 'sos' && $m['data']['alarm'] === '1'));
+Checkins::finish($ck);
+check('Pausieren schließt offene Termine', Daily::save($chris, $mama['id'], ['times' => ['09:00'], 'paused_until' => $d0 + 5 * 86400], $d0 + 2 * 86400) === null
+    && Daily::nextDue(Daily::plan($mama['id']), $d0 + 2 * 86400) === $d0 + 5 * 86400 + 9 * 3600);
+$fcmSent = [];
+Daily::tick($d0 + 3 * 86400 + 9 * 3600 + 10);
+check('…in der Pause kein Wecker', $fcmSent === []);
+check('Selbst einrichten (Christoph)', Daily::save($chris, $chris['id'], ['times' => ['21:00'], 'networks' => [$hikers['id']]], $d0) === null
+    && Daily::networksOf($chris['id']) === [$hikers['id']]);
+check('…nur Wanderfreunde sehen es', Daily::visibleTo($chris['id'], $friend) && !Daily::visibleTo($chris['id'], $bro));
+check('Entfernen', Daily::save($chris, $chris['id'], ['delete' => 1]) === null && Daily::plan($chris['id']) === null);
+
 echo "Webseite\n";
 $pj = \MomWatch\Site::publicJson();
 check('Webseite: Standardtexte', $pj['site']['title1'] !== '' && $pj['site']['impressum'] === '' && $pj['server']['release'] === MW_RELEASE);

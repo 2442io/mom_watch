@@ -31,12 +31,13 @@ final class Notify
                 'link' => (string) ($checkin['link'] ?? ''), 'deadline' => (string) ($checkin['deadline'] ?? ''),
                 'escalateAt' => $checkin ? (string) ((int) $checkin['deadline'] + Logic::ESCALATE_AFTER_MIN * 60) : '',
                 'chat' => (string) ($msg['chat'] ?? ''),
+                'slot' => (string) ($msg['slot'] ?? ''), 'daily' => (string) ($msg['daily'] ?? ''), 'due' => (string) ($msg['due'] ?? ''),
             ]);
             if ($r['gone']) Db::update('devices', ['fcm_token' => null], 'id = ?', [$d['id']]);
             $sent = $sent || $r['ok'];
             self::log($member, $checkin, $msg['type'], $r['ok'], 'fcm: ' . $r['detail']);
         }
-        if ($sent || $msg['type'] === 'stop' || $member['role'] === 'mama') return $sent;
+        if ($sent || $msg['type'] === 'stop' || $msg['type'] === 'daily_stop' || $member['role'] === 'mama') return $sent;
         return self::ntfy($member, $msg, $checkin);
     }
 
@@ -72,11 +73,23 @@ final class Notify
             // Ende-zu-Ende: Standort und Tour nur auf der Seite der Meldung (dort entschlüsselt der Browser)
             if (!$map && !empty($checkin['secret'])) $actions[] = ['action' => 'view', 'label' => '📍 Standort ansehen', 'url' => Config::appUrl() . '/m/' . $cid];
         }
+        // Täglicher Check-in: melden über die Webseite, „Ich kümmere mich“ als Knopf, anrufen
+        $daily = str_starts_with($msg['type'], 'daily_');
+        if ($daily && $msg['type'] === 'daily_due') {
+            $actions[] = ['action' => 'view', 'label' => '🟢🟡🔴 Jetzt melden', 'url' => Config::appUrl() . '/taeglich', 'clear' => true];
+        } elseif ($daily && !empty($msg['slot']) && in_array($msg['type'], ['daily_problem', 'daily_missed', 'daily_alarm'], true)) {
+            $actions[] = ['action' => 'http', 'label' => '🏃 Ich kümmere mich', 'url' => Auth::actionUrl($member['id'], (string) $msg['slot'], 'dcare'),
+                'method' => 'POST', 'clear' => true];
+            $who = !empty($msg['daily']) ? Members::get((string) $msg['daily']) : null;
+            if ($who && $who['phone'] !== '') $actions[] = ['action' => 'view', 'label' => '📞 Anrufen', 'url' => 'tel:' . $who['phone']];
+        }
         if (!empty($msg['chat'])) $actions[] = ['action' => 'view', 'label' => 'Antworten', 'url' => Config::appUrl() . '/nachrichten/' . $msg['chat']];
         if (count($actions) < 3) $actions[] = ['action' => 'view', 'label' => 'App öffnen', 'url' => Config::appUrl() . ($checkin ? '/m/' . $checkin['id'] : '/')];
 
         $tags = ['escalated' => ['rotating_light'], 'sos' => ['sos'], 'due' => ['alarm_clock'], 'done' => ['white_check_mark'],
-            'checkin' => ['walking'], 'handled' => ['point_right'], 'remind' => ['bell'], 'test' => ['test_tube'], 'soon' => ['hourglass_flowing_sand'], 'acked' => ['+1'], 'noack' => ['warning'], 'chat' => ['speech_balloon'], 'invite' => ['envelope'], 'battery' => ['battery'], 'help' => ['question']][$msg['type']] ?? [];
+            'checkin' => ['walking'], 'handled' => ['point_right'], 'remind' => ['bell'], 'test' => ['test_tube'], 'soon' => ['hourglass_flowing_sand'], 'acked' => ['+1'], 'noack' => ['warning'], 'chat' => ['speech_balloon'], 'invite' => ['envelope'], 'battery' => ['battery'], 'help' => ['question'],
+            'daily_due' => ['green_circle'], 'daily_problem' => ['yellow_circle'], 'daily_missed' => ['alarm_clock'], 'daily_alarm' => ['rotating_light'],
+            'daily_ok' => ['white_check_mark'], 'daily_handled' => ['point_right'], 'daily_info' => ['green_circle']][$msg['type']] ?? [];
 
         $payload = [
             'topic' => $member['ntfy_topic'],
@@ -84,7 +97,7 @@ final class Notify
             'message' => $msg['body'],
             'priority' => (int) ($msg['priority'] ?? 3),
             'tags' => $tags,
-            'click' => !empty($msg['chat']) ? Config::appUrl() . '/nachrichten/' . $msg['chat'] : (($checkin ? Logic::mapsUrl($checkin) : null) ?? Config::appUrl() . '/'),
+            'click' => $daily ? Config::appUrl() . '/taeglich' : (!empty($msg['chat']) ? Config::appUrl() . '/nachrichten/' . $msg['chat'] : (($checkin ? Logic::mapsUrl($checkin) : null) ?? Config::appUrl() . '/')),
             'actions' => array_slice($actions, 0, 3),
         ];
         $res = self::post(Config::ntfyServer(), $payload);

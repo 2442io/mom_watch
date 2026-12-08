@@ -6,6 +6,7 @@ import '../services/notification_service.dart';
 import '../services/updater.dart';
 import 'admin_screen.dart';
 import 'help_screen.dart';
+import 'daily_settings_screen.dart';
 import '../services/i18n.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -77,6 +78,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpScreen())),
             ),
           ),
+          if (!mama)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.today_rounded),
+                title: Text(tr('Täglicher Check-in')),
+                subtitle: Text(tr('Zeiten für Grün/Gelb/Rot einstellen')),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DailySettingsScreen())),
+              ),
+            ),
           ListTile(
             title: Text(tr('Verbunden mit')),
             subtitle: Text(api.server),

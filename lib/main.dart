@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'screens/child_home.dart';
+import 'screens/daily_checkin_screen.dart';
 import 'screens/networks_screen.dart';
 import 'screens/chat_screen.dart';
 import 'screens/settings_screen.dart';
@@ -11,6 +12,9 @@ import 'services/api.dart';
 import 'services/battery_service.dart';
 import 'services/i18n.dart';
 import 'services/notification_service.dart';
+
+/// Für Bildschirme, die sich von selbst öffnen (täglicher Check-in).
+final appNavigator = GlobalKey<NavigatorState>();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -167,6 +171,7 @@ class MomWatchApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: buildTheme(Brightness.light),
         darkTheme: buildTheme(Brightness.dark),
+        navigatorKey: appNavigator,
         home: Root(key: ValueKey(lang)),
       ),
     );
@@ -180,7 +185,40 @@ class Root extends StatefulWidget {
   State<Root> createState() => _RootState();
 }
 
-class _RootState extends State<Root> {
+class _RootState extends State<Root> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    dailyState.addListener(_daily);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _daily());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    dailyState.removeListener(_daily);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Aus der Erinnerung geöffnet: gleich den Check-in zeigen
+    if (state == AppLifecycleState.resumed && Api.instance.paired) {
+      Api.instance.state().then((_) {}, onError: (_) {});
+    }
+  }
+
+  /// Täglicher Check-in: Wecker für die nächsten Termine stellen und bei fälligem Termin
+  /// den Vollbild-Check-in öffnen.
+  void _daily() {
+    final d = dailyState.value;
+    scheduleDailyAlarms(d?.upcoming ?? const []);
+    if (d?.open == null) return;
+    final nav = appNavigator.currentState;
+    if (nav != null) maybeShowDaily(nav, d);
+  }
+
   void _changed() {
     setState(() {});
     if (Api.instance.paired) {

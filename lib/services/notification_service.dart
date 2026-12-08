@@ -162,6 +162,74 @@ Future<void> cancelLocalReminders(String checkinId) async {
   await cancelLocal((notificationIdFor(checkinId) ^ 0x5157) & 0x7fffffff);
 }
 
+// ── Täglicher Check-in ──
+// Geplante Wecker: _dailyBase + 0…11 (die nächsten Termine), der vom Server ausgelöste: _dailyOpen.
+const int _dailyBase = 0x0DA10000;
+const int _dailySlots = 12;
+const int dailyNotificationId = 0x0DA1FFFF;
+
+bool _isDailyId(int? id) => id != null && (id == dailyNotificationId || (id >= _dailyBase && id < _dailyBase + _dailySlots));
+
+/// Wecker für die nächsten Termine stellen. Er läutet (FLAG_INSISTENT) und lässt sich nicht wegwischen,
+/// bis ein Code abgegeben ist; der Bildschirm mit dem Slider öffnet sich dann von selbst.
+Future<void> scheduleDailyAlarms(List<DateTime> upcoming) async {
+  await initLocalNotifications();
+  final now = tz.TZDateTime.now(tz.UTC);
+  final future = [for (final t in upcoming) if (t.isAfter(DateTime.now())) t]..sort();
+  final p = await SharedPreferences.getInstance();
+  final key = future.take(_dailySlots).map((t) => t.millisecondsSinceEpoch ~/ 1000).join(',');
+  if (p.getString('daily_sched') == key) return; // nichts geändert
+  final active = await _activeDailyIds();
+  for (var k = 0; k < _dailySlots; k++) {
+    // Eine gerade läutende Erinnerung nicht abschalten – das macht erst der Code
+    if (!active.contains(_dailyBase + k)) await _plugin.cancel(id: _dailyBase + k);
+  }
+  var k = 0;
+  for (final t in future.take(_dailySlots)) {
+    while (k < _dailySlots && active.contains(_dailyBase + k)) {
+      k++;
+    }
+    if (k >= _dailySlots) break;
+    final when = tz.TZDateTime.from(t.toUtc(), tz.UTC);
+    if (when.isBefore(now)) continue;
+    await _schedule(_dailyBase + k, when, _alarmDetails(), AndroidScheduleMode.alarmClock,
+        tr('🟢 Täglicher Check-in'), tr('Wie geht es dir? Bitte Grün, Gelb oder Rot melden.'));
+    k++;
+  }
+  await p.setString('daily_sched', key);
+}
+
+Future<Set<int>> _activeDailyIds() async {
+  try {
+    final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    final list = await android?.getActiveNotifications() ?? [];
+    return {for (final n in list) if (_isDailyId(n.id)) n.id!};
+  } catch (_) {
+    return {};
+  }
+}
+
+/// Läutet gerade schon eine Check-in-Erinnerung?
+Future<bool> dailyRinging() async => (await _activeDailyIds()).isNotEmpty;
+
+/// Code abgegeben: alle läutenden Check-in-Erinnerungen aus (geplante künftige bleiben).
+Future<void> stopDailyAlarms() async {
+  await initLocalNotifications();
+  for (final id in await _activeDailyIds()) {
+    await _plugin.cancel(id: id);
+  }
+  await _plugin.cancel(id: dailyNotificationId);
+  // Geplante Termine neu setzen lassen (die abgelaufene Nummer ist wieder frei)
+  final p = await SharedPreferences.getInstance();
+  await p.remove('daily_sched');
+}
+
+/// Erinnerung vom Server (FCM), falls der lokale Wecker nicht läutet (z. B. neu eingerichtet).
+Future<void> showDailyAlarm(String title, String body) async {
+  if (await dailyRinging()) return;
+  await showLocal(id: dailyNotificationId, title: title, body: body, alarm: true);
+}
+
 Future<void> requestAndroidPermissions({required bool mama}) async {
   await initLocalNotifications();
   final android = _plugin.resolvePlatformSpecificImplementation<
@@ -180,14 +248,23 @@ Future<void> handleDataMessage(RemoteMessage message) async {
     if (cid.isNotEmpty) await cancelLocal(notificationIdFor(cid));
     return;
   }
+  if (type == 'daily_stop') {
+    await stopDailyAlarms();
+    return;
+  }
+  if (type == 'daily_due') {
+    await showDailyAlarm(d['title'] ?? tr('🟢 Täglicher Check-in'), d['body'] ?? '');
+    return;
+  }
   final title = d['title'];
   if (title == null || title.isEmpty) return;
   // Mamas „Zeit ist um“ ersetzt ihren lokalen Wecker (gleiche ID);
   // alle anderen Meldungen bekommen eine eigene ID pro Check-in und Art.
   final chat = d['chat'] ?? '';
+  final slot = d['slot'] ?? '';
   final id = type == 'due' && cid.isNotEmpty
       ? notificationIdFor(cid)
-      : ((chat.isNotEmpty ? chat : cid).hashCode ^ type.hashCode) & 0x7fffffff;
+      : ((chat.isNotEmpty ? chat : (slot.isNotEmpty ? slot : cid)).hashCode ^ type.hashCode) & 0x7fffffff;
   await showLocal(
       id: id, title: title, body: d['body'] ?? '', alarm: d['alarm'] == '1');
 }
