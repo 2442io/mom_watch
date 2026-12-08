@@ -288,3 +288,18 @@ h1{font-size:30px;letter-spacing:-.025em}
 .faq:last-child{border-bottom:0}
 .faq summary{font-weight:600;cursor:pointer}
 .faq p{margin:8px 0 0}
+
+/* Reaktionen auf Chat-Nachrichten */
+.reacts{display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin:-4px 6px 2px}
+.reacts form{margin:0;display:inline}
+.react{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:2px 8px;font-size:15px;cursor:pointer;animation:react-pop .35s cubic-bezier(.34,1.56,.64,1)}
+.react.mine{border-color:var(--brand);background:var(--brand-soft)}
+.react small{font-weight:700;font-size:12px}
+.react-add summary{list-style:none;cursor:pointer;opacity:.55;font-size:13px;padding:2px 6px;border-radius:999px}
+.react-add summary::-webkit-details-marker{display:none}
+.react-add[open] summary{opacity:1}
+.react-pick{display:flex;gap:2px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:2px 6px;margin-top:4px}
+.react-pick button{border:0;background:none;font-size:22px;cursor:pointer;padding:2px 4px;transition:transform .15s}
+.react-pick button:hover{transform:scale(1.25)}
+@keyframes react-pop{from{transform:scale(.3);opacity:0}}
+@media (prefers-reduced-motion:reduce){.react{animation:none}}

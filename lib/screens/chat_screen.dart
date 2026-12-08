@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData, HapticFeedback;
 import 'package:image_picker/image_picker.dart' show ImagePicker, ImageSource;
 import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
@@ -148,12 +149,31 @@ class _ChatScreenState extends State<ChatScreen> {
     super.dispose();
   }
 
+  /// Reaktionen vom Server übernehmen (auch für ältere Nachrichten). true = etwas hat sich geändert.
+  bool _applyReactions(Map<String, List<Reaction>> map) {
+    var changed = false;
+    for (final m in _msgs) {
+      final rs = map[m.id] ?? const <Reaction>[];
+      if (_sig(rs) != _sig(m.reactions)) {
+        m.reactions = rs;
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  static String _sig(List<Reaction> rs) => rs.map((r) => '${r.emoji}${r.count}${r.mine ? '*' : ''}').join();
+
   void _merge(List<ChatMessage> list) {
     final known = _msgs.map((m) => m.id).toSet();
     final fresh = list.where((m) => !known.contains(m.id)).toList();
-    if (fresh.isEmpty && _loaded) return;
+    if (fresh.isEmpty && _loaded) {
+      if (_applyReactions(Api.instance.chatReactions)) setState(() {});
+      return;
+    }
     setState(() {
       _msgs.addAll(fresh);
+      _applyReactions(Api.instance.chatReactions);
       _loaded = true;
       _error = null;
     });
@@ -220,6 +240,62 @@ class _ChatScreenState extends State<ChatScreen> {
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
     }
+  }
+
+  /// Reaktion umschalten: sofort anzeigen, dann an den Server.
+  Future<void> _react(ChatMessage m, String emoji) async {
+    HapticFeedback.selectionClick();
+    final before = m.reactions;
+    setState(() => m.reactions = Reaction.toggle(m.reactions, emoji, Api.instance.last?.myName ?? ''));
+    try {
+      final map = await Api.instance.react(widget.chat.key, m.id, emoji);
+      if (mounted && _applyReactions(map)) setState(() {});
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => m.reactions = before);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  /// Lange drücken auf eine Nachricht: Smiley-Leiste (wie gewohnt) und „Kopieren“.
+  Future<void> _reactMenu(ChatMessage m) async {
+    if (m.locked) return;
+    HapticFeedback.mediumImpact();
+    final mine = m.reactions.where((r) => r.mine).map((r) => r.emoji).firstOrNull;
+    final pick = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (s) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            _ReactionBar(choices: Api.instance.reactionChoices, selected: mine, onPick: (e) => Navigator.pop(s, e), onMore: () => Navigator.pop(s, '…')),
+            if (m.text.isNotEmpty && !m.locked) ...[
+              const SizedBox(height: 8),
+              ListTile(
+                leading: const Icon(Icons.copy_rounded),
+                title: Text(tr('Text kopieren')),
+                onTap: () => Navigator.pop(s, 'copy'),
+              ),
+            ],
+          ]),
+        ),
+      ),
+    );
+    if (!mounted || pick == null) return;
+    if (pick == 'copy') {
+      await Clipboard.setData(ClipboardData(text: m.text));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Kopiert.'))));
+      return;
+    }
+    if (pick == '…') {
+      await showEmojiSheet(context, (e) {
+        Navigator.of(context).pop();
+        _react(m, e);
+      });
+      return;
+    }
+    _react(m, pick);
   }
 
   void _insertEmoji(String e) {
@@ -303,6 +379,10 @@ class _ChatScreenState extends State<ChatScreen> {
       }
       items.add(FadeSlideIn(child: Align(
         alignment: m.mine ? Alignment.centerRight : Alignment.centerLeft,
+        child: Column(crossAxisAlignment: m.mine ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
+        GestureDetector(
+        onLongPress: () => _reactMenu(m),
+        onDoubleTap: m.locked ? null : () => _react(m, '❤️'),
         child: Container(
           constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .78),
           margin: const EdgeInsets.symmetric(vertical: 3),
@@ -323,7 +403,7 @@ class _ChatScreenState extends State<ChatScreen> {
               Text(m.from, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: cs.primary)),
             if (m.file != null && !m.locked) Padding(padding: const EdgeInsets.only(top: 2, bottom: 4), child: _fileView(m, cs)),
             if (m.text.isNotEmpty)
-              SelectableText(m.text,
+              Text(m.text,
                   style: TextStyle(fontSize: m.bigEmoji ? 38 : 16, height: m.bigEmoji ? 1.2 : null, color: m.mine ? cs.onPrimary : cs.onSurface)),
             Align(
               alignment: Alignment.bottomRight,
@@ -332,6 +412,20 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
           ]),
         ),
+        ),
+        // Reaktionen hängen direkt an der Blase (leicht überlappend)
+        if (m.reactions.isNotEmpty)
+          Transform.translate(
+            offset: const Offset(0, -6),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Wrap(spacing: 4, runSpacing: 4, children: [
+                for (final r in m.reactions)
+                  _ReactionPill(key: ValueKey('${m.id}${r.emoji}'), r: r, onTap: () => _react(m, r.emoji)),
+              ]),
+            ),
+          ),
+        ]),
       )));
     }
     return Scaffold(
@@ -468,4 +562,89 @@ class _ChatImageState extends State<_ChatImage> {
               errorBuilder: (c, e, st) => SizedBox(width: 200, height: 80, child: Center(child: Icon(Icons.broken_image_outlined, color: widget.error))));
         },
       );
+}
+
+/// Eine Reaktion unter der Nachricht: springt beim Erscheinen auf, hüpft, wenn die Zahl sich ändert.
+class _ReactionPill extends StatelessWidget {
+  final Reaction r;
+  final VoidCallback onTap;
+  const _ReactionPill({super.key, required this.r, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    final cs = Theme.of(context).colorScheme;
+    final reduced = Motion.reduced(context);
+    return Tooltip(
+      message: r.names.join(', '),
+      triggerMode: TooltipTriggerMode.longPress,
+      child: TweenAnimationBuilder<double>(
+        // neuer Schlüssel bei neuer Zahl → kurzes Aufhüpfen
+        key: ValueKey('${r.emoji}${r.count}${r.mine}'),
+        tween: Tween(begin: reduced ? 1 : .4, end: 1),
+        duration: reduced ? Duration.zero : const Duration(milliseconds: 420),
+        curve: Curves.elasticOut,
+        builder: (_, v, child) => Transform.scale(scale: v, child: child),
+        child: Material(
+          color: r.mine ? cs.primaryContainer : p.card,
+          shape: StadiumBorder(side: BorderSide(color: r.mine ? cs.primary : cs.outlineVariant, width: r.mine ? 1.5 : 1)),
+          elevation: 1,
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text(r.emoji, style: const TextStyle(fontSize: 16)),
+                if (r.count > 1) ...[
+                  const SizedBox(width: 3),
+                  Text('${r.count}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: r.mine ? cs.primary : cs.onSurfaceVariant)),
+                ],
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Smiley-Leiste zum Reagieren: Smileys springen nacheinander auf.
+class _ReactionBar extends StatelessWidget {
+  final List<String> choices;
+  final String? selected;
+  final void Function(String) onPick;
+  final VoidCallback onMore;
+  const _ReactionBar({required this.choices, required this.selected, required this.onPick, required this.onMore});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final reduced = Motion.reduced(context);
+    var i = 0;
+    Widget pop(Widget child) {
+      final delay = i++ * 40;
+      return TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: reduced ? Duration.zero : Duration(milliseconds: 380 + delay),
+        curve: Interval(delay / (380 + delay), 1, curve: Curves.easeOutBack),
+        builder: (_, v, c) => Transform.scale(scale: v, child: Opacity(opacity: v.clamp(0, 1), child: c)),
+        child: child,
+      );
+    }
+
+    return Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+      for (final e in choices)
+        pop(InkResponse(
+          onTap: () => onPick(e),
+          radius: 28,
+          child: Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(shape: BoxShape.circle, color: e == selected ? cs.primaryContainer : null),
+            child: Text(e, style: const TextStyle(fontSize: 32)),
+          ),
+        )),
+      pop(IconButton.filledTonal(onPressed: onMore, tooltip: tr('Mehr Smileys'), icon: const Icon(Icons.add_reaction_outlined))),
+    ]);
+  }
 }

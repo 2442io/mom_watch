@@ -61,6 +61,13 @@ final class Api
                 View::json(E2e::keysFor(E2e::chatMembers($chat, $me)));
                 return;
             }
+            // Reaktion (Smiley) auf eine Nachricht: setzen, ändern, gleicher noch einmal = entfernen
+            if (count($parts) === 2 && $parts[1] === 'react' && $method === 'POST') {
+                $err = Chat::react($chat, $me, (string) ($in['id'] ?? ''), (string) ($in['emoji'] ?? ''));
+                if ($err !== null) { View::json(['error' => $err], 400); return; }
+                View::json(['reactions' => Chat::reactions(Chat::recentIds($chat, $me), $me)]);
+                return;
+            }
             if (count($parts) !== 1) { View::json(['error' => 'Nicht gefunden'], 404); return; }
             if ($method === 'POST' && is_array($in['e2e'] ?? null)) {
                 $blob = isset($in['e2e']['blob']) ? base64_decode((string) $in['e2e']['blob'], true) : null;
@@ -78,7 +85,10 @@ final class Api
                 if ($err !== null) { View::json(['error' => $err], 400); return; }
             }
             View::json(['chat' => ['key' => $chat['key'], 'kind' => $chat['kind'], 'name' => $chat['name']],
-                'messages' => Chat::messages($chat, $me, max(0, (int) ($_GET['after'] ?? 0)))]);
+                'messages' => Chat::messages($chat, $me, max(0, (int) ($_GET['after'] ?? 0))),
+                // Reaktionen auch auf ältere Nachrichten (die App lädt nur neue nach)
+                'reactions' => Chat::reactions(Chat::recentIds($chat, $me), $me),
+                'reaction_choices' => Chat::REACTIONS]);
             return;
         }
         if ($method === 'GET' && $path === '/stats') {

@@ -327,6 +327,7 @@ class ChatMessage {
   final ChatFile? file;
   final String? e2e; // Umschlag (Ende-zu-Ende)
   bool locked = false; // Umschlag nicht für dieses Handy
+  List<Reaction> reactions = const [];
   ChatMessage(this.id, this.from, this.mine, this.text, this.at, [this.file, this.e2e]);
 
   factory ChatMessage.fromJson(Map<String, dynamic> j) => ChatMessage(
@@ -337,12 +338,52 @@ class ChatMessage {
         (j['at'] as num?)?.toInt() ?? 0,
         j['file'] is Map ? ChatFile.fromJson((j['file'] as Map).cast<String, dynamic>()) : null,
         j['e2e'] as String?,
-      );
+      )..reactions = Reaction.list(j['reactions']);
 
   static final _emojiOnly = RegExp(r'^(?:\p{Extended_Pictographic}|\u{FE0F}|\u{200D}|\p{Emoji_Modifier}|\s){1,8}$', unicode: true);
 
   /// Nur ein paar Smileys: groß anzeigen.
   bool get bigEmoji => text.trim().isNotEmpty && _emojiOnly.hasMatch(text.trim());
+}
+
+/// Reaktion (Smiley) auf eine Chat-Nachricht, zusammengefasst: wie oft, von wem, ob von mir.
+class Reaction {
+  final String emoji;
+  final int count;
+  final bool mine;
+  final List<String> names;
+  const Reaction(this.emoji, this.count, this.mine, [this.names = const []]);
+
+  static List<Reaction> list(dynamic v) => [
+        for (final r in (v as List?) ?? [])
+          if (r is Map && r['emoji'] is String)
+            Reaction(r['emoji'] as String, (r['count'] as num?)?.toInt() ?? 1, r['mine'] == true,
+                [for (final n in (r['names'] as List?) ?? []) '$n']),
+      ];
+
+  /// Alle Reaktionen eines Chats: Nachricht → Reaktionen.
+  static Map<String, List<Reaction>> map(dynamic v) => v is Map ? {for (final e in v.entries) '${e.key}': list(e.value)} : {};
+
+  /// Eigene Reaktion lokal umschalten (sofort sichtbar, der Server bestätigt danach).
+  static List<Reaction> toggle(List<Reaction> rs, String emoji, String myName) {
+    final had = rs.where((r) => r.mine).map((r) => r.emoji).firstOrNull;
+    final out = <Reaction>[];
+    for (final r in rs) {
+      if (r.mine) {
+        if (r.count > 1) out.add(Reaction(r.emoji, r.count - 1, false, r.names.where((n) => n != myName).toList()));
+      } else {
+        out.add(r);
+      }
+    }
+    if (had == emoji) return out;
+    final i = out.indexWhere((r) => r.emoji == emoji);
+    if (i >= 0) {
+      out[i] = Reaction(emoji, out[i].count + 1, true, [...out[i].names, myName]);
+    } else {
+      out.add(Reaction(emoji, 1, true, [myName]));
+    }
+    return out;
+  }
 }
 
 /// Persönliche Einladung in ein Netzwerk (per E-Mail oder gemerkter Link).

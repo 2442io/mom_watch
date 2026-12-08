@@ -338,6 +338,23 @@ check('alte Nachrichten werden nachträglich verschlüsselt', Chat::sealLegacy()
 check('Schlüssel nur für den Server lesbar', (fileperms(\MomWatch\Paths::data('vault.key')) & 0077) === 0);
 check('Vorschau für Foto und Datei', Chat::preview(['body' => '', 'file_id' => 'x', 'file_mime' => 'image/png', 'file_name' => 'a.png']) === '📷 Foto'
     && Chat::preview(['body' => '', 'file_id' => 'x', 'file_mime' => 'application/pdf', 'file_name' => 'Plan.pdf']) === '📎 Plan.pdf');
+// Reaktionen
+$chMsg = Chat::messages(Chat::resolve('n-' . $hikers['id'], $friend), $friend)[0];
+check('Reaktion setzen', Chat::react(Chat::resolve('n-' . $hikers['id'], $friend), $friend, $chMsg['id'], '👍') === null);
+check('…zweite Person, anderer Smiley', Chat::react(Chat::resolve('n-' . $hikers['id'], $chris), $chris, $chMsg['id'], '❤️') === null);
+$rx = array_column(Chat::reactions([$chMsg['id']], $chris)[$chMsg['id']] ?? [], null, 'emoji');
+check('…gruppiert, mit „meine“ und Namen', count($rx) === 2 && ($rx['👍']['names'] ?? []) === ['Anna'] && !$rx['👍']['mine'] && $rx['❤️']['mine']);
+check('…hängt an der Nachricht', count(Chat::messages(Chat::resolve('n-' . $hikers['id'], $chris), $chris)[0]['reactions'] ?? []) === 2);
+Chat::react(Chat::resolve('n-' . $hikers['id'], $chris), $chris, $chMsg['id'], '👍');
+$rx = Chat::reactions([$chMsg['id']], $chris)[$chMsg['id']] ?? [];
+check('…ändern statt zweite Reaktion', count($rx) === 1 && $rx[0]['count'] === 2 && $rx[0]['mine']);
+Chat::react(Chat::resolve('n-' . $hikers['id'], $chris), $chris, $chMsg['id'], '👍');
+check('…gleicher Smiley noch einmal entfernt', (Chat::reactions([$chMsg['id']], $chris)[$chMsg['id']][0]['count'] ?? 0) === 1);
+check('…nur Smileys', Chat::react(Chat::resolve('n-' . $hikers['id'], $chris), $chris, $chMsg['id'], '<b>') !== null
+    && Chat::react(Chat::resolve('n-' . $hikers['id'], $chris), $chris, $chMsg['id'], 'ok') !== null);
+check('…nicht über fremden Chat', Chat::react(Chat::resolve('p-' . $friend['id'], $chris), $chris, $chMsg['id'], '👍') !== null);
+check('…recentIds enthält die Nachricht', in_array($chMsg['id'], Chat::recentIds(Chat::resolve('n-' . $hikers['id'], $chris), $chris), true));
+
 $nonce = bin2hex(random_bytes(16));
 check('App-Login: wartet vor der Anmeldung', \MomWatch\Auth::loginPoll($nonce, 'Pixel') === null);
 \MomWatch\Auth::approveAppLogin($nonce, $friend);

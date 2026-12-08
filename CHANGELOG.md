@@ -4,6 +4,12 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.22.0
+- Neu: **Reaktionen im Chat.** Nachricht lange drücken → Smiley-Leiste (👍 ❤️ 😂 😮 😢 🙏, mit ➕ jeder andere Smiley) und „Text kopieren“. Doppeltippen = ❤️. Die Reaktion hängt direkt unter der Nachricht und springt animiert auf; mehrere gleiche werden gezählt, eigene sind hervorgehoben, nochmal antippen entfernt sie, lange drücken zeigt, wer reagiert hat. Eine Reaktion pro Person und Nachricht (eine neue ersetzt die alte). Im Web (`/nachrichten`) genauso über „☺︎+“.
+- Reaktionen sind Smileys ohne Text und werden nicht Ende-zu-Ende verschlüsselt (der Server sieht, wer mit welchem Smiley reagiert hat, nicht den Nachrichtentext).
+- Webseite: neuer Abschnitt **Täglicher Check-in**, Live-Standort, eigene Aktivitäten, Dauer frei wählen und Reaktionen beschrieben; Frage „Sieht mein Netzwerk, wo ich gerade bin?“ an den Live-Standort angepasst, zwei neue Fragen. App-Bilder (Unterwegs, Chat) erneuert. Alles auch auf Englisch.
+- Datenbank: Migration `013_reactions` (Tabelle `message_reactions`). Server- **und** Webseiten-Upload nötig.
+
 ## 0.21.0
 - Neu: **„Was?“ selbst definieren.** Unter „Ich bin unterwegs“ gibt es die Kachel **Eigenes …**: Name (z. B. Ruhe, Auszeit, Schlafen) und Symbol wählen. Die eigene Aktivität wird gemerkt und steht beim nächsten Mal neben Garten, Wandern usw. (bis zu 12, zuletzt benutzte zuerst; lange drücken zum Entfernen). Das Netzwerk sieht Name und Symbol in App, Push, ntfy und Web. Im Web genauso unter `/unterwegs`.
 - Neu: **Dauer selbst einstellen.** Neben +1 / +3 / +6 Std gibt es den Knopf **Dauer** (Stunden und Minuten in 5-Minuten-Schritten). Bei Mama: „Andere Dauer …“ unter den festen Zeiten (bis 24 Std.). Im Web: Feld „Oder Dauer selbst einstellen“.

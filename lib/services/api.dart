@@ -362,6 +362,16 @@ class Api {
       _call('POST', '/invites/$id/${accept ? 'accept' : 'decline'}');
 
   // ── Chat ──
+  /// Reaktionen aller zuletzt geladenen Nachrichten des offenen Chats (auch ältere).
+  Map<String, List<Reaction>> chatReactions = {};
+  List<String> reactionChoices = const ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+
+  /// Reaktion setzen / ändern / gleichen Smiley noch einmal = entfernen. Liefert alle Reaktionen des Chats.
+  Future<Map<String, List<Reaction>>> react(String chat, String messageId, String emoji) async {
+    final r = await _call('POST', '/chats/$chat/react', {'id': messageId, 'emoji': emoji});
+    return chatReactions = Reaction.map(r['reactions']);
+  }
+
   Future<List<ChatInfo>> chats() async {
     final list = ((await _call('GET', '/chats'))['chats'] as List? ?? [])
         .map((e) => ChatInfo.fromJson(e as Map<String, dynamic>))
@@ -399,6 +409,8 @@ class Api {
       r = await _call('GET', '/chats/$key?after=$after');
     }
     final list = ((r['messages'] as List?) ?? []).map((e) => ChatMessage.fromJson(e as Map<String, dynamic>)).toList();
+    chatReactions = Reaction.map(r['reactions']);
+    if (r['reaction_choices'] is List) reactionChoices = [for (final e in r['reaction_choices'] as List) '$e'];
     for (final m in list) {
       if (m.e2e == null) continue;
       final j = await E2e.openJson(m.e2e);
