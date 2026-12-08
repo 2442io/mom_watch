@@ -108,8 +108,17 @@ final class Web
                 }
                 self::back('/taeglich' . ($flash ? '?ok=' . rawurlencode($flash) : ''));
             }
-            View::page('daily', ['me' => $me, 'ok' => $ok, 'tab' => 'home', 'title' => 'Täglicher Check-in', 'refresh' => 60,
+            View::page('daily', ['me' => $me, 'ok' => $ok, 'tab' => 'daily', 'title' => 'Täglicher Check-in', 'refresh' => 60,
                 'mine' => Daily::mine($me), 'board' => Daily::board($me)]);
+            return;
+        }
+        // Hilfe: häufige Fragen und eigene Frage an die Verwalter
+        if ($path === '/hilfe') {
+            if ($method === 'POST') {
+                $err = Help::ask($me, (string) ($_POST['question'] ?? ''));
+                self::back('/hilfe?ok=' . rawurlencode($err ?? 'Danke! Die Antwort kommt als Meldung.'));
+            }
+            View::page('help', ['me' => $me, 'ok' => $ok, 'tab' => '', 'title' => 'Hilfe', 'mine' => Help::mine($me)]);
             return;
         }
         if ($path === '/nachrichten') {

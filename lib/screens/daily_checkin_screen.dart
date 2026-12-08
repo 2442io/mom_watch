@@ -61,7 +61,8 @@ Future<void> maybeShowDaily(NavigatorState nav, DailyMine? d) async {
 /// Lässt sich nicht wegdrücken, solange ein Termin offen ist – erst der Code beendet die Erinnerung.
 class DailyCheckinScreen extends StatefulWidget {
   final DailySlot? slot; // null: freiwillig zwischendurch melden
-  const DailyCheckinScreen({super.key, this.slot});
+  final String? autoPick; // schon im Reiter „Check-in“ gewählt
+  const DailyCheckinScreen({super.key, this.slot, this.autoPick});
 
   @override
   State<DailyCheckinScreen> createState() => _DailyCheckinScreenState();
@@ -78,6 +79,8 @@ class _DailyCheckinScreenState extends State<DailyCheckinScreen> {
   void initState() {
     super.initState();
     _clock = Timer.periodic(const Duration(seconds: 15), (_) => setState(() => _now = DateTime.now()));
+    final pick = widget.autoPick;
+    if (pick != null) WidgetsBinding.instance.addPostFrameCallback((_) => _picked(pick));
   }
 
   @override

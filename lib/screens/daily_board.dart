@@ -7,6 +7,7 @@ import '../services/models.dart';
 import 'daily_checkin_screen.dart';
 import 'daily_settings_screen.dart';
 import 'emergency_screen.dart' show callNumber;
+import 'help_screen.dart';
 import 'palette.dart';
 import 'ui.dart';
 
@@ -32,70 +33,6 @@ String dailySubtitle(DailyPerson p) {
     parts.add(tr('nächster {time}', {'time': _hm(p.next!)}));
   }
   return parts.join(' · ');
-}
-
-/// Übersicht: Hinweis-Karte (wer braucht Hilfe?), Liste „Check-in heute“ und 7-Tage-Verlauf.
-class DailyBoardSection extends StatelessWidget {
-  final AppState state;
-  final Future<void> Function(Future<AppState> Function()) run;
-  const DailyBoardSection({super.key, required this.state, required this.run});
-
-  @override
-  Widget build(BuildContext context) {
-    final board = state.dailyBoard;
-    final mine = state.daily;
-    if (board.isEmpty && mine == null) return const SizedBox.shrink();
-    final urgent = board.where((p) => !p.isMe && p.needsAttention).toList();
-    final others = board.where((p) => !p.isMe).toList();
-    final me = board.where((p) => p.isMe).firstOrNull;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (final p in urgent) _UrgentCard(person: p, run: run),
-      if (mine?.open != null)
-        SoftCard(
-          gradient: Pal.of(context).brandGradient,
-          onTap: () => maybeShowDaily(Navigator.of(context), mine),
-          child: Row(children: [
-            const Text('🟢🟡🔴', style: TextStyle(fontSize: 22)),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(tr('Dein Check-in ist fällig. Jetzt melden'),
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 17)),
-            ),
-            const Icon(Icons.chevron_right_rounded, color: Colors.white),
-          ]),
-        ),
-      SectionTitle(
-        tr('Check-in heute'),
-        trailing: TextButton(
-          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DailySettingsScreen())),
-          child: Text(tr('Einstellen')),
-        ),
-      ),
-      SoftCard(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Column(children: [
-          for (final (k, p) in [...others, ?me].indexed) ...[
-            if (k > 0) const Divider(indent: 72, endIndent: 18),
-            _PersonTile(person: p),
-          ],
-          if (others.isEmpty && me == null)
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(tr('Noch niemand hat einen täglichen Check-in.'), style: TextStyle(color: Pal.of(context).muted)),
-            ),
-        ]),
-      ),
-      if (others.isNotEmpty) ...[
-        SectionTitle(tr('Letzte 7 Tage')),
-        SoftCard(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-          child: Column(children: [
-            for (final p in others) WeekRow(person: p, showName: others.length > 1),
-          ]),
-        ),
-      ],
-    ]);
-  }
 }
 
 class _PersonTile extends StatelessWidget {
@@ -201,7 +138,7 @@ class _UrgentCard extends StatelessWidget {
           if (person.phone.isNotEmpty)
             Expanded(
               child: FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: white, foregroundColor: alarm ? const Color(0xFFC0281F) : const Color(0xFF7A5600), minimumSize: const Size(0, 46)),
+                style: FilledButton.styleFrom(backgroundColor: white, foregroundColor: alarm ? const Color(0xFFC0281F) : const Color(0xFF7A5600), minimumSize: const Size(0, 46), padding: const EdgeInsets.symmetric(horizontal: 8)),
                 onPressed: () => callNumber(person.phone),
                 icon: const Icon(Icons.call_rounded, size: 20),
                 label: Text(tr('Anrufen')),
@@ -210,9 +147,9 @@ class _UrgentCard extends StatelessWidget {
           if (person.phone.isNotEmpty) const SizedBox(width: 10),
           Expanded(
             child: FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: white.withValues(alpha: .22), foregroundColor: white, minimumSize: const Size(0, 46)),
+              style: FilledButton.styleFrom(backgroundColor: white.withValues(alpha: .22), foregroundColor: white, minimumSize: const Size(0, 46), padding: const EdgeInsets.symmetric(horizontal: 8)),
               onPressed: () => run(() => Api.instance.dailyCare(l.id)),
-              child: FittedBox(child: Text(tr('Ich kümmere mich'))),
+              child: Text(tr('Ich kümmere mich'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15)),
             ),
           ),
         ]),
@@ -255,3 +192,240 @@ class DailyMamaCard extends StatelessWidget {
     );
   }
 }
+
+
+/// Übersicht: Check-in immer sichtbar. Oben, wer Hilfe braucht; darunter eine kompakte Zeile mit allen
+/// (farbiger Punkt je Person) und „Melden“. Antippen öffnet den Reiter „Check-in“.
+class DailyStrip extends StatelessWidget {
+  final AppState state;
+  final Future<void> Function(Future<AppState> Function()) run;
+  const DailyStrip({super.key, required this.state, required this.run});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    final board = state.dailyBoard;
+    final mine = state.daily;
+    final urgent = board.where((x) => !x.isMe && x.needsAttention).toList();
+    final people = [...board.where((x) => !x.isMe), ...board.where((x) => x.isMe)];
+    final open = mine?.open;
+    final setUp = board.isNotEmpty || mine != null;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      for (final x in urgent) _UrgentCard(person: x, run: run),
+      SoftCard(
+        gradient: open != null ? p.brandGradient : null,
+        onTap: () => homeTab.value = 1,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Text('🟢🟡🔴', style: TextStyle(fontSize: 18)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(open != null ? tr('Dein Check-in ist fällig') : tr('Täglicher Check-in'),
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: open != null ? Colors.white : null)),
+            ),
+            Icon(Icons.chevron_right_rounded, color: open != null ? Colors.white : p.muted),
+          ]),
+          const SizedBox(height: 12),
+          if (!setUp)
+            Text(tr('Zu festen Zeiten Grün, Gelb oder Rot melden, für dich oder z. B. für Mama. Ohne Meldung erfährt es das Netzwerk.'),
+                style: TextStyle(color: p.muted, fontSize: 15))
+          else
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(children: [
+                for (final x in people.take(8))
+                  Padding(
+                    padding: const EdgeInsets.only(right: 14),
+                    child: Column(children: [
+                      Stack(clipBehavior: Clip.none, children: [
+                        Avatar(x.isMe ? tr('Du') : x.name, size: 44),
+                        Positioned(
+                          right: -2,
+                          bottom: -2,
+                          child: Container(
+                            width: 18,
+                            height: 18,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: x.latest == null || x.latest!.status == 'open' ? p.card : DailyColors.of(x.latest!.status),
+                              border: Border.all(color: x.latest?.status == 'open' ? p.warn : p.card, width: 3),
+                            ),
+                          ),
+                        ),
+                      ]),
+                      const SizedBox(height: 4),
+                      Text(x.isMe ? tr('Du') : x.name.split(' ').first,
+                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: open != null ? Colors.white : null)),
+                    ]),
+                  ),
+              ]),
+            ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: open != null
+                ? FilledButton(
+                    style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: p.brand, minimumSize: const Size(0, 48)),
+                    onPressed: () => maybeShowDaily(Navigator.of(context), mine),
+                    child: Text(tr('Jetzt melden')),
+                  )
+                : !setUp
+                    ? BrandButton(
+                        label: tr('Täglichen Check-in einrichten'),
+                        icon: Icons.today_rounded,
+                        height: 48,
+                        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DailySettingsScreen())),
+                      )
+                    : OutlinedButton(
+                        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DailyCheckinScreen())),
+                        child: Text(tr('Wie geht es mir? Jetzt melden')),
+                      ),
+          ),
+        ]),
+      ),
+    ]);
+  }
+}
+
+/// Reiter „Check-in“: mein Check-in mit Slider, wer Hilfe braucht, alle von heute, 7 Tage, Einrichten.
+class DailyHomeScreen extends StatefulWidget {
+  const DailyHomeScreen({super.key});
+
+  @override
+  State<DailyHomeScreen> createState() => _DailyHomeScreenState();
+}
+
+class _DailyHomeScreenState extends State<DailyHomeScreen> {
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    if (appState.value == null) _refresh();
+  }
+
+  Future<void> _refresh() async {
+    try {
+      await Api.instance.state();
+      if (mounted) setState(() => _error = null);
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
+    }
+  }
+
+  Future<void> _run(Future<AppState> Function() f) async {
+    try {
+      await f();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  void _settings() => Navigator.push(context, MaterialPageRoute(builder: (_) => const DailySettingsScreen())).then((_) => _refresh());
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(tr('Check-in')),
+        actions: [
+          IconButton(tooltip: tr('Einrichten'), onPressed: _settings, icon: const Icon(Icons.tune_rounded)),
+          const HelpButton(),
+        ],
+      ),
+      body: ValueListenableBuilder<AppState?>(
+        valueListenable: appState,
+        builder: (context, s, _) {
+          if (s == null) {
+            return Center(child: _error != null ? Padding(padding: const EdgeInsets.all(24), child: Text(_error!)) : const CircularProgressIndicator());
+          }
+          final mine = s.daily;
+          final others = s.dailyBoard.where((x) => !x.isMe).toList();
+          final urgent = others.where((x) => x.needsAttention).toList();
+          final open = mine?.open;
+          final last = mine?.last;
+          return RefreshIndicator(
+            onRefresh: _refresh,
+            child: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 32), children: [
+              for (final x in urgent) _UrgentCard(person: x, run: _run),
+              // Mein Check-in: direkt hier per Slider melden
+              Container(
+                margin: const EdgeInsets.symmetric(vertical: 7),
+                padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(26),
+                  gradient: const RadialGradient(center: Alignment(0, -1.4), radius: 1.6, colors: [Color(0xFF1E6B55), Color(0xFF0D2A22)]),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(open != null ? tr('● DEIN CHECK-IN IST FÄLLIG') : tr('● DU'),
+                      style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w800, fontSize: 12.5, letterSpacing: 1.3)),
+                  const SizedBox(height: 8),
+                  Text(tr('Wie geht es dir?'), style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -.6)),
+                  const SizedBox(height: 4),
+                  Text(
+                    [
+                      if (open != null) tr('fällig {time}', {'time': _hm(open.due)}),
+                      if (open == null && last != null) tr('Zuletzt: {code} um {time}', {'code': DailyColors.label(last.status), 'time': _hm(last.when)}),
+                      if (open == null && mine?.next != null) tr('nächster {time}', {'time': _hm(mine!.next!)}),
+                      if (mine == null || !mine.hasPlan) tr('Du kannst dich jederzeit melden.'),
+                    ].join(' · '),
+                    style: const TextStyle(color: Colors.white70, fontSize: 15),
+                  ),
+                  const SizedBox(height: 16),
+                  CodeSlider(
+                    height: 72,
+                    onPicked: (code) => Navigator.push(
+                        context, MaterialPageRoute(fullscreenDialog: true, builder: (_) => DailyCheckinScreen(slot: open, autoPick: code))),
+                  ),
+                ]),
+              ),
+              if (mine == null || !mine.hasPlan)
+                SoftCard(
+                  onTap: _settings,
+                  child: Row(children: [
+                    Icon(Icons.alarm_add_rounded, color: p.brand, size: 28),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(tr('Feste Zeiten einrichten'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16.5)),
+                        Text(tr('Für dich oder z. B. für Mama. Die Erinnerung läutet, bis ein Code kommt.'), style: TextStyle(color: p.muted)),
+                      ]),
+                    ),
+                    Icon(Icons.chevron_right_rounded, color: p.muted),
+                  ]),
+                ),
+              SectionTitle(tr('Heute im Netzwerk'), trailing: TextButton(onPressed: _settings, child: Text(tr('Einrichten')))),
+              SoftCard(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: others.isEmpty
+                    ? Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Text(tr('Noch niemand aus deinen Netzwerken hat einen täglichen Check-in. Tippe auf „Einrichten“, z. B. für Mama.'),
+                            style: TextStyle(color: p.muted)),
+                      )
+                    : Column(children: [
+                        for (final (k, x) in others.indexed) ...[
+                          if (k > 0) const Divider(indent: 72, endIndent: 18),
+                          _PersonTile(person: x),
+                        ],
+                      ]),
+              ),
+              if (others.isNotEmpty) ...[
+                SectionTitle(tr('Letzte 7 Tage')),
+                SoftCard(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                  child: Column(children: [for (final x in others) WeekRow(person: x, showName: others.length > 1)]),
+                ),
+              ],
+            ]),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Zahl für das Abzeichen am Reiter: wer Hilfe braucht, plus mein fälliger Check-in.
+int dailyBadge(AppState? s) =>
+    s == null ? 0 : s.dailyBoard.where((x) => !x.isMe && x.needsAttention).length + (s.daily?.open != null ? 1 : 0);

@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 
 import 'screens/child_home.dart';
+import 'screens/daily_board.dart';
 import 'screens/daily_checkin_screen.dart';
 import 'screens/networks_screen.dart';
 import 'screens/chat_screen.dart';
 import 'screens/settings_screen.dart';
-import 'screens/stats_screen.dart';
 import 'screens/pair_screen.dart';
 import 'screens/traveler_home.dart';
 import 'services/api.dart';
+import 'services/models.dart';
 import 'services/battery_service.dart';
 import 'services/i18n.dart';
 import 'services/notification_service.dart';
@@ -238,7 +239,7 @@ class _RootState extends State<Root> with WidgetsBindingObserver {
   }
 }
 
-/// Unten vier Bereiche wie im Web: Übersicht, Netzwerke, Statistik, Einstellungen.
+/// Unten fünf Bereiche: Übersicht, Check-in, Chat, Netzwerke, Einstellungen (Statistik über Übersicht und Einstellungen).
 /// Reiter wechseln sofort (oft benutzt, also ohne Animation).
 class HomeShell extends StatefulWidget {
   final VoidCallback onUnpair;
@@ -249,29 +250,51 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
-  int _i = 0;
-  final _visited = <int>{0};
+  late final _visited = <int>{0, homeTab.value};
+
+  void _tab() => setState(() => _visited.add(homeTab.value));
+
+  @override
+  void initState() {
+    super.initState();
+    homeTab.addListener(_tab);
+  }
+
+  @override
+  void dispose() {
+    homeTab.removeListener(_tab);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final i = homeTab.value;
     final pages = [
       ChildHome(onUnpair: widget.onUnpair),
-      _visited.contains(1) ? const ChatListScreen() : const SizedBox(),
-      _visited.contains(2) ? const NetworksScreen() : const SizedBox(),
-      _visited.contains(3) ? const StatsScreen() : const SizedBox(),
+      _visited.contains(1) ? const DailyHomeScreen() : const SizedBox(),
+      _visited.contains(2) ? const ChatListScreen() : const SizedBox(),
+      _visited.contains(3) ? const NetworksScreen() : const SizedBox(),
       SettingsScreen(onUnpair: widget.onUnpair),
     ];
     return Scaffold(
-      body: IndexedStack(index: _i, children: pages),
+      body: IndexedStack(index: i, children: pages),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _i,
+        selectedIndex: i,
         animationDuration: Duration.zero,
-        onDestinationSelected: (i) => setState(() {
-          _i = i;
-          _visited.add(i);
-        }),
+        onDestinationSelected: (n) => homeTab.value = n,
         destinations: [
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: tr('Übersicht')),
+          NavigationDestination(
+            icon: ValueListenableBuilder<AppState?>(
+              valueListenable: appState,
+              builder: (_, s, __) {
+                final n = dailyBadge(s);
+                return Badge(isLabelVisible: n > 0, label: Text('$n'), child: const Icon(Icons.check_circle_outline_rounded));
+              },
+            ),
+            selectedIcon: const Icon(Icons.check_circle_rounded),
+            label: tr('Check-in'),
+          ),
           NavigationDestination(
             icon: ValueListenableBuilder<int>(
               valueListenable: chatUnread,
@@ -281,7 +304,6 @@ class _HomeShellState extends State<HomeShell> {
             label: tr('Chat'),
           ),
           NavigationDestination(icon: Icon(Icons.groups_outlined), selectedIcon: Icon(Icons.groups_rounded), label: tr('Netzwerke')),
-          NavigationDestination(icon: Icon(Icons.insights_outlined), selectedIcon: Icon(Icons.insights_rounded), label: tr('Statistik')),
           NavigationDestination(icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings_rounded), label: tr('Einstellungen')),
         ],
       ),

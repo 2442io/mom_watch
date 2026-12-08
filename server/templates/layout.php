@@ -1,7 +1,7 @@
 <?php use MomWatch\View as V;
 $tabs = [];
 if (!empty($me) && ($me['role'] ?? '') === 'kind') {
-    $tabs = [['home', '/', 'Übersicht', 'home'], ['chat', '/nachrichten', 'Chat', 'message'], ['nets', '/netzwerke', 'Netzwerke', 'users'], ['stats', '/statistik', 'Statistik', 'chart'], ['phone', '/handy', 'Handy', 'bell']];
+    $tabs = [['home', '/', 'Übersicht', 'home'], ['daily', '/taeglich', 'Check-in', 'check-circle'], ['chat', '/nachrichten', 'Chat', 'message'], ['nets', '/netzwerke', 'Netzwerke', 'users'], ['phone', '/handy', 'Handy', 'bell']];
     if (!empty($me['is_admin'])) $tabs[] = ['system', '/system', 'System', 'sliders'];
 }
 $tab ??= '';
@@ -29,12 +29,13 @@ $tab ??= '';
 <body class="<?= $tabs ? 'has-tabs' : '' ?>">
 <header class="top">
   <a class="brand" href="<?= V::url('/') ?>"><img src="<?= V::url('/assets/icon.svg') ?>" alt="" width="28" height="28"><span>Mom Watch</span></a>
+  <?php if ($tabs): ?><a class="help-link" href="<?= V::url('/hilfe') ?>" title="Hilfe" aria-label="Hilfe"><?= V::icon('help', 22) ?></a><?php endif; ?>
   <?php if (!empty($me['name']) && $tabs): ?><a class="me" href="<?= V::url('/handy') ?>" title="<?= V::e($me['name']) ?>"><?= V::initial($me['name']) ?></a><?php endif; ?>
 </header>
 <main>
   <?php if (!empty($ok)): ?><div class="toast" role="status"><?= V::icon('check-circle') ?><span><?= V::e($ok) ?></span></div><?php endif; ?>
   <?= $content ?>
-  <p class="muted small" style="text-align:center;margin:28px 0 8px;opacity:.7"><a href="<?= V::url('/start') ?>">Webseite</a> · Mom Watch <?= V::e(MW_RELEASE) ?> · <?= V::e(MW_VERSION) ?></p>
+  <p class="muted small" style="text-align:center;margin:28px 0 8px;opacity:.7"><a href="<?= V::url('/start') ?>">Webseite</a> · <a href="<?= V::url('/statistik') ?>">Statistik</a> · <a href="<?= V::url('/hilfe') ?>">Hilfe</a> · Mom Watch <?= V::e(MW_RELEASE) ?> · <?= V::e(MW_VERSION) ?></p>
 </main>
 <?php if ($tabs): ?>
 <script>

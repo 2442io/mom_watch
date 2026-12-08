@@ -14,6 +14,7 @@ import 'emoji_sheet.dart';
 import 'motion.dart';
 import 'palette.dart';
 import 'ui.dart';
+import 'help_screen.dart';
 
 /// Reiter „Chat“: ein Chat je Netzwerk (alle lesen mit) und je Person.
 class ChatListScreen extends StatefulWidget {
@@ -89,7 +90,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
           onTap: () => _open(c),
         );
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Chat'))),
+      appBar: AppBar(title: Text(tr('Chat')), actions: const [HelpButton()]),
       body: RefreshIndicator(
         onRefresh: _load,
         child: ListView(

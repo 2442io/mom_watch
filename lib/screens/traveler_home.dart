@@ -10,6 +10,7 @@ import '../services/models.dart';
 import '../services/notification_service.dart';
 import 'emergency_screen.dart';
 import 'daily_board.dart';
+import 'help_screen.dart';
 import 'trip_progress.dart';
 import 'settings_screen.dart';
 import '../services/i18n.dart';
@@ -107,6 +108,7 @@ class _TravelerHomeState extends State<TravelerHome> with WidgetsBindingObserver
       appBar: AppBar(
         title: Text(tr('Hallo {name}', {'name': s?.myName ?? ''})),
         actions: [
+          const HelpButton(),
           IconButton(
             icon: const Icon(Icons.settings_rounded),
             onPressed: () => Navigator.push(

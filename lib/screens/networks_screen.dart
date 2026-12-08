@@ -8,6 +8,7 @@ import '../services/models.dart';
 import 'emergency_screen.dart';
 import '../services/i18n.dart';
 import 'daily_settings_screen.dart';
+import 'help_screen.dart';
 
 void _snack(BuildContext context, String text) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
@@ -122,7 +123,7 @@ class _NetworksScreenState extends State<NetworksScreen> {
   Widget build(BuildContext context) {
     final nets = _nets;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Netzwerke'))),
+      appBar: AppBar(title: Text(tr('Netzwerke')), actions: const [HelpButton()]),
       floatingActionButton: FloatingActionButton.extended(
         icon: const Icon(Icons.group_add_rounded),
         label: Text(tr('Neues Netzwerk')),

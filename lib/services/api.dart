@@ -32,6 +32,12 @@ final chatUnread = ValueNotifier<int>(0);
 /// Mein täglicher Check-in (für den Vollbild-Wecker, der sich selbst öffnet).
 final dailyState = ValueNotifier<DailyMine?>(null);
 
+/// Letzter Stand vom Server (für Seiten, die sich mit aktualisieren).
+final appState = ValueNotifier<AppState?>(null);
+
+/// Gewählter Reiter unten (0 Übersicht, 1 Check-in, 2 Chat, 3 Netzwerke, 4 Einstellungen).
+final homeTab = ValueNotifier<int>(0);
+
 /// Zuletzt selbst gemeldet (lokal): verhindert, dass der Wecker nach dem Melden ohne Netz wieder aufgeht.
 DateTime? lastDailyAnswer;
 void dailyAnswered(DateTime t) => lastDailyAnswer = t;
@@ -145,6 +151,7 @@ class Api {
     last = st;
     role = st.role;
     dailyState.value = st.daily;
+    appState.value = st;
     if (j['chat_unread'] is num) chatUnread.value = (j['chat_unread'] as num).toInt();
     return st;
   }

@@ -8,6 +8,17 @@ final class Help
 {
     public const MAX = 2000;
 
+    /** Häufige Fragen für die Web-Hilfe (iPhones). Die App hat ihre eigene Liste (lib/screens/help_screen.dart). */
+    public const FAQ = [
+        ['Was ist der tägliche Check-in?', 'Zu festen Zeiten (z. B. 9:00 und 20:00) meldet eine Person Grün (alles gut), Gelb (Problem) oder Rot (Alarm). Die Erinnerung kommt immer wieder, bis ein Code kommt. Meldet sich jemand nicht, bekommt das Netzwerk nach der eingestellten Frist eine Meldung, nach der doppelten Frist einen Alarm.'],
+        ['Wie melde ich mich auf dem iPhone?', 'Die Erinnerung kommt über ntfy. Tippe auf „Jetzt melden“ oder oben auf „Check-in“ und wähle Grün, Gelb oder Rot. Melden kannst du dich jederzeit, auch ohne Erinnerung.'],
+        ['Wer richtet den Check-in ein?', 'In der Android-App unter „Check-in“ › „Einrichten“. Für sich selbst jede Person, für andere (z. B. Mama) die Gründer und Moderatoren des Netzwerks.'],
+        ['Wie sage ich Bescheid, dass ich unterwegs bin?', 'Auf der Übersicht „Ich bin unterwegs“ antippen, Aktivität und Rückkehrzeit wählen, Netzwerke auswählen und melden. Zurück? „Bin zurück“ antippen.'],
+        ['Was passiert, wenn ich mich nicht zurückmelde?', 'Ist die Zeit um, bekommst du zuerst selbst eine Erinnerung. Meldest du dich 5 Minuten lang nicht, bekommen alle in den gewählten Netzwerken einen Alarm. Wer sich kümmert, tippt „Ich kümmere mich“.'],
+        ['Warum bekomme ich keine Meldungen?', 'Prüfe unter „Handy“, ob ntfy eingerichtet ist, und schick dir eine Test-Meldung. In den iPhone-Einstellungen muss ntfy Mitteilungen senden dürfen.'],
+        ['Wie lade ich jemanden ein?', 'Netzwerke › Netzwerk öffnen › Einladen: per E-Mail oder als Link.'],
+    ];
+
     public static function ask(array $me, string $q): ?string
     {
         $q = trim(str_replace("\r\n", "\n", $q));

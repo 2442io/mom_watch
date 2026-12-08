@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/api.dart';
 import 'motion.dart';
 import '../services/i18n.dart';
+import 'help_screen.dart';
 
 /// Statistik: wie oft, wie lange, wie pünktlich – für die eigenen Netzwerke.
 class StatsScreen extends StatefulWidget {
@@ -46,7 +47,7 @@ class _StatsScreenState extends State<StatsScreen> {
     final nets = (s?['networks'] as List?) ?? [];
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Statistik'))),
+      appBar: AppBar(title: Text(tr('Statistik')), actions: const [HelpButton()]),
       body: RefreshIndicator(
         onRefresh: _load,
         child: ListView(

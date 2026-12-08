@@ -280,3 +280,11 @@ h1{font-size:30px;letter-spacing:-.025em}
 .daily-problem[open] > summary{border-radius:14px 14px 0 0}
 .daily-problem form{padding:12px 4px 4px}
 .daily-problem .chip input{margin:0 4px 0 0}
+/* Hilfe */
+.top{gap:8px}
+.top .help-link{margin-left:auto;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;color:var(--ink);opacity:.65;text-decoration:none}
+.top .help-link + .me{margin-left:0}
+.faq{padding:12px 18px;border-bottom:1px solid var(--line)}
+.faq:last-child{border-bottom:0}
+.faq summary{font-weight:600;cursor:pointer}
+.faq p{margin:8px 0 0}
