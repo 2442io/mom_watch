@@ -139,10 +139,53 @@ final class App
         if (!is_file($file)) return false;
         $types = ['css' => 'text/css; charset=utf-8', 'js' => 'application/javascript; charset=utf-8', 'js' => 'application/javascript', 'svg' => 'image/svg+xml', 'png' => 'image/png',
             'webmanifest' => 'application/manifest+json', 'apk' => 'application/vnd.android.package-archive'];
+        if ($path === '/mom-watch.apk') { self::sendLarge($file, $types['apk']); return true; }
         header('Content-Type: ' . ($types[pathinfo($file, PATHINFO_EXTENSION)] ?? 'application/octet-stream'));
         header('Content-Length: ' . filesize($file));
         readfile($file);
         return true;
+    }
+
+    /**
+     * Große Datei (die APK, ~40 MB) robust ausliefern: ohne Zeitlimit, ohne Puffer und Komprimierung (sonst bricht
+     * der Download am Handy mit „Connection reset“ ab) und mit Range, damit ein abgebrochener Download weiterlaufen kann.
+     */
+    private static function sendLarge(string $file, string $type): void
+    {
+        @set_time_limit(0);
+        @ignore_user_abort(false);
+        @ini_set('zlib.output_compression', 'Off');
+        if (function_exists('apache_setenv')) @apache_setenv('no-gzip', '1');
+        while (ob_get_level() > 0) @ob_end_clean();
+        $size = (int) filesize($file);
+        $from = 0; $to = $size - 1;
+        header('Accept-Ranges: bytes');
+        header('Content-Type: ' . $type);
+        header('Content-Encoding: identity');
+        header('Cache-Control: no-transform, max-age=300');
+        header('Content-Disposition: attachment; filename="mom-watch.apk"');
+        header('ETag: "' . md5($size . '-' . filemtime($file)) . '"');
+        if (preg_match('/^bytes=(\d*)-(\d*)$/', (string) ($_SERVER['HTTP_RANGE'] ?? ''), $m) && ($m[1] !== '' || $m[2] !== '')) {
+            if ($m[1] === '') { $from = max(0, $size - (int) $m[2]); }
+            else { $from = (int) $m[1]; if ($m[2] !== '') $to = min($to, (int) $m[2]); }
+            if ($from > $to || $from >= $size) { http_response_code(416); header("Content-Range: bytes */$size"); return; }
+            http_response_code(206);
+            header("Content-Range: bytes $from-$to/$size");
+        }
+        header('Content-Length: ' . ($to - $from + 1));
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'HEAD') return;
+        $fh = fopen($file, 'rb');
+        if (!$fh) return;
+        fseek($fh, $from);
+        $left = $to - $from + 1;
+        while ($left > 0 && !feof($fh) && !connection_aborted()) {
+            $chunk = fread($fh, (int) min(262144, $left));
+            if ($chunk === false || $chunk === '') break;
+            echo $chunk;
+            $left -= strlen($chunk);
+            flush();
+        }
+        fclose($fh);
     }
 
     public static function path(): string

@@ -296,4 +296,5 @@ const en = <String, String>{
   'Browser nochmal öffnen': 'Open browser again',
   'Mit Code verbinden': 'Connect with a code',
   'Für die einfache App (z. B. Mamas Handy) oder wenn du einen Code bekommen hast': 'For the simple app (e.g. Mum\'s phone) or if you received a code',
+  'Im Browser laden': 'Download in browser',
 };

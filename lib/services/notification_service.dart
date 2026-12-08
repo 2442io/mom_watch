@@ -118,14 +118,30 @@ Future<void> scheduleLocalDueAlarm(String checkinId, DateTime deadline) async {
   final id = notificationIdFor(checkinId);
   await _plugin.cancel(id: id);
   if (when.isBefore(tz.TZDateTime.now(tz.UTC))) return;
-  await _plugin.zonedSchedule(
-    id: id,
-    scheduledDate: when,
-    notificationDetails: _alarmDetails(),
-    androidScheduleMode: AndroidScheduleMode.alarmClock,
-    title: tr('⏰ Zeit ist um!'),
-    body: tr('Alles in Ordnung? Bitte die App öffnen und bestätigen.'),
-  );
+  await _schedule(id, when, _alarmDetails(), AndroidScheduleMode.alarmClock,
+      tr('⏰ Zeit ist um!'), tr('Alles in Ordnung? Bitte die App öffnen und bestätigen.'));
+}
+
+/// Plant eine lokale Meldung. Darf die App keine exakten Wecker stellen (Android 12+,
+/// „Wecker und Erinnerungen“ aus), kommt sie eben ungefähr pünktlich – aber nie ein Fehler.
+Future<void> _schedule(int id, tz.TZDateTime when, NotificationDetails details,
+    AndroidScheduleMode mode, String title, String body) async {
+  try {
+    await _plugin.zonedSchedule(
+        id: id, scheduledDate: when, notificationDetails: details, androidScheduleMode: mode, title: title, body: body);
+  } catch (_) {
+    try {
+      await _plugin.zonedSchedule(
+          id: id,
+          scheduledDate: when,
+          notificationDetails: details,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          title: title,
+          body: body);
+    } catch (_) {
+      // Der Server erinnert und alarmiert trotzdem; die lokale Meldung ist nur die Absicherung ohne Netz.
+    }
+  }
 }
 
 /// Erinnerung für den, der unterwegs ist: 15 Minuten vor Ende, damit er
@@ -137,14 +153,8 @@ Future<void> scheduleLocalSoonReminder(String checkinId, DateTime deadline) asyn
   final when = tz.TZDateTime.from(
       deadline.subtract(const Duration(minutes: 15)).toUtc(), tz.UTC);
   if (when.isBefore(tz.TZDateTime.now(tz.UTC))) return;
-  await _plugin.zonedSchedule(
-    id: id,
-    scheduledDate: when,
-    notificationDetails: _infoDetails(),
-    androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-    title: tr('⏳ Noch 15 Minuten'),
-    body: tr('Verlängern oder beenden? Sonst bekommt dein Netzwerk einen Alarm.'),
-  );
+  await _schedule(id, when, _infoDetails(), AndroidScheduleMode.inexactAllowWhileIdle,
+      tr('⏳ Noch 15 Minuten'), tr('Verlängern oder beenden? Sonst bekommt dein Netzwerk einen Alarm.'));
 }
 
 Future<void> cancelLocalReminders(String checkinId) async {

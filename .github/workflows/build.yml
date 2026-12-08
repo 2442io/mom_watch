@@ -79,7 +79,7 @@ jobs:
       - run: flutter test
 
       - name: Build Android APK
-        run: flutter build apk --release --build-name=$(cat VERSION) --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }} --dart-define=VERSION=$(cat VERSION) --dart-define=SERVER_URL=$SERVER_URL $PUSH_DEFINE
+        run: flutter build apk --release --target-platform android-arm,android-arm64 --build-name=$(cat VERSION) --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }} --dart-define=VERSION=$(cat VERSION) --dart-define=SERVER_URL=$SERVER_URL $PUSH_DEFINE
 
       - uses: actions/upload-artifact@v7
         with:

@@ -108,6 +108,11 @@ nonce=$(php -r 'echo bin2hex(random_bytes(16));')
 t "App-Login: wartet" '[[ "$(curl -s -X POST -H "Content-Type: application/json" -d "{\"nonce\":\"$nonce\"}" $B/api/login-poll)" == *"waiting"* ]]'
 t "App-Login: im Browser angemeldet" '[[ "$(curl -s $B/app-login/$nonce)" == *"zur Mom-Watch-App zurückgehen"* ]]'
 t "App-Login: App bekommt Token" '[[ "$(curl -s -X POST -H "Content-Type: application/json" -d "{\"nonce\":\"$nonce\",\"device\":\"Pixel\"}" $B/api/login-poll)" == *"\"token\""* ]]'
+head -c 300000 /dev/urandom > public/mom-watch.apk
+full=$(curl -s $B/mom-watch.apk | wc -c)
+part=$(curl -s -H "Range: bytes=100000-" -D "$TMP/apk.h" $B/mom-watch.apk | wc -c)
+t "APK-Download vollständig und fortsetzbar (Range)" '[[ $full -eq 300000 && $part -eq 200000 ]] && grep -qi "^HTTP/1.1 206" "$TMP/apk.h" && grep -qi "content-range: bytes 100000-299999/300000" "$TMP/apk.h"'
+rm -f public/mom-watch.apk
 t "App: Mama darf nicht verwalten" '[[ $(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $tok" $B/api/networks) == 404 ]]'
 # App: Verwaltung (Admin) und eigenes Profil
 r=$(curl "${A[@]}" $B/api/admin)

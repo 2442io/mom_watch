@@ -4,6 +4,10 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.13.1
+- Fehler behoben: App-Update brach beim Herunterladen ab („Connection reset by peer“). Der Server liefert die APK jetzt ohne Zeitlimit und Puffer aus und kann abgebrochene Downloads fortsetzen. Die APK ist kleiner (nur ARM-Handys). Im Update-Fenster gibt es zusätzlich „Im Browser laden“.
+- Fehler behoben: „Ich bin unterwegs“ scheiterte mit „exact_alarms_not_permitted“. Die App darf exakte Wecker jetzt ohne Rückfrage stellen (Android 13+) und fällt sonst auf eine ungefähre Erinnerung zurück, statt abzubrechen.
+
 ## 0.13.0
 - Chat: Nachrichten ans ganze Netzwerk oder an einzelne Personen. In der App neuer Reiter „Chat“ mit Zahl der ungelesenen Nachrichten, neue Nachrichten kommen als Meldung. iPhones (ntfy) antworten über den Knopf „Antworten“ im Web-Chat. Die einfache App (Mama) hat keinen Chat.
 - Anmelden direkt in der App: „Anmelden oder registrieren“ öffnet das Konto im Browser, danach verbindet sich die App von selbst. Kein Code aus dem Web mehr nötig. Optional mit Einladungs-Link; Einladungen erscheinen danach auf der Übersicht zum Beitreten.

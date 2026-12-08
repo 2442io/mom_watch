@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:ota_update/ota_update.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'models.dart';
 import 'i18n.dart';
@@ -36,7 +37,14 @@ Future<void> installUpdate(BuildContext context, AppUpdate u) async {
           Text(v),
         ]),
       ),
-      actions: [TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('Schließen')))],
+      actions: [
+        // Klappt der Download in der App nicht (schlechtes Netz), lädt der Browser die Datei und setzt ihn fort
+        TextButton(
+          onPressed: () => launchUrl(Uri.parse(u.url), mode: LaunchMode.externalApplication),
+          child: Text(tr('Im Browser laden')),
+        ),
+        TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('Schließen'))),
+      ],
     ),
   );
   try {
