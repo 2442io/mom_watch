@@ -1,7 +1,7 @@
 <?php use MomWatch\View as V;
 $tabs = [];
 if (!empty($me) && ($me['role'] ?? '') === 'kind') {
-    $tabs = [['home', '/', 'Übersicht', 'home'], ['nets', '/netzwerke', 'Netzwerke', 'users'], ['phone', '/handy', 'Mein Handy', 'bell']];
+    $tabs = [['home', '/', 'Übersicht', 'home'], ['nets', '/netzwerke', 'Netzwerke', 'users'], ['stats', '/statistik', 'Statistik', 'chart'], ['phone', '/handy', 'Handy', 'bell']];
     if (!empty($me['is_admin'])) $tabs[] = ['system', '/system', 'System', 'sliders'];
 }
 $tab ??= '';
@@ -35,7 +35,7 @@ $tab ??= '';
 <?php if ($tabs): ?>
 <script>
 // Countdown bis zum Alarm (data-countdown = Unix-Zeit)
-(function tick(){document.querySelectorAll('[data-countdown]').forEach(function(el){var s=Math.max(0,+el.dataset.countdown-Math.floor(Date.now()/1000));el.textContent=s>0?Math.floor(s/60)+':'+String(s%60).padStart(2,'0'):'jetzt';});setTimeout(tick,1000);})();
+(function tick(){document.querySelectorAll('[data-countdown]').forEach(function(el){var s=Math.max(0,+el.dataset.countdown-Math.floor(Date.now()/1000));var t=s>0?Math.floor(s/60)+':'+String(s%60).padStart(2,'0'):'jetzt';if(el.dataset.t===t)return;var old=el.dataset.t||'';el.dataset.t=t;el.setAttribute('aria-label',t);if(t==='jetzt'||old.length!==t.length){el.textContent=t;return;}var c=el.querySelector('.cd');if(!c){c=document.createElement('span');c.className='cd';c.setAttribute('aria-hidden','true');el.textContent='';el.appendChild(c);}c.textContent='';for(var i=0;i<t.length;i++){var d=document.createElement('span');d.textContent=t[i];if(old[i]!==t[i]&&old!=='')d.className='roll';c.appendChild(d);}});setTimeout(tick,1000);})();
 </script>
 <nav class="tabs" aria-label="Bereiche">
   <?php foreach ($tabs as [$key, $href, $label, $icon]): ?>

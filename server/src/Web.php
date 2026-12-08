@@ -63,6 +63,12 @@ final class Web
             }
             self::back((string) ($_POST['back'] ?? '') === 'm' ? '/m/' . $m[1] : '/');
         }
+        if ($path === '/statistik') {
+            $days = (int) ($_GET['tage'] ?? 30);
+            $net = isset($_GET['netz']) && $_GET['netz'] !== '' ? (string) $_GET['netz'] : null;
+            View::page('stats', ['me' => $me, 'tab' => 'stats', 'title' => 'Statistik', 's' => Stats::compute($me, $days, $net)]);
+            return;
+        }
         if ($path === '/netzwerke') {
             if ($method === 'POST' && ($_POST['do'] ?? '') === 'create') {
                 $n = Networks::create((string) ($_POST['name'] ?? ''), $me);

@@ -4,6 +4,10 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.7.0
+- Statistik in Web und App: Meldungen, Zeit unterwegs, pünktlich zurück, Zeit bis „Gesehen“, Alarme, Verlängerungen, je Person, Aktivität, Woche und Wochentag; filterbar nach Zeitraum und Netzwerk. Für Verwalter zusätzlich Zustellung (Push/ntfy) und Geräte.
+- Bewegung nach festen Regeln: einheitliche Kurven und Zeiten, Knöpfe geben beim Drücken nach, Aufklappen wächst, Countdown rollt nur die Ziffer, die sich ändert; „Bewegung reduzieren“ wird beachtet.
+
 ## 0.6.0
 - Push ohne GitHub-Variablen: Der Server holt mit dem hinterlegten Firebase-Schlüssel die App-Werte aus dem Firebase-Projekt (legt die Android-App dort bei Bedarf an) und gibt sie der App. Kein neuer App-Build nötig.
 - App: Bereich „System“ für Verwalter mit allem aus dem Web (Status, Firebase-Schlüssel, google-services.json, Timer, ntfy-Prüfung, Protokoll).

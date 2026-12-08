@@ -34,6 +34,10 @@ final class Api
             self::networks($method, $path, $in, $me);
             return;
         }
+        if ($method === 'GET' && $path === '/stats') {
+            View::json(Stats::compute($me, (int) ($_GET['days'] ?? 30), isset($_GET['network']) && $_GET['network'] !== '' ? (string) $_GET['network'] : null));
+            return;
+        }
         // Eigenes Profil und Test-Meldung
         if ($method === 'POST' && $path === '/me') {
             Members::update($me['id'], ['name' => $in['name'] ?? $me['name'], 'phone' => $in['phone'] ?? $me['phone']]);

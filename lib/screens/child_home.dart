@@ -11,6 +11,8 @@ import 'settings_screen.dart';
 import 'trip_new_screen.dart';
 import 'networks_screen.dart';
 import 'trip_progress.dart';
+import 'stats_screen.dart';
+import 'motion.dart';
 import '../services/updater.dart';
 import '../services/notification_service.dart';
 
@@ -138,6 +140,11 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
       appBar: AppBar(
         title: const Text('Mom Watch'),
         actions: [
+          IconButton(
+            tooltip: 'Statistik',
+            icon: const Icon(Icons.insights),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StatsScreen())),
+          ),
           IconButton(
             tooltip: 'Netzwerke',
             icon: const Icon(Icons.groups),
@@ -289,7 +296,14 @@ class _OpenCard extends StatelessWidget {
             const SizedBox(height: 10),
             TripProgress(checkin: c),
             const SizedBox(height: 6),
-            Text(status, style: const TextStyle(fontSize: 18)),
+            if (c.status == 'due')
+              Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+                const Text('⏰ Zeit um – Alarm ans Netzwerk in ', style: TextStyle(fontSize: 18)),
+                RollingText(_mmss(c.escalateAt),
+                    falling: true, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+              ])
+            else
+              Text(status, style: const TextStyle(fontSize: 18)),
             Text('Los um ${t.format(c.startedAt)}'
                 '${c.extensions > 0 ? ' · ${c.extensions}× verlängert' : ''}'),
             Text(acked.isNotEmpty ? 'Gesehen: $acked' : 'Noch nicht gesehen'),
@@ -404,11 +418,13 @@ class _MyTripCard extends StatelessWidget {
           Text(acked.isNotEmpty ? 'Gesehen von $acked' : 'Noch nicht gesehen'),
           if (c.networks.isNotEmpty) Text('Netzwerk: ${c.networks.join(', ')}'),
           const SizedBox(height: 12),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
-            icon: const Icon(Icons.home),
-            label: const Text('Bin zurück', style: TextStyle(fontSize: 20)),
-            onPressed: onFinish,
+          Pressable(
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+              icon: const Icon(Icons.home),
+              label: const Text('Bin zurück', style: TextStyle(fontSize: 20)),
+              onPressed: onFinish,
+            ),
           ),
           const SizedBox(height: 8),
           Row(children: [

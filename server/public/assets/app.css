@@ -7,6 +7,10 @@
   --ok:#1e6b52; --ok-soft:#e3f0ea;
   --radius:20px; --radius-s:12px; --shadow:0 1px 2px rgba(29,31,28,.06),0 4px 16px rgba(29,31,28,.05);
   --tabs-h:64px;
+  /* Bewegung: eine Kurve fürs Kommen/Gehen, eine fürs Bewegen auf der Stelle */
+  --ease-out:cubic-bezier(.32,.72,0,1); --ease-in-out:cubic-bezier(.77,0,.175,1);
+  --t-press:150ms; --t-pop:200ms; --t-move:250ms;
+  interpolate-size:allow-keywords;
 }
 @media (prefers-color-scheme:dark){:root{
   --bg:#141513; --surface:#1d1f1c; --surface-2:#262925; --ink:#f0efe9; --ink-2:#a9ada5; --line:#30332e;
@@ -63,7 +67,7 @@ p{margin:6px 0}
 .hero h2{margin:0}
 .eyebrow{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;opacity:.75;margin:0 0 2px}
 .bar{height:8px;border-radius:99px;background:var(--surface-2);overflow:hidden;margin:16px 0 6px}
-.bar > i{display:block;height:100%;border-radius:inherit;background:var(--brand)}
+.bar > i{display:block;height:100%;border-radius:inherit;background:var(--brand);transition:width var(--t-move) var(--ease-in-out),background-color var(--t-move) ease}
 .card.warn .bar > i{background:var(--warn)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
 .chip{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:99px;background:var(--surface-2);font-size:14px;font-weight:600}
@@ -72,9 +76,9 @@ p{margin:6px 0}
 
 /* Knöpfe */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:12px 20px;border-radius:14px;border:1px solid transparent;
-  background:var(--brand);color:var(--brand-ink);font:inherit;font-weight:650;text-decoration:none;cursor:pointer;transition:transform .05s,filter .15s}
-.btn:active{transform:scale(.98)}
-.btn:hover{filter:brightness(1.05)}
+  background:var(--brand);color:var(--brand-ink);font:inherit;font-weight:650;text-decoration:none;cursor:pointer;transition:transform var(--t-press) var(--ease-out),filter var(--t-press) ease}
+.btn:active{transform:scale(.97)}
+@media (hover:hover) and (pointer:fine){.btn:hover{filter:brightness(1.06)}}
 .btn.block{display:flex;width:100%}
 .btn.danger{background:var(--danger);color:#fff}
 .btn.quiet{background:var(--surface-2);color:var(--ink)}
@@ -148,13 +152,13 @@ ol.howto > li::before{content:counter(h);position:absolute;left:0;top:-2px;displ
 details.more{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}
 details.more > summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;padding:8px 0;font-weight:600;color:var(--ink-2)}
 details.more > summary::-webkit-details-marker{display:none}
-details.more > summary::after{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-right:4px;transition:transform .15s}
+details.more > summary::after{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-right:4px;transition:transform var(--t-pop) var(--ease-out)}
 details.more[open] > summary::after{transform:rotate(-135deg)}
 details.member{width:100%}
 details.member > summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:14px}
 details.member > summary::-webkit-details-marker{display:none}
 details.member[open] > summary .chev{transform:rotate(90deg)}
-.chev{color:var(--ink-2);transition:transform .15s}
+.chev{color:var(--ink-2);transition:transform var(--t-pop) var(--ease-out)}
 .member-body{padding:12px 0 4px 58px}
 
 /* Hinweise */
@@ -189,3 +193,65 @@ details.member[open] > summary .chev{transform:rotate(90deg)}
 .timeline-events li:first-child{border-top:0}
 .timeline-events .when{color:var(--ink-2);min-width:48px}
 [hidden]{display:none!important}
+
+/* ───────── Statistik ───────── */
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 16px;align-items:center}
+.filters .chip{min-height:36px;padding:6px 14px;text-decoration:none;color:var(--ink)}
+.filters .chip.on{background:var(--brand);color:var(--brand-ink)}
+.filters .sep{width:1px;height:24px;background:var(--line);margin:0 4px}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:12px 0}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.kpi.big{grid-column:1/-1}
+.kpi .k-label{font-size:13px;color:var(--ink-2);font-weight:600}
+.kpi .k-value{font-size:30px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi.big .k-value{font-size:48px}
+.kpi .k-value small{font-size:15px;font-weight:600;color:var(--ink-2)}
+.kpi .k-sub{font-size:13px;color:var(--ink-2)}
+.meter{display:block;height:8px;border-radius:99px;background:var(--surface-2);overflow:hidden;margin-top:6px}
+.meter > i{display:block;height:100%;background:var(--brand);border-radius:99px}
+.cols{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:2px;align-items:end;height:180px;padding-top:22px}
+.cols.small{height:130px}
+.col{position:relative;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;outline:none}
+.col > i{display:block;width:min(24px,70%);background:var(--brand);border-radius:4px 4px 0 0}
+.col .x{position:absolute;bottom:-22px;font-size:11px;color:var(--ink-2)}
+.col .v{font-size:12px;font-weight:700;margin-bottom:4px}
+.cols{margin-bottom:24px;border-bottom:1px solid var(--line)}
+.col .tip{position:absolute;bottom:calc(100% + 4px);left:50%;translate:-50% 4px;white-space:nowrap;background:var(--ink);color:var(--surface);font-size:12px;font-weight:600;padding:4px 8px;border-radius:8px;opacity:0;pointer-events:none;
+  transition:opacity 125ms var(--ease-out),translate 125ms var(--ease-out);z-index:2}
+.col:focus-visible .tip,.col:active .tip{opacity:1;translate:-50% 0}
+@media (hover:hover) and (pointer:fine){.col:hover .tip{opacity:1;translate:-50% 0}.col:hover > i{filter:brightness(1.12)}}
+.meters{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.meters li{display:grid;grid-template-columns:minmax(110px,38%) 1fr auto;gap:4px 10px;align-items:center}
+.meters .m-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meters .m-bar{height:10px;border-radius:99px;background:var(--surface-2);overflow:hidden}
+.meters .m-bar > i{display:block;height:100%;background:var(--brand);border-radius:0 4px 4px 0}
+.meters .m-val{font-weight:700;font-variant-numeric:tabular-nums;min-width:2ch;text-align:right}
+.meters .m-sub{grid-column:1/-1;font-size:13px;color:var(--ink-2);margin-top:-2px}
+.two{display:grid;gap:0 16px}
+@media (min-width:720px){.two{grid-template-columns:1fr 1fr}.kpis{grid-template-columns:repeat(4,1fr)}.kpi.big{grid-column:span 2}}
+.tbl{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px}
+.tbl th,.tbl td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
+.tbl th{color:var(--ink-2);font-weight:600}
+
+/* ───────── Bewegung ───────── */
+/* Aufklappen: Inhalt wächst auf der Stelle (wo der Browser es kann) */
+details::details-content{block-size:0;overflow:hidden;transition:block-size var(--t-move) var(--ease-in-out),content-visibility var(--t-move) allow-discrete}
+details[open]::details-content{block-size:auto}
+/* Rückmeldung nach einer Aktion: kommt kurz von unten */
+.toast{animation:toast-in var(--t-move) var(--ease-out) both}
+@keyframes toast-in{from{opacity:0;transform:translateY(8px) scale(.97)}}
+/* Breite Flächen (Listenzeilen, Karten-Links) reagieren mit Hintergrund statt Skalierung */
+.list a.row,.next{transition:background-color var(--t-press) ease}
+.list a.row:active,.next:active{background:var(--surface-2)}
+/* Countdown: nur die Ziffer, die sich ändert, rollt (Zeit läuft ab → Ziffern fallen) */
+.cd{display:inline-flex;font-variant-numeric:tabular-nums}
+.cd > span{display:inline-block}
+.cd > span.roll{animation:digit-fall var(--t-pop) var(--ease-out)}
+@keyframes digit-fall{from{transform:translateY(-.5em);opacity:0;filter:blur(1.5px)}}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:1ms!important;animation-iteration-count:1!important;transition-duration:1ms!important}
+  .bar > i{transition:none}
+}
+.col:nth-child(-n+2) .tip{left:0;translate:0 4px}
+.col:nth-last-child(-n+2) .tip{left:auto;right:0;translate:0 4px}
+.col:nth-child(-n+2):is(:focus-visible,:active,:hover) .tip,.col:nth-last-child(-n+2):is(:focus-visible,:active,:hover) .tip{translate:0 0}

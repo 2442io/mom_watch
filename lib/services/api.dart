@@ -179,6 +179,9 @@ class Api {
   Future<Map<String, dynamic>> acceptInvite(String linkOrToken) async =>
       _call('POST', '/invites/accept', {'token': linkOrToken});
 
+  Future<Map<String, dynamic>> stats({int days = 30, String? network}) async =>
+      _call('GET', '/stats?days=$days${network != null ? '&network=$network' : ''}');
+
   // ── Profil und Verwaltung ──
   Future<AppState> saveProfile(String name, String phone) async =>
       _state(await _call('POST', '/me', {'name': name, 'phone': phone}));

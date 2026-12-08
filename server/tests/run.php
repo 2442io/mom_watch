@@ -188,6 +188,15 @@ check('…und Christoph bekommt es dann über ntfy', (bool) array_filter($sent, 
 Checkins::finish($c2);
 check('Rate-Limit greift', (function () { $ok = true; for ($i = 0; $i < 11; $i++) $ok = \MomWatch\RateLimit::hit('x', 10, 900); return $ok === false; })());
 
+echo "Statistik\n";
+$st = \MomWatch\Stats::compute($chris, 30);
+check('Statistik zählt sichtbare Meldungen', $st['totals']['trips'] > 0 && $st['totals']['hours'] >= 0, json_encode($st['totals']));
+check('Statistik je Person und Aktivität', count($st['people']) >= 1 && count($st['activities']) >= 1);
+check('Statistik: Pünktlichkeit in Prozent', $st['totals']['on_time_pct'] === null || ($st['totals']['on_time_pct'] >= 0 && $st['totals']['on_time_pct'] <= 100));
+$sa = \MomWatch\Stats::compute($friend, 30);
+check('Statistik: Anna sieht keine Familien-Meldungen', !array_filter($sa['people'], fn($p) => $p['name'] === 'Mama'));
+check('Statistik: Wochen und Wochentage', count($st['weeks']) >= 4 && count($st['weekdays']) === 7);
+
 echo "App-Update\n";
 $verFile = dirname(MW_ROOT) . '/VERSION';
 if (is_file($verFile)) check('VERSION und MW_RELEASE gleich', trim((string) file_get_contents($verFile)) === MW_RELEASE, trim((string) file_get_contents($verFile)) . ' / ' . MW_RELEASE);
