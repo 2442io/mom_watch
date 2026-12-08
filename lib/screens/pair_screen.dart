@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../services/api.dart';
 import '../services/location_service.dart';
@@ -58,7 +59,18 @@ class _PairScreenState extends State<PairScreen> {
               textCapitalization: TextCapitalization.characters,
               style: const TextStyle(fontSize: 28, letterSpacing: 4),
               decoration: InputDecoration(
-                  labelText: tr('Kopplungs-Code'), border: OutlineInputBorder()),
+                labelText: tr('Kopplungs-Code'),
+                border: const OutlineInputBorder(),
+                suffixIcon: IconButton(
+                  tooltip: tr('Einfügen'),
+                  icon: const Icon(Icons.content_paste_rounded),
+                  onPressed: () async {
+                    final t = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
+                    final code = t.replaceAll(RegExp(r'[^A-Za-z0-9]'), '').toUpperCase();
+                    if (code.isNotEmpty) setState(() => _code.text = code);
+                  },
+                ),
+              ),
             ),
             const SizedBox(height: 16),
             ExpansionTile(

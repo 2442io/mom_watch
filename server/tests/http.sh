@@ -92,6 +92,11 @@ r=$(curl "${A[@]}" -X POST -d '{"name":"Oma","phone":"+43 1"}' $B/api/networks/$
 t "App: Oma anlegen mit Code" '[[ $(echo "$r" | php -r "echo strlen(json_decode(stream_get_contents(STDIN),true)[\"code\"] ?? \"\");") -eq 6 ]]'
 r=$(curl "${A[@]}" -X POST -d "{\"token\":\"$link\"}" $B/api/invites/accept)
 t "App: Einladung annehmen (schon Mitglied, bleibt gültig)" '[[ "$r" == *"\"ok\":true"* ]]'
+r=$(curl "${A[@]}" -X POST -d '{"email":"freundin@beispiel.at"}' $B/api/networks/$net/invite_email)
+t "App: per E-Mail einladen" '[[ "$r" == *"\"ok\":true"* && "$r" == *"freundin@beispiel.at"* && "$r" == *"\"link\""* ]]' || echo "$r"
+t "App: Zustand enthält Einladungen" '[[ "$(curl "${A[@]}" $B/api/state)" == *"\"invites\":[]"* ]]'
+t "App: unbekannte Einladung ablehnen → 404" '[[ $(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $ktok" -X POST $B/api/invites/0123456789abcdef/decline) == 404 ]]'
+t "Kopplungscode mit Leerzeichen eingefügt" '[[ $(curl -s -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: application/json" -d "{\"code\":\" 000 000 \"}" $B/api/pair) != 500 ]]'
 t "App: Mama darf nicht verwalten" '[[ $(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $tok" $B/api/networks) == 404 ]]'
 # App: Verwaltung (Admin) und eigenes Profil
 r=$(curl "${A[@]}" $B/api/admin)

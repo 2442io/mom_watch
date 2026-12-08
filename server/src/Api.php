@@ -30,7 +30,7 @@ final class Api
             return;
         }
         // Netzwerke verwalten und Einladungen annehmen (nicht für Mama)
-        if ($me['role'] !== 'mama' && (str_starts_with($path, '/networks') || $path === '/invites/accept')) {
+        if ($me['role'] !== 'mama' && (str_starts_with($path, '/networks') || str_starts_with($path, '/invites/'))) {
             self::networks($method, $path, $in, $me);
             return;
         }
@@ -122,6 +122,12 @@ final class Api
             View::json(['ok' => true, 'msg' => 'Willkommen in „' . $n['name'] . '“!', 'networks' => self::networkList($me)]);
             return;
         }
+        if ($method === 'POST' && preg_match('#^/invites/([a-f0-9]{16})/(accept|decline)$#', $path, $m)) {
+            $n = Networks::answer($m[1], $me, $m[2] === 'accept');
+            if ($n === null) { View::json(['error' => 'Diese Einladung gibt es nicht mehr.'], 404); return; }
+            View::json(['ok' => true, 'msg' => $n ? 'Willkommen in „' . $n['name'] . '“!' : 'Einladung abgelehnt.', 'networks' => self::networkList($me)]);
+            return;
+        }
         if ($method === 'GET' && $path === '/networks') { View::json(['networks' => self::networkList($me)]); return; }
         if ($method === 'POST' && $path === '/networks') {
             $name = trim((string) ($in['name'] ?? ''));
@@ -209,6 +215,8 @@ final class Api
             'checkin' => $mine ? self::checkin($mine) : null,
             'networks' => array_map(static fn($n) => ['id' => $n['id'], 'name' => $n['name'], 'role' => $n['role'], 'size' => (int) $n['size']],
                 Networks::of($me['id'])),
+            'invites' => $me['role'] === 'mama' ? [] : array_map(static fn($i) => ['id' => $i['id'], 'network' => $i['network_name'],
+                'by' => (string) ($i['by_name'] ?? ''), 'at' => (int) $i['created_at']], Networks::pendingFor($me)),
             'activities' => array_map(static fn($k, $v) => ['key' => $k, 'label' => $v[0], 'emoji' => $v[1]], array_keys(Logic::ACTIVITIES), Logic::ACTIVITIES),
         ];
         if ($me['role'] !== 'mama') {

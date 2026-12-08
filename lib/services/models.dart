@@ -232,6 +232,20 @@ class FirebaseCfg {
       {'apiKey': apiKey, 'appId': appId, 'senderId': senderId, 'projectId': projectId};
 }
 
+/// Persönliche Einladung in ein Netzwerk (per E-Mail oder gemerkter Link).
+class PendingInvite {
+  final String id;
+  final String network;
+  final String by;
+  PendingInvite(this.id, this.network, this.by);
+
+  factory PendingInvite.fromJson(Map<String, dynamic> j) => PendingInvite(
+        j['id'] as String? ?? '',
+        j['network'] as String? ?? '',
+        j['by'] as String? ?? '',
+      );
+}
+
 class AppState {
   final String myId;
   final String myName;
@@ -247,6 +261,7 @@ class AppState {
   final bool isAdmin;
   final String myPhone;
   final FirebaseCfg? firebase;
+  final List<PendingInvite> invites;
 
   AppState({
     required this.myId,
@@ -263,6 +278,7 @@ class AppState {
     this.isAdmin = false,
     this.myPhone = '',
     this.firebase,
+    this.invites = const [],
   });
 
   bool get isMama => role == 'mama';
@@ -292,6 +308,9 @@ class AppState {
       isAdmin: me['is_admin'] == true,
       myPhone: me['phone'] as String? ?? '',
       firebase: FirebaseCfg.fromJson(j['firebase']),
+      invites: ((j['invites'] as List?) ?? [])
+          .map((e) => PendingInvite.fromJson(e as Map<String, dynamic>))
+          .toList(),
       serverVersion: () {
         final sv = j['server'];
         if (sv is! Map) return '';

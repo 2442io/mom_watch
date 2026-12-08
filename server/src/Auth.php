@@ -71,6 +71,11 @@ final class Auth
             Db::update('members', ['is_admin' => 1], 'id = ?', [$m['id']]);
             $m['is_admin'] = 1;
         }
+        $email = (string) ($u['email'] ?? '');
+        if ($email !== '' && $email !== (string) $m['email']) {   // E-Mail im SSO geändert: für persönliche Einladungen aktuell halten
+            Db::update('members', ['email' => $email], 'id = ?', [$m['id']]);
+            $m['email'] = $email;
+        }
         Db::update('members', ['last_seen_at' => time()], 'id = ?', [$m['id']]);
         return $m;
     }
@@ -90,7 +95,7 @@ final class Auth
     /** @return array{token: string, member: array}|null */
     public static function pair(string $code, string $label): ?array
     {
-        $code = strtoupper(trim($code));
+        $code = strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', $code));   // eingefügt mit Leerzeichen oder Bindestrich: egal
         $row = Db::one('SELECT * FROM {pair_codes} WHERE code = ? AND expires_at >= ?', [$code, time()]);
         if (!$row) return null;
         Db::run('DELETE FROM {pair_codes} WHERE code = ?', [$code]);

@@ -181,6 +181,10 @@ class Api {
   Future<Map<String, dynamic>> acceptInvite(String linkOrToken) async =>
       _call('POST', '/invites/accept', {'token': linkOrToken});
 
+  /// Persönliche Einladung annehmen (true) oder ablehnen (false).
+  Future<Map<String, dynamic>> answerInvite(String id, bool accept) async =>
+      _call('POST', '/invites/$id/${accept ? 'accept' : 'decline'}');
+
   Future<Map<String, dynamic>> stats({int days = 30, String? network}) async =>
       _call('GET', '/stats?days=$days${network != null ? '&network=$network' : ''}');
 

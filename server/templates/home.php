@@ -7,6 +7,8 @@ $calm = array_values(array_filter($others, static fn($c) => !in_array($c['status
 ?>
 <h1><?= $alarm ? 'Achtung' : 'Hallo ' . V::e($first) ?></h1>
 
+<?php if (!empty($pending)) require __DIR__ . '/_invites.php'; ?>
+
 <?php foreach ($alarm as $c): ?><?php require __DIR__ . '/_trip.php'; ?><?php endforeach; ?>
 
 <?php if ($mine): ?>

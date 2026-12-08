@@ -22,8 +22,19 @@ final class Web
             self::invitation($method, $m[1], $me);
             return;
         }
-        // Neu über das SSO, aber noch in keinem Netzwerk: nur Hinweis (und das eigene Handy)
+        // Persönliche Einladung annehmen oder ablehnen
+        if ($method === 'POST' && preg_match('#^/einladungen/([a-f0-9]{16})/(annehmen|ablehnen)$#', $path, $m)) {
+            $n = Networks::answer($m[1], $me, $m[2] === 'annehmen');
+            if ($n) self::back('/einrichtung?ok=' . rawurlencode('Willkommen in „' . $n['name'] . '“!'));
+            self::back('/?ok=' . rawurlencode($n === null ? 'Diese Einladung gibt es nicht mehr.' : 'Einladung abgelehnt.'));
+        }
+        // Neu über das SSO, aber noch in keinem Netzwerk: offene Einladungen oder Hinweis (und das eigene Handy)
         $nets = Networks::of($me['id']);
+        $pending = Networks::pendingFor($me);
+        if (!$nets && !$me['is_admin'] && $pending && $method === 'GET' && $path === '/') {
+            View::page('pending', ['me' => $me, 'ok' => $ok, 'title' => 'Einladung', 'pending' => $pending]);
+            return;
+        }
         if (!$nets && !$me['is_admin'] && !in_array($path, ['/handy'], true)) {
             View::page('message', ['title' => 'Du brauchst eine Einladung', 'me' => $me,
                 'text' => 'Mom Watch funktioniert in Netzwerken – Familie, Freunde, Wandergruppe. Bitte jemanden aus einem Netzwerk um den Einladungs-Link.'], 403);
@@ -35,7 +46,7 @@ final class Web
             View::page('home', ['me' => $me, 'ok' => $ok, 'tab' => 'home', 'title' => 'Übersicht', 'refresh' => 30,
                 'mine' => array_values(array_filter($open, static fn($c) => $c['member_id'] === $me['id'])),
                 'others' => array_values(array_filter($open, static fn($c) => $c['member_id'] !== $me['id'])),
-                'recent' => Checkins::recent(10, $me), 'journey' => self::journey($me), 'networks' => $nets]);
+                'recent' => Checkins::recent(10, $me), 'journey' => self::journey($me), 'networks' => $nets, 'pending' => $pending]);
             return;
         }
         if ($path === '/unterwegs') {
@@ -152,7 +163,7 @@ final class Web
     {
         $to = '/netzwerke/' . $n['id'];
         $r = Networks::act($n, $me, (string) ($_POST['do'] ?? ''), $_POST);
-        if (isset($r['token'])) self::back($to . '?link=' . $r['token'] . '#einladen');
+        if (isset($r['token'])) self::back($to . '?link=' . $r['token'] . (isset($r['msg']) && isset($r['known']) ? '&ok=' . rawurlencode($r['msg']) : '') . '#einladen');
         if (isset($r['code'])) self::back($to . '?pair=' . $r['code'] . '&for=' . $r['for'] . '#code');
         $msg = $r['msg'] ?? $r['error'] ?? '';
         self::back((!empty($r['gone']) ? '/netzwerke' : $to) . ($msg !== '' ? '?ok=' . rawurlencode($msg) : ''));
@@ -167,6 +178,7 @@ final class Web
             return;
         }
         if (Networks::role($i['network_id'], $me['id']) !== null) self::back('/netzwerke/' . $i['network_id']);
+        Networks::remember($i, $me);   // erscheint damit auch in der App
         if ($method === 'POST') {
             Networks::accept($token, $me);
             self::back('/einrichtung?ok=' . rawurlencode('Willkommen in „' . $i['network_name'] . '“!'));

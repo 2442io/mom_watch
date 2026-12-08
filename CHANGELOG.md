@@ -4,6 +4,11 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.12.0
+- Einladen per E-Mail-Adresse (App: Netzwerk › „Per E-Mail einladen“, Web: Netzwerk › Jemanden einladen). Hat die Person schon ein Konto, steht die Einladung sofort in ihrer App (mit Meldung), sonst sobald sie sich mit dieser Adresse registriert und anmeldet. Beitreten oder Ablehnen direkt auf der Übersicht.
+- Wer einen Einladungs-Link angemeldet öffnet, sieht die Einladung auch in der App.
+- Kopplungscode kopierbar: „Code kopieren“ im Web (Mein Handy, Netzwerk) und in der App; in der App zum Koppeln „Einfügen“. Leerzeichen und Bindestriche im Code stören nicht mehr.
+
 ## 0.11.0
 - Webseite auch angemeldet erreichbar: `/start` zeigt immer die Webseite, unten im Server gibt es den Link „Webseite“. Logo und Menü der Webseite führen dorthin zurück.
 - Weiche 1.6.0: die installierte Weiche-Version steht in `/control` oben neben dem Namen (auch auf der Anmeldeseite).

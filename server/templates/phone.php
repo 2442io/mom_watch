@@ -56,6 +56,7 @@ $android = $hasApp || $devices || !$notifyOk;
       <li><b>App öffnen und diesen Code eingeben</b>
         <?php if ($pairCode): ?>
           <div class="code" aria-label="Kopplungs-Code"><?php foreach (str_split($pairCode) as $d): ?><span><?= V::e($d) ?></span><?php endforeach; ?></div>
+          <p style="text-align:center;margin:0 0 8px"><button class="btn quiet sm" type="button" onclick="navigator.clipboard.writeText('<?= V::e($pairCode) ?>').then(()=>{this.lastChild.textContent=' Kopiert'}).catch(()=>{})"><?= V::icon('copy', 18) ?><span> Code kopieren</span></button></p>
           <p class="muted small">Gültig 30 Minuten. Server-Adresse in der App: <b><?= V::e(Config::appUrl()) ?></b></p>
         <?php else: ?>
           <p class="muted small">Der Code verbindet die App mit deinem Konto.</p>

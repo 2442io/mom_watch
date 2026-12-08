@@ -59,6 +59,18 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) _refresh();
   }
 
+  Future<void> _answerInvite(PendingInvite inv, bool accept) async {
+    try {
+      final r = await Api.instance.answerInvite(inv.id, accept);
+      if (mounted && r['msg'] != null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${r['msg']}')));
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
+    }
+    _refresh();
+  }
+
   Future<void> _refresh() async {
     try {
       final s = await api.state();
@@ -165,7 +177,38 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
                             tr('Push ist am Server noch nicht eingerichtet. Meldungen kommen bis dahin über ntfy.')),
                       ),
                     ),
-                  if (s.networks.isEmpty)
+                  for (final inv in s.invites)
+                    Card(
+                      color: Pal.of(context).okSoft,
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          Text(inv.by.isEmpty ? tr('Einladung') : tr('Einladung von {by}', {'by': inv.by}),
+                              style: const TextStyle(fontSize: 13)),
+                          const SizedBox(height: 4),
+                          Text(tr('„{n}“ beitreten?', {'n': inv.network}),
+                              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                          const SizedBox(height: 4),
+                          Text(tr('Du siehst dann, wenn jemand aus diesem Netzwerk unterwegs ist, und bekommst einen Alarm, wenn sich jemand nicht rechtzeitig zurückmeldet.')),
+                          const SizedBox(height: 12),
+                          Row(children: [
+                            Expanded(
+                              child: FilledButton.icon(
+                                icon: const Icon(Icons.check_rounded),
+                                label: Text(tr('Beitreten')),
+                                onPressed: () => _answerInvite(inv, true),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            OutlinedButton(
+                              onPressed: () => _answerInvite(inv, false),
+                              child: Text(tr('Ablehnen')),
+                            ),
+                          ]),
+                        ]),
+                      ),
+                    ),
+                  if (s.networks.isEmpty && s.invites.isEmpty)
                     Card(
                       child: Padding(
                         padding: const EdgeInsets.all(16),

@@ -31,7 +31,7 @@ final class Networks
 
     public static function delete(string $id): void
     {
-        foreach (['network_members', 'invites', 'checkin_networks'] as $t) Db::run("DELETE FROM {{$t}} WHERE network_id = ?", [$id]);
+        foreach (['network_members', 'invites', 'pending_invites', 'checkin_networks'] as $t) Db::run("DELETE FROM {{$t}} WHERE network_id = ?", [$id]);
         Db::run('DELETE FROM {networks} WHERE id = ?', [$id]);
     }
 
@@ -70,6 +70,9 @@ final class Networks
         if (self::role($networkId, $memberId) !== null) return;
         Db::insert('network_members', ['network_id' => $networkId, 'member_id' => $memberId,
             'role' => isset(self::ROLES[$role]) ? $role : 'member', 'joined_at' => time()]);
+        // Offene persönliche Einladungen in dieses Netzwerk sind damit erledigt
+        $email = strtolower((string) (Members::get($memberId)['email'] ?? ''));
+        Db::run("DELETE FROM {pending_invites} WHERE network_id = ? AND (member_id = ? OR (email <> '' AND email = ?))", [$networkId, $memberId, $email]);
     }
 
     public static function setRole(string $networkId, string $memberId, string $role): void
@@ -115,6 +118,8 @@ final class Networks
         switch ($do) {
             case 'invite':
                 return ['msg' => 'Einladungs-Link erstellt.', 'token' => self::invite($n['id'], $me)];
+            case 'invite_email':
+                return self::inviteEmail($n, $me, (string) ($p['email'] ?? ''));
             case 'revoke':
                 self::revokeInvites($n['id']);
                 return ['msg' => 'Alle Einladungs-Links sind ungültig.'];
@@ -188,6 +193,79 @@ final class Networks
     public static function revokeInvites(string $networkId): void
     {
         Db::run('DELETE FROM {invites} WHERE network_id = ?', [$networkId]);
+        Db::run('DELETE FROM {pending_invites} WHERE network_id = ?', [$networkId]);
+    }
+
+    // ───────────── Persönliche Einladungen (erscheinen direkt in der App) ─────────────
+
+    /**
+     * Lädt eine E-Mail-Adresse ein. Hat die Person schon ein Konto, sieht sie die Einladung sofort in der App
+     * (und bekommt eine Meldung), sonst sobald sie sich mit dieser Adresse registriert und anmeldet.
+     * Zusätzlich gibt es einen Link zum Weiterschicken.
+     */
+    public static function inviteEmail(array $n, array $by, string $email): array
+    {
+        $email = strtolower(trim($email));
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 254) return ['error' => 'Bitte eine gültige E-Mail-Adresse eingeben.'];
+        $m = Db::one('SELECT * FROM {members} WHERE LOWER(email) = ?', [$email]);
+        if ($m && self::role($n['id'], $m['id']) !== null) return ['error' => ($m['name'] ?: $email) . ' ist schon in „' . $n['name'] . '“.'];
+        Db::run('DELETE FROM {pending_invites} WHERE network_id = ? AND (email = ?' . ($m ? ' OR member_id = ?' : '') . ')', $m ? [$n['id'], $email, $m['id']] : [$n['id'], $email]);
+        Db::run('DELETE FROM {pending_invites} WHERE expires_at < ?', [time()]);
+        Db::insert('pending_invites', ['id' => Db::id(), 'network_id' => $n['id'], 'created_by' => $by['id'], 'email' => $email,
+            'member_id' => $m['id'] ?? null, 'created_at' => time(), 'expires_at' => time() + 30 * 86400]);
+        if ($m) {
+            try {
+                Notify::send($m, ['type' => 'invite', 'priority' => 3, 'title' => '✉️ Einladung von ' . $by['name'],
+                    'body' => 'Du bist eingeladen in „' . $n['name'] . '“. Öffne Mom Watch zum Annehmen.']);
+            } catch (\Throwable) {
+                // Die Einladung steht trotzdem in der App
+            }
+        }
+        return ['msg' => $m
+            ? 'Eingeladen. ' . ($m['name'] ?: $email) . ' sieht die Einladung jetzt in der App.'
+            : 'Eingeladen. Sobald sich ' . $email . ' registriert und anmeldet, steht die Einladung in der App. Du kannst zusätzlich den Link schicken.',
+            'token' => self::invite($n['id'], $by), 'known' => (bool) $m];
+    }
+
+    /** Merkt sich eine Link-Einladung für eine angemeldete Person, damit sie auch in der App erscheint. */
+    public static function remember(array $invite, array $me): void
+    {
+        if (self::role($invite['network_id'], $me['id']) !== null) return;
+        if (Db::value('SELECT COUNT(*) FROM {pending_invites} WHERE network_id = ? AND member_id = ?', [$invite['network_id'], $me['id']])) return;
+        Db::insert('pending_invites', ['id' => Db::id(), 'network_id' => $invite['network_id'], 'created_by' => $invite['created_by'], 'email' => '',
+            'member_id' => $me['id'], 'created_at' => time(), 'expires_at' => (int) $invite['expires_at']]);
+    }
+
+    /** Offene Einladungen für mich (per Konto oder per E-Mail-Adresse). */
+    public static function pendingFor(array $me): array
+    {
+        $email = strtolower(trim((string) ($me['email'] ?? '')));
+        $rows = Db::all("SELECT p.id, p.network_id, p.created_at, p.expires_at, n.name AS network_name, m.name AS by_name
+            FROM {pending_invites} p JOIN {networks} n ON n.id = p.network_id LEFT JOIN {members} m ON m.id = p.created_by
+            WHERE p.expires_at >= ? AND (p.member_id = ? OR (p.email <> '' AND p.email = ?)) ORDER BY p.created_at DESC", [time(), $me['id'], $email]);
+        $seen = [];
+        $out = [];
+        foreach ($rows as $r) {
+            if (isset($seen[$r['network_id']]) || self::role($r['network_id'], $me['id']) !== null) continue;
+            $seen[$r['network_id']] = true;
+            $out[] = $r;
+        }
+        return $out;
+    }
+
+    /** Annehmen oder ablehnen. Zurück: Netzwerk (angenommen), [] (abgelehnt) oder null (gibt es nicht). */
+    public static function answer(string $id, array $me, bool $accept): ?array
+    {
+        $p = null;
+        foreach (self::pendingFor($me) as $r) if ($r['id'] === $id) $p = $r;
+        if (!$p) return null;
+        if (!$accept) {
+            $email = strtolower((string) ($me['email'] ?? ''));
+            Db::run("DELETE FROM {pending_invites} WHERE network_id = ? AND (member_id = ? OR (email <> '' AND email = ?))", [$p['network_id'], $me['id'], $email]);
+            return [];
+        }
+        self::join($p['network_id'], $me['id']);
+        return self::get($p['network_id']);
     }
 
     public static function openInvites(string $networkId): int

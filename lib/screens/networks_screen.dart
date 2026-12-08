@@ -236,9 +236,28 @@ class _NetworkScreenState extends State<NetworkScreen> {
           const SizedBox(height: 8),
           Text(tr('Gültig 30 Minuten und nur einmal.'), style: TextStyle(fontSize: 13)),
         ]),
-        actions: [FilledButton(onPressed: () => Navigator.pop(d), child: Text(tr('Fertig')))],
+        actions: [
+          TextButton.icon(
+            icon: const Icon(Icons.copy_rounded),
+            label: Text(tr('Code kopieren')),
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: code));
+              if (mounted) _snack(context, tr('Code kopiert.'));
+            },
+          ),
+          FilledButton(onPressed: () => Navigator.pop(d), child: Text(tr('Fertig'))),
+        ],
       ),
     );
+  }
+
+  Future<void> _inviteEmail() async {
+    final email = await _ask(context,
+        title: tr('Per E-Mail einladen'), label: tr('E-Mail-Adresse'), hint: 'name@beispiel.at', ok: tr('Einladen'));
+    if (email == null || email.isEmpty) return;
+    final r = await _act('invite_email', {'email': email});
+    if (r == null || !mounted) return;
+    if (r['msg'] != null) _snack(context, r['msg'] as String);
   }
 
   Future<void> _addMama() async {
@@ -376,9 +395,16 @@ class _NetworkScreenState extends State<NetworkScreen> {
               label: Text(tr('Jemanden einladen'), style: TextStyle(fontSize: 18)),
               onPressed: _busy ? null : _invite,
             ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              icon: const Icon(Icons.alternate_email_rounded),
+              label: Text(tr('Per E-Mail einladen')),
+              onPressed: _busy ? null : _inviteEmail,
+            ),
             Padding(
               padding: EdgeInsets.fromLTRB(4, 6, 4, 12),
-              child: Text(tr('Du schickst einen Link (z. B. per WhatsApp). Er gilt 7 Tage. Wer ihn öffnet, meldet sich an und ist dabei.'),
+              child: Text(tr('Du schickst einen Link (z. B. per WhatsApp). Er gilt 7 Tage. Wer ihn öffnet, meldet sich an und ist dabei. Per E-Mail erscheint die Einladung direkt in der App, auch wenn sich die Person erst registriert.'),
                   style: TextStyle(fontSize: 13)),
             ),
           ],

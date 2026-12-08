@@ -57,6 +57,7 @@ final class Members
         Db::run('DELETE FROM {pair_codes} WHERE member_id = ?', [$id]);
         Db::run('DELETE FROM {acks} WHERE member_id = ?', [$id]);
         Db::run('DELETE FROM {network_members} WHERE member_id = ?', [$id]);
+        Db::run('DELETE FROM {pending_invites} WHERE member_id = ?', [$id]);
         Db::run('DELETE FROM {members} WHERE id = ?', [$id]);
     }
 

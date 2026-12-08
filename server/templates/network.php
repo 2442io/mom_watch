@@ -15,6 +15,7 @@ $hidden = static fn(string $do, string $id = '') => '<input type="hidden" name="
     <p class="eyebrow">Für <?= V::e($pairFor['name']) ?>s Handy</p>
     <h2>Kopplungs-Code</h2>
     <div class="code" aria-label="Kopplungs-Code"><?php foreach (str_split($pairCode) as $d): ?><span><?= V::e($d) ?></span><?php endforeach; ?></div>
+    <p style="text-align:center;margin:0 0 8px"><button class="btn quiet sm" type="button" onclick="navigator.clipboard.writeText('<?= V::e($pairCode) ?>').then(()=>{this.lastChild.textContent=' Kopiert'}).catch(()=>{})"><?= V::icon('copy', 18) ?><span> Code kopieren</span></button></p>
     <ol class="howto">
       <li>Auf <?= V::e($pairFor['name']) ?>s Handy <b><?= V::e(preg_replace('#^https?://#', '', Config::appUrl())) ?>/app</b> öffnen und die App installieren.</li>
       <li>App öffnen, den Code eingeben, „Koppeln“ tippen.</li>
@@ -99,6 +100,11 @@ $hidden = static fn(string $do, string $id = '') => '<input type="hidden" name="
     <section class="card">
       <p style="margin-top:0">Du bekommst einen Link zum Teilen. Er gilt 7 Tage und für beliebig viele Personen.</p>
       <?= V::form($to, $me) ?><?= $hidden('invite') ?><button class="btn block"><?= V::icon('link', 18) ?> Einladungs-Link erstellen</button></form>
+      <?= V::form($to, $me) ?><?= $hidden('invite_email') ?>
+        <label class="muted small" style="display:block;margin-top:14px">Oder per E-Mail-Adresse: Die Einladung erscheint direkt in der App, sobald sich die Person mit dieser Adresse anmeldet (auch nach der Registrierung).
+          <input type="email" name="email" required autocomplete="off" placeholder="name@beispiel.at" style="margin-top:6px"></label>
+        <button class="btn quiet block" style="margin-top:8px"><?= V::icon('mail', 18) ?> Per E-Mail einladen</button>
+      </form>
       <?php if ($invites): ?>
         <?= V::form($to, $me) ?><?= $hidden('revoke') ?><p class="muted small"><?= $invites ?> offene<?= $invites === 1 ? 'r' : '' ?> Link<?= $invites === 1 ? '' : 's' ?> · <button class="linkbtn">alle ungültig machen</button></p></form>
       <?php endif; ?>
