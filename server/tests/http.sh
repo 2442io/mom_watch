@@ -97,6 +97,17 @@ t "App: per E-Mail einladen" '[[ "$r" == *"\"ok\":true"* && "$r" == *"freundin@b
 t "App: Zustand enthält Einladungen" '[[ "$(curl "${A[@]}" $B/api/state)" == *"\"invites\":[]"* ]]'
 t "App: unbekannte Einladung ablehnen → 404" '[[ $(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $ktok" -X POST $B/api/invites/0123456789abcdef/decline) == 404 ]]'
 t "Kopplungscode mit Leerzeichen eingefügt" '[[ $(curl -s -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: application/json" -d "{\"code\":\" 000 000 \"}" $B/api/pair) != 500 ]]'
+r=$(curl "${A[@]}" $B/api/chats)
+t "App: Chat-Übersicht" '[[ "$r" == *"\"key\":\"n-$net\""* ]]' || echo "$r"
+r=$(curl "${A[@]}" -X POST -d '{"text":"Hallo zusammen"}' $B/api/chats/n-$net)
+t "App: Nachricht ans Netzwerk" '[[ "$r" == *"Hallo zusammen"* && "$r" == *"\"mine\":true"* ]]' || echo "$r"
+t "App: fremder Chat → 404" '[[ $(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $ktok" $B/api/chats/n-0123456789abcdef) == 404 ]]'
+t "App: Mama hat keinen Chat" '[[ $(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $tok" $B/api/chats) == 404 ]]'
+t "Web: Chat" '[[ "$(curl -s $B/nachrichten/n-$net)" == *"Hallo zusammen"* ]]'
+nonce=$(php -r 'echo bin2hex(random_bytes(16));')
+t "App-Login: wartet" '[[ "$(curl -s -X POST -H "Content-Type: application/json" -d "{\"nonce\":\"$nonce\"}" $B/api/login-poll)" == *"waiting"* ]]'
+t "App-Login: im Browser angemeldet" '[[ "$(curl -s $B/app-login/$nonce)" == *"zur Mom-Watch-App zurückgehen"* ]]'
+t "App-Login: App bekommt Token" '[[ "$(curl -s -X POST -H "Content-Type: application/json" -d "{\"nonce\":\"$nonce\",\"device\":\"Pixel\"}" $B/api/login-poll)" == *"\"token\""* ]]'
 t "App: Mama darf nicht verwalten" '[[ $(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $tok" $B/api/networks) == 404 ]]'
 # App: Verwaltung (Admin) und eigenes Profil
 r=$(curl "${A[@]}" $B/api/admin)

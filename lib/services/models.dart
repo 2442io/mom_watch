@@ -232,6 +232,47 @@ class FirebaseCfg {
       {'apiKey': apiKey, 'appId': appId, 'senderId': senderId, 'projectId': projectId};
 }
 
+/// Ein Chat: ganzes Netzwerk (kind n) oder eine Person (kind p).
+class ChatInfo {
+  final String key;
+  final String kind;
+  final String name;
+  final int unread;
+  final String? last;
+  final String? lastFrom; // '' = ich
+  final int? at;
+  ChatInfo(this.key, this.kind, this.name, this.unread, this.last, this.lastFrom, this.at);
+
+  bool get isNetwork => kind == 'n';
+
+  factory ChatInfo.fromJson(Map<String, dynamic> j) => ChatInfo(
+        j['key'] as String? ?? '',
+        j['kind'] as String? ?? 'p',
+        j['name'] as String? ?? '',
+        (j['unread'] as num?)?.toInt() ?? 0,
+        j['last'] as String?,
+        j['last_from'] as String?,
+        (j['at'] as num?)?.toInt(),
+      );
+}
+
+class ChatMessage {
+  final String id;
+  final String from;
+  final bool mine;
+  final String text;
+  final int at;
+  ChatMessage(this.id, this.from, this.mine, this.text, this.at);
+
+  factory ChatMessage.fromJson(Map<String, dynamic> j) => ChatMessage(
+        j['id'] as String? ?? '',
+        j['from'] as String? ?? '',
+        j['mine'] == true,
+        j['text'] as String? ?? '',
+        (j['at'] as num?)?.toInt() ?? 0,
+      );
+}
+
 /// Persönliche Einladung in ein Netzwerk (per E-Mail oder gemerkter Link).
 class PendingInvite {
   final String id;

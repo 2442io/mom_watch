@@ -92,6 +92,34 @@ final class Auth
         return $code;
     }
 
+    // ───────────── Anmelden aus der App ─────────────
+
+    /** Browser-Seite /app-login/<nonce>: nach der SSO-Anmeldung die Person dem Geheimnis der App zuordnen. */
+    public static function approveAppLogin(string $nonce, array $member): void
+    {
+        $h = hash('sha256', $nonce);
+        Db::run('DELETE FROM {app_logins} WHERE expires_at < ? OR nonce_hash = ?', [time(), $h]);
+        Db::insert('app_logins', ['nonce_hash' => $h, 'member_id' => $member['id'], 'expires_at' => time() + 600]);
+    }
+
+    /** Die App fragt nach: schon angemeldet? Dann einmalig ein Geräte-Token. */
+    public static function loginPoll(string $nonce, string $label): ?array
+    {
+        $h = hash('sha256', $nonce);
+        $row = Db::one('SELECT * FROM {app_logins} WHERE nonce_hash = ? AND expires_at >= ?', [$h, time()]);
+        if (!$row || !$row['member_id']) return null;
+        Db::run('DELETE FROM {app_logins} WHERE nonce_hash = ?', [$h]);
+        return self::newDevice($row['member_id'], $label);
+    }
+
+    private static function newDevice(string $memberId, string $label): array
+    {
+        $token = bin2hex(random_bytes(32));
+        Db::insert('devices', ['id' => Db::id(), 'member_id' => $memberId, 'token_hash' => hash('sha256', $token),
+            'label' => mb_substr($label, 0, 80), 'created_at' => time(), 'last_seen_at' => time()]);
+        return ['token' => $token, 'member' => Members::get($memberId)];
+    }
+
     /** @return array{token: string, member: array}|null */
     public static function pair(string $code, string $label): ?array
     {
@@ -99,10 +127,7 @@ final class Auth
         $row = Db::one('SELECT * FROM {pair_codes} WHERE code = ? AND expires_at >= ?', [$code, time()]);
         if (!$row) return null;
         Db::run('DELETE FROM {pair_codes} WHERE code = ?', [$code]);
-        $token = bin2hex(random_bytes(32));
-        Db::insert('devices', ['id' => Db::id(), 'member_id' => $row['member_id'], 'token_hash' => hash('sha256', $token),
-            'label' => mb_substr($label, 0, 80), 'created_at' => time(), 'last_seen_at' => time()]);
-        return ['token' => $token, 'member' => Members::get($row['member_id'])];
+        return self::newDevice($row['member_id'], $label);
     }
 
     public static function deviceMember(): ?array

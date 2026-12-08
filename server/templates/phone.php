@@ -53,14 +53,14 @@ $android = $hasApp || $devices || !$notifyOk;
         <p class="muted small">Beim ersten Mal fragt Android, ob Apps aus dem Browser erlaubt sind – einmal zulassen.</p>
         <?php if (App::apkFile() !== null): ?><a class="btn quiet sm" href="<?= V::url('/mom-watch.apk') ?>"><?= V::icon('download', 18) ?> App herunterladen</a><?php endif; ?>
       </li>
-      <li><b>App öffnen und diesen Code eingeben</b>
+      <li><b>App öffnen und „Anmelden oder registrieren“ tippen</b>
+        <p class="muted small">Die App verbindet sich nach der Anmeldung von selbst. Einen Code brauchst du nur, wenn das nicht klappt:</p>
         <?php if ($pairCode): ?>
           <div class="code" aria-label="Kopplungs-Code"><?php foreach (str_split($pairCode) as $d): ?><span><?= V::e($d) ?></span><?php endforeach; ?></div>
           <p style="text-align:center;margin:0 0 8px"><button class="btn quiet sm" type="button" onclick="navigator.clipboard.writeText('<?= V::e($pairCode) ?>').then(()=>{this.lastChild.textContent=' Kopiert'}).catch(()=>{})"><?= V::icon('copy', 18) ?><span> Code kopieren</span></button></p>
           <p class="muted small">Gültig 30 Minuten. Server-Adresse in der App: <b><?= V::e(Config::appUrl()) ?></b></p>
         <?php else: ?>
-          <p class="muted small">Der Code verbindet die App mit deinem Konto.</p>
-          <?= V::form('/handy', $me) ?><input type="hidden" name="do" value="pair_me"><button class="btn sm">Code anzeigen</button></form>
+          <?= V::form('/handy', $me) ?><input type="hidden" name="do" value="pair_me"><button class="btn quiet sm">Code anzeigen</button></form>
         <?php endif; ?>
       </li>
       <li><b>Probealarm schicken</b>

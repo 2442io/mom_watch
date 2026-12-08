@@ -1,7 +1,7 @@
 <?php use MomWatch\View as V;
 $tabs = [];
 if (!empty($me) && ($me['role'] ?? '') === 'kind') {
-    $tabs = [['home', '/', 'Übersicht', 'home'], ['nets', '/netzwerke', 'Netzwerke', 'users'], ['stats', '/statistik', 'Statistik', 'chart'], ['phone', '/handy', 'Handy', 'bell']];
+    $tabs = [['home', '/', 'Übersicht', 'home'], ['chat', '/nachrichten', 'Chat', 'message'], ['nets', '/netzwerke', 'Netzwerke', 'users'], ['stats', '/statistik', 'Statistik', 'chart'], ['phone', '/handy', 'Handy', 'bell']];
     if (!empty($me['is_admin'])) $tabs[] = ['system', '/system', 'System', 'sliders'];
 }
 $tab ??= '';

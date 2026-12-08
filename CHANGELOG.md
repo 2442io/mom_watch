@@ -4,6 +4,11 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.13.0
+- Chat: Nachrichten ans ganze Netzwerk oder an einzelne Personen. In der App neuer Reiter „Chat“ mit Zahl der ungelesenen Nachrichten, neue Nachrichten kommen als Meldung. iPhones (ntfy) antworten über den Knopf „Antworten“ im Web-Chat. Die einfache App (Mama) hat keinen Chat.
+- Anmelden direkt in der App: „Anmelden oder registrieren“ öffnet das Konto im Browser, danach verbindet sich die App von selbst. Kein Code aus dem Web mehr nötig. Optional mit Einladungs-Link; Einladungen erscheinen danach auf der Übersicht zum Beitreten.
+- Koppeln mit Code bleibt für die einfache App (Mamas Handy).
+
 ## 0.12.0
 - Einladen per E-Mail-Adresse (App: Netzwerk › „Per E-Mail einladen“, Web: Netzwerk › Jemanden einladen). Hat die Person schon ein Konto, steht die Einladung sofort in ihrer App (mit Meldung), sonst sobald sie sich mit dieser Adresse registriert und anmeldet. Beitreten oder Ablehnen direkt auf der Übersicht.
 - Wer einen Einladungs-Link angemeldet öffnet, sieht die Einladung auch in der App.

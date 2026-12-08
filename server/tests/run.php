@@ -29,7 +29,7 @@ function check(string $name, bool $ok, string $info = ''): void
 
 $sent = [];
 Notify::$transport = static function (string $url, array $p) use (&$sent) {
-    $sent[] = ['via' => 'ntfy', 'topic' => $p['topic'], 'title' => $p['title'], 'body' => $p['message'] ?? '', 'priority' => $p['priority'], 'actions' => $p['actions']];
+    $sent[] = ['via' => 'ntfy', 'topic' => $p['topic'], 'title' => $p['title'], 'body' => $p['message'] ?? '', 'priority' => $p['priority'], 'actions' => $p['actions'], 'click' => $p['click'] ?? ''];
     return ['ok' => true, 'detail' => 'HTTP 200'];
 };
 $fcmSent = [];
@@ -232,6 +232,33 @@ if (!is_file($apk)) {
     unlink($apk); unlink($meta);
     check('APK-Build und Prüfsumme für die App', ($info['build'] ?? 0) === 18 && $info['sha256'] === hash('sha256', 'APK') && str_ends_with($info['url'], '/mom-watch.apk'));
 }
+
+echo "Chat und Anmelden aus der App\n";
+use MomWatch\Chat;
+$sent = []; $fcmSent = [];
+$ch = Chat::resolve('n-' . $hikers['id'], $chris);
+check('Chat ans Netzwerk erlaubt', $ch !== null && $ch['name'] === 'Wanderfreunde');
+check('Chat in fremdem Netzwerk verboten', Chat::resolve('n-' . $hikers['id'], $bro) === null);
+check('Chat mit Mama nicht möglich', Chat::resolve('p-' . $mama['id'], $chris) === null);
+check('leere Nachricht abgelehnt', Chat::send($ch, $chris, '   ') !== null);
+check('Nachricht ans Netzwerk', Chat::send($ch, $chris, "Wer kommt mit?\nSamstag 8 Uhr") === null);
+check('…Anna bekommt eine Meldung', (bool) array_filter($sent, fn($m) => $m['topic'] === $friend['ntfy_topic'] && str_contains($m['title'], 'Wanderfreunde') && str_contains($m['click'], '/nachrichten/n-')));
+$ov = Chat::overview($friend);
+$row = array_values(array_filter($ov, fn($c) => $c['key'] === 'n-' . $hikers['id']))[0] ?? [];
+check('…ungelesen bei Anna', ($row['unread'] ?? 0) === 1 && ($row['last_from'] ?? '') === 'Christoph');
+$msgs = Chat::messages(Chat::resolve('n-' . $hikers['id'], $friend), $friend);
+check('…lesen markiert als gelesen', count($msgs) === 1 && !$msgs[0]['mine'] && Chat::unreadTotal($friend) === 0);
+$dm = Chat::resolve('p-' . $chris['id'], $friend);
+check('Nachricht an eine Person', $dm !== null && Chat::send($dm, $friend, 'Ich komme!') === null);
+$back = Chat::messages(Chat::resolve('p-' . $friend['id'], $chris), $chris);
+check('…kommt bei Christoph an, nicht beim Bruder', count($back) === 1 && $back[0]['from'] === 'Anna'
+    && Chat::messages(Chat::resolve('n-' . $hikers['id'], $chris), $chris)[0]['mine'] === true && !array_filter(Chat::overview($bro), fn($c) => $c['unread'] > 0));
+$nonce = bin2hex(random_bytes(16));
+check('App-Login: wartet vor der Anmeldung', \MomWatch\Auth::loginPoll($nonce, 'Pixel') === null);
+\MomWatch\Auth::approveAppLogin($nonce, $friend);
+$lg = \MomWatch\Auth::loginPoll($nonce, 'Pixel');
+check('App-Login: nach der Anmeldung Geräte-Token', strlen($lg['token'] ?? '') === 64 && $lg['member']['id'] === $friend['id']);
+check('App-Login: nur einmal', \MomWatch\Auth::loginPoll($nonce, 'Pixel') === null);
 
 echo "Webseite\n";
 $pj = \MomWatch\Site::publicJson();

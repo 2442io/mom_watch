@@ -74,6 +74,22 @@ final class Web
             }
             self::back((string) ($_POST['back'] ?? '') === 'm' ? '/m/' . $m[1] : '/');
         }
+        // Chat (vor allem für iPhones ohne App; die Android-App hat ihn eingebaut)
+        if ($path === '/nachrichten') {
+            View::page('chats', ['me' => $me, 'tab' => 'chat', 'title' => 'Chat', 'chats' => Chat::overview($me), 'refresh' => 30]);
+            return;
+        }
+        if (preg_match('#^/nachrichten/([np]-[a-z0-9]{16})$#', $path, $m)) {
+            $chat = Chat::resolve($m[1], $me);
+            if (!$chat) { self::notFound($me); return; }
+            if ($method === 'POST') {
+                $err = Chat::send($chat, $me, (string) ($_POST['text'] ?? ''));
+                self::back('/nachrichten/' . $chat['key'] . ($err ? '?ok=' . rawurlencode($err) : '') . '#ende');
+            }
+            View::page('chat', ['me' => $me, 'ok' => $ok, 'tab' => 'chat', 'title' => $chat['name'], 'chat' => $chat,
+                'messages' => Chat::messages($chat, $me)]);
+            return;
+        }
         if ($path === '/statistik') {
             $days = (int) ($_GET['tage'] ?? 30);
             $net = isset($_GET['netz']) && $_GET['netz'] !== '' ? (string) $_GET['netz'] : null;

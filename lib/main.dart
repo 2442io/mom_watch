@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'screens/child_home.dart';
 import 'screens/networks_screen.dart';
+import 'screens/chat_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/stats_screen.dart';
 import 'screens/pair_screen.dart';
@@ -9,7 +10,6 @@ import 'screens/traveler_home.dart';
 import 'services/api.dart';
 import 'services/i18n.dart';
 import 'services/notification_service.dart';
-import 'services/i18n.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -140,8 +140,9 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final pages = [
       ChildHome(onUnpair: widget.onUnpair),
-      _visited.contains(1) ? const NetworksScreen() : const SizedBox(),
-      _visited.contains(2) ? const StatsScreen() : const SizedBox(),
+      _visited.contains(1) ? const ChatListScreen() : const SizedBox(),
+      _visited.contains(2) ? const NetworksScreen() : const SizedBox(),
+      _visited.contains(3) ? const StatsScreen() : const SizedBox(),
       SettingsScreen(onUnpair: widget.onUnpair),
     ];
     return Scaffold(
@@ -155,6 +156,14 @@ class _HomeShellState extends State<HomeShell> {
         }),
         destinations: [
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: tr('Übersicht')),
+          NavigationDestination(
+            icon: ValueListenableBuilder<int>(
+              valueListenable: chatUnread,
+              builder: (_, n, __) => Badge(isLabelVisible: n > 0, label: Text('$n'), child: const Icon(Icons.chat_bubble_outline_rounded)),
+            ),
+            selectedIcon: const Icon(Icons.chat_bubble_rounded),
+            label: tr('Chat'),
+          ),
           NavigationDestination(icon: Icon(Icons.groups_outlined), selectedIcon: Icon(Icons.groups_rounded), label: tr('Netzwerke')),
           NavigationDestination(icon: Icon(Icons.insights_outlined), selectedIcon: Icon(Icons.insights_rounded), label: tr('Statistik')),
           NavigationDestination(icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings_rounded), label: tr('Einstellungen')),

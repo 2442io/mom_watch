@@ -77,6 +77,15 @@ final class App
             // Ab hier: Web-App für die Kinder (Anmeldung über SSO)
             Checkins::maybeTick();
             $me = Auth::webMember();
+            // Anmelden aus der App: nach dem SSO ist die App verbunden, auch ohne Netzwerk. Optional mit Einladungs-Link.
+            if (preg_match('#^/app-login/([a-f0-9]{32,64})$#', $path, $m)) {
+                Auth::approveAppLogin($m[1], $me);
+                $inv = (string) preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($_GET['invite'] ?? ''));
+                if ($inv !== '' && ($i = Networks::inviteInfo($inv))) Networks::remember($i, $me);
+                View::page('message', ['title' => 'Angemeldet', 'me' => $me,
+                    'text' => 'Angemeldet als ' . $me['name'] . '. Du kannst dieses Fenster schließen und zur Mom-Watch-App zurückgehen, sie ist jetzt verbunden.']);
+                return;
+            }
             if ($method === 'POST' && !Auth::checkCsrf($me)) {
                 View::page('message', ['title' => 'Bitte nochmal', 'text' => 'Die Seite war zu alt. Bitte neu laden.', 'me' => $me], 400);
                 return;

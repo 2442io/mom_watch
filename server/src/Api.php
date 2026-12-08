@@ -12,6 +12,15 @@ final class Api
         $in = json_decode((string) file_get_contents('php://input'), true);
         $in = is_array($in) ? $in : [];
 
+        // Anmelden aus der App: App hat /app-login/<Geheimnis> im Browser geöffnet und fragt hier, ob es geklappt hat
+        if ($method === 'POST' && $path === '/login-poll') {
+            $nonce = (string) ($in['nonce'] ?? '');
+            if (!preg_match('/^[a-f0-9]{32,64}$/', $nonce)) { View::json(['error' => 'Ungültig'], 400); return; }
+            $r = Auth::loginPoll($nonce, (string) ($in['device'] ?? 'Handy'));
+            if ($r === null) { View::json(['waiting' => true]); return; }
+            View::json(['token' => $r['token'], 'name' => $r['member']['name'], 'role' => $r['member']['role']]);
+            return;
+        }
         if ($method === 'POST' && $path === '/pair') {
             if (!RateLimit::hit('pair:' . ($_SERVER['REMOTE_ADDR'] ?? ''), 10, 900)) { View::json(['error' => 'Zu viele Versuche. Bitte später nochmal.'], 429); return; }
             $r = Auth::pair((string) ($in['code'] ?? ''), (string) ($in['device'] ?? 'Handy'));
@@ -32,6 +41,19 @@ final class Api
         // Netzwerke verwalten und Einladungen annehmen (nicht für Mama)
         if ($me['role'] !== 'mama' && (str_starts_with($path, '/networks') || str_starts_with($path, '/invites/'))) {
             self::networks($method, $path, $in, $me);
+            return;
+        }
+        // Nachrichten (nicht für die einfache App)
+        if ($me['role'] !== 'mama' && ($path === '/chats' || str_starts_with($path, '/chats/'))) {
+            if ($path === '/chats') { View::json(['chats' => Chat::overview($me)]); return; }
+            $chat = Chat::resolve(substr($path, 7), $me);
+            if (!$chat) { View::json(['error' => 'Diesen Chat gibt es nicht.'], 404); return; }
+            if ($method === 'POST') {
+                $err = Chat::send($chat, $me, (string) ($in['text'] ?? ''));
+                if ($err !== null) { View::json(['error' => $err], 400); return; }
+            }
+            View::json(['chat' => ['key' => $chat['key'], 'kind' => $chat['kind'], 'name' => $chat['name']],
+                'messages' => Chat::messages($chat, $me, max(0, (int) ($_GET['after'] ?? 0)))]);
             return;
         }
         if ($method === 'GET' && $path === '/stats') {
@@ -217,6 +239,7 @@ final class Api
                 Networks::of($me['id'])),
             'invites' => $me['role'] === 'mama' ? [] : array_map(static fn($i) => ['id' => $i['id'], 'network' => $i['network_name'],
                 'by' => (string) ($i['by_name'] ?? ''), 'at' => (int) $i['created_at']], Networks::pendingFor($me)),
+            'chat_unread' => $me['role'] === 'mama' ? 0 : Chat::unreadTotal($me),
             'activities' => array_map(static fn($k, $v) => ['key' => $k, 'label' => $v[0], 'emoji' => $v[1]], array_keys(Logic::ACTIVITIES), Logic::ACTIVITIES),
         ];
         if ($me['role'] !== 'mama') {

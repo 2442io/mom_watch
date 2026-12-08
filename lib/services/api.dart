@@ -1,4 +1,7 @@
 import 'dart:convert';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
 
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -21,6 +24,9 @@ class ApiException implements Exception {
 
 /// Verbindung zum Mom-Watch-Server (PHP). Gekoppelt wird einmal per Code,
 /// danach weist sich die App mit einem Geräte-Token aus.
+/// Ungelesene Chat-Nachrichten (für das Abzeichen unten).
+final chatUnread = ValueNotifier<int>(0);
+
 class Api {
   Api._();
   static final instance = Api._();
@@ -79,11 +85,29 @@ class Api {
     return data;
   }
 
-  Future<void> pair(String serverUrl, String code, String device) async {
+  void _setServer(String serverUrl) {
     server = serverUrl.trim().replaceAll(RegExp(r'/+$'), '');
     if (!server.startsWith('http')) server = 'https://$server';
-    token = null;
-    final r = await _call('POST', '/pair', {'code': code.trim(), 'device': device});
+  }
+
+  /// Anmelden aus der App: Geheimnis erzeugen, Adresse für den Browser.
+  ({String nonce, String url}) loginStart(String serverUrl, {String invite = ''}) {
+    _setServer(serverUrl);
+    final r = Random.secure();
+    final nonce = List.generate(16, (_) => r.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+    final inv = RegExp(r'[A-Za-z0-9_-]{20,40}$').firstMatch(invite.trim())?.group(0) ?? '';
+    return (nonce: nonce, url: '$server/app-login/$nonce${inv.isNotEmpty ? '?invite=$inv' : ''}');
+  }
+
+  /// true, sobald die Anmeldung im Browser geklappt hat (dann ist die App gekoppelt).
+  Future<bool> loginPoll(String nonce, String device) async {
+    final r = await _call('POST', '/login-poll', {'nonce': nonce, 'device': device});
+    if (r['token'] == null) return false;
+    await _store(r);
+    return true;
+  }
+
+  Future<void> _store(Map<String, dynamic> r) async {
     token = r['token'] as String;
     role = r['role'] as String? ?? 'kind';
     final p = await SharedPreferences.getInstance();
@@ -92,9 +116,17 @@ class Api {
     await p.setString('role', role);
   }
 
+  Future<void> pair(String serverUrl, String code, String device) async {
+    _setServer(serverUrl);
+    token = null;
+    final r = await _call('POST', '/pair', {'code': code.trim(), 'device': device});
+    await _store(r);
+  }
+
   AppState _state(Map<String, dynamic> j) {
     last = AppState.fromJson(j);
     role = last!.role;
+    if (j['chat_unread'] is num) chatUnread.value = (j['chat_unread'] as num).toInt();
     return last!;
   }
 
@@ -184,6 +216,24 @@ class Api {
   /// Persönliche Einladung annehmen (true) oder ablehnen (false).
   Future<Map<String, dynamic>> answerInvite(String id, bool accept) async =>
       _call('POST', '/invites/$id/${accept ? 'accept' : 'decline'}');
+
+  // ── Chat ──
+  Future<List<ChatInfo>> chats() async {
+    final list = ((await _call('GET', '/chats'))['chats'] as List? ?? [])
+        .map((e) => ChatInfo.fromJson(e as Map<String, dynamic>))
+        .toList();
+    chatUnread.value = list.fold(0, (a, c) => a + c.unread);
+    return list;
+  }
+
+  Future<List<ChatMessage>> chat(String key, {int after = 0, String? send}) async {
+    final r = send != null
+        ? await _call('POST', '/chats/$key', {'text': send})
+        : await _call('GET', '/chats/$key?after=$after');
+    return ((r['messages'] as List?) ?? [])
+        .map((e) => ChatMessage.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
 
   Future<Map<String, dynamic>> stats({int days = 30, String? network}) async =>
       _call('GET', '/stats?days=$days${network != null ? '&network=$network' : ''}');

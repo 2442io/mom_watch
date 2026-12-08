@@ -11,5 +11,5 @@
   <?= V::form('/einladung/' . $token, $me) ?>
     <button class="btn xl block"><?= V::icon('check', 22) ?> Beitreten</button>
   </form>
-  <p class="muted small">Angemeldet als <?= V::e($me['name']) ?>. Austreten geht jederzeit.</p>
+  <p class="muted small">Angemeldet als <?= V::e($me['name']) ?>. Austreten geht jederzeit. Mit der Android-App kannst du auch dort beitreten: die Einladung steht nach der Anmeldung auf der Übersicht.</p>
 </section>

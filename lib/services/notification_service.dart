@@ -174,9 +174,10 @@ Future<void> handleDataMessage(RemoteMessage message) async {
   if (title == null || title.isEmpty) return;
   // Mamas „Zeit ist um“ ersetzt ihren lokalen Wecker (gleiche ID);
   // alle anderen Meldungen bekommen eine eigene ID pro Check-in und Art.
+  final chat = d['chat'] ?? '';
   final id = type == 'due' && cid.isNotEmpty
       ? notificationIdFor(cid)
-      : (cid.hashCode ^ type.hashCode) & 0x7fffffff;
+      : ((chat.isNotEmpty ? chat : cid).hashCode ^ type.hashCode) & 0x7fffffff;
   await showLocal(
       id: id, title: title, body: d['body'] ?? '', alarm: d['alarm'] == '1');
 }

@@ -30,6 +30,7 @@ final class Notify
                 'checkinId' => $checkin['id'] ?? '', 'map' => $checkin ? (Logic::mapsUrl($checkin) ?? '') : '',
                 'link' => (string) ($checkin['link'] ?? ''), 'deadline' => (string) ($checkin['deadline'] ?? ''),
                 'escalateAt' => $checkin ? (string) ((int) $checkin['deadline'] + Logic::ESCALATE_AFTER_MIN * 60) : '',
+                'chat' => (string) ($msg['chat'] ?? ''),
             ]);
             if ($r['gone']) Db::update('devices', ['fcm_token' => null], 'id = ?', [$d['id']]);
             $sent = $sent || $r['ok'];
@@ -69,10 +70,11 @@ final class Notify
             if ($map) $actions[] = ['action' => 'view', 'label' => 'Karte', 'url' => $map];
             if (!empty($checkin['link'])) $actions[] = ['action' => 'view', 'label' => 'Tour', 'url' => $checkin['link']];
         }
+        if (!empty($msg['chat'])) $actions[] = ['action' => 'view', 'label' => 'Antworten', 'url' => Config::appUrl() . '/nachrichten/' . $msg['chat']];
         if (count($actions) < 3) $actions[] = ['action' => 'view', 'label' => 'App öffnen', 'url' => Config::appUrl() . ($checkin ? '/m/' . $checkin['id'] : '/')];
 
         $tags = ['escalated' => ['rotating_light'], 'sos' => ['sos'], 'due' => ['alarm_clock'], 'done' => ['white_check_mark'],
-            'checkin' => ['walking'], 'handled' => ['point_right'], 'remind' => ['bell'], 'test' => ['test_tube'], 'soon' => ['hourglass_flowing_sand'], 'acked' => ['+1'], 'noack' => ['warning']][$msg['type']] ?? [];
+            'checkin' => ['walking'], 'handled' => ['point_right'], 'remind' => ['bell'], 'test' => ['test_tube'], 'soon' => ['hourglass_flowing_sand'], 'acked' => ['+1'], 'noack' => ['warning'], 'chat' => ['speech_balloon'], 'invite' => ['envelope']][$msg['type']] ?? [];
 
         $payload = [
             'topic' => $member['ntfy_topic'],
@@ -80,7 +82,7 @@ final class Notify
             'message' => $msg['body'],
             'priority' => (int) ($msg['priority'] ?? 3),
             'tags' => $tags,
-            'click' => ($checkin ? Logic::mapsUrl($checkin) : null) ?? Config::appUrl() . '/',
+            'click' => !empty($msg['chat']) ? Config::appUrl() . '/nachrichten/' . $msg['chat'] : (($checkin ? Logic::mapsUrl($checkin) : null) ?? Config::appUrl() . '/'),
             'actions' => array_slice($actions, 0, 3),
         ];
         $res = self::post(Config::ntfyServer(), $payload);
