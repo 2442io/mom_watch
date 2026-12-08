@@ -91,6 +91,71 @@ final class Networks
             JOIN {network_members} b ON b.network_id = a.network_id WHERE b.member_id = ? AND m.id <> ? ORDER BY m.name', [$memberId, $memberId]);
     }
 
+    /**
+     * Eine Verwaltungs-Aktion (Web und App nutzen dieselben Regeln).
+     * Zurück: ['msg' => Text] und je nach Aktion 'token' (Einladung), 'code'+'for' (Kopplung), 'gone' (Netzwerk verlassen/gelöscht).
+     * Gründer: alles. Moderator: einladen, Mama anlegen/koppeln, einfache Mitglieder entfernen. Mitglied: nur verlassen.
+     */
+    public static function act(array $n, array $me, string $do, array $p): array
+    {
+        $id = (string) ($p['id'] ?? $p['member'] ?? '');
+        $role = self::role($n['id'], $me['id']);
+        if ($role === null) return ['error' => 'Kein Mitglied'];
+        if ($do === 'leave') {
+            if ($role === 'founder') return ['error' => 'Als Gründer kannst du nicht austreten, nur das Netzwerk löschen.'];
+            self::remove($n['id'], $me['id']);
+            return ['msg' => 'Du hast „' . $n['name'] . '“ verlassen.', 'gone' => true];
+        }
+        if (!self::canManage($n['id'], $me)) return ['error' => 'Das dürfen nur Gründer und Moderatoren.'];
+        $isFounder = $role === 'founder';
+        $mamaHere = static function () use ($id, $n): ?array {
+            $t = Members::get($id);
+            return $t && $t['role'] === 'mama' && self::role($n['id'], $id) !== null ? $t : null;
+        };
+        switch ($do) {
+            case 'invite':
+                return ['msg' => 'Einladungs-Link erstellt.', 'token' => self::invite($n['id'], $me)];
+            case 'revoke':
+                self::revokeInvites($n['id']);
+                return ['msg' => 'Alle Einladungs-Links sind ungültig.'];
+            case 'rename':
+                if (!$isFounder) return ['error' => 'Nur der Gründer kann umbenennen.'];
+                self::rename($n['id'], (string) ($p['name'] ?? ''));
+                return ['msg' => 'Gespeichert.'];
+            case 'role':
+                if (!$isFounder) return ['error' => 'Nur der Gründer vergibt Rollen.'];
+                self::setRole($n['id'], $id, (string) ($p['role'] ?? 'member'));
+                return ['msg' => 'Rolle geändert.'];
+            case 'remove':
+                $r = self::role($n['id'], $id);
+                if ($r === null || $r === 'founder' || $id === $me['id'] || (!$isFounder && $r !== 'member')) return ['error' => 'Das geht nicht.'];
+                self::remove($n['id'], $id);
+                return ['msg' => 'Entfernt.'];
+            case 'add_mama':
+                $m = Members::create(['name' => $p['name'] ?? 'Mama', 'phone' => $p['phone'] ?? '', 'role' => 'mama']);
+                self::join($n['id'], $m['id']);
+                return ['msg' => 'Angelegt.', 'code' => Auth::createPairCode($m['id']), 'for' => $m['id']];
+            case 'pair':
+                if (!$mamaHere()) return ['error' => 'Nicht gefunden.'];
+                return ['msg' => 'Code erstellt.', 'code' => Auth::createPairCode($id), 'for' => $id];
+            case 'edit':
+                if (!$mamaHere()) return ['error' => 'Nicht gefunden.'];
+                Members::update($id, ['name' => $p['name'] ?? '', 'phone' => $p['phone'] ?? '']);
+                return ['msg' => 'Gespeichert.'];
+            case 'unpair':
+                $owner = (string) Db::value('SELECT member_id FROM {devices} WHERE id = ?', [$id]);
+                $t = Members::get($owner);
+                if (!$t || $t['role'] !== 'mama' || self::role($n['id'], $owner) === null) return ['error' => 'Nicht gefunden.'];
+                Db::run('DELETE FROM {devices} WHERE id = ?', [$id]);
+                return ['msg' => 'Handy entkoppelt.'];
+            case 'delete':
+                if (!$isFounder) return ['error' => 'Nur der Gründer kann löschen.'];
+                self::delete($n['id']);
+                return ['msg' => 'Netzwerk gelöscht.', 'gone' => true];
+        }
+        return ['error' => 'Unbekannte Aktion'];
+    }
+
     // ───────────── Einladungen ─────────────
 
     /** Neuer Einladungs-Link (7 Tage, mehrfach nutzbar). Zurück kommt der Klartext-Token für den Link. */

@@ -158,6 +158,27 @@ class Api {
   Future<AppState> close(String id) async =>
       _state(await _call('POST', '/checkins/$id/close'));
 
+  // ── Netzwerke ──
+  List<NetworkDetail> _nets(Map<String, dynamic> j) =>
+      ((j['networks'] as List?) ?? [])
+          .map((e) => NetworkDetail.fromJson(e as Map<String, dynamic>))
+          .toList();
+
+  Future<List<NetworkDetail>> networks() async =>
+      _nets(await _call('GET', '/networks'));
+
+  Future<List<NetworkDetail>> createNetwork(String name) async =>
+      _nets(await _call('POST', '/networks', {'name': name}));
+
+  /// Aktion in einem Netzwerk: invite, revoke, rename, role, remove, add_mama,
+  /// pair, edit, leave, delete. Antwort enthält ggf. link (Einladung) oder code.
+  Future<Map<String, dynamic>> networkAction(String id, String action,
+          [Map<String, dynamic> body = const {}]) async =>
+      _call('POST', '/networks/$id/$action', body);
+
+  Future<Map<String, dynamic>> acceptInvite(String linkOrToken) async =>
+      _call('POST', '/invites/accept', {'token': linkOrToken});
+
   Future<void> pushToken(String t) async =>
       _call('POST', '/push-token', {'token': t, 'platform': 'android'});
 }

@@ -9,6 +9,7 @@ import '../services/models.dart';
 import 'emergency_screen.dart';
 import 'settings_screen.dart';
 import 'trip_new_screen.dart';
+import 'networks_screen.dart';
 import '../services/updater.dart';
 import '../services/notification_service.dart';
 
@@ -83,6 +84,11 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _openNetworks() async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => const NetworksScreen()));
+    _refresh();
+  }
+
   Future<void> _newTrip(AppState s) async {
     final r = await Navigator.push<AppState>(context,
         MaterialPageRoute(builder: (_) => TripNewScreen(networks: s.networks)));
@@ -131,6 +137,11 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
         title: const Text('Mom Watch'),
         actions: [
           IconButton(
+            tooltip: 'Netzwerke',
+            icon: const Icon(Icons.groups),
+            onPressed: _openNetworks,
+          ),
+          IconButton(
             icon: const Icon(Icons.settings),
             onPressed: () => Navigator.push(
                 context,
@@ -166,11 +177,27 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
                       ),
                     ),
                   if (s.networks.isEmpty)
-                    const Card(
+                    Card(
                       child: Padding(
-                        padding: EdgeInsets.all(16),
-                        child: Text('Du bist noch in keinem Netzwerk. Lass dir einen '
-                            'Einladungs-Link schicken oder leg im Web unter „Netzwerke“ eins an.'),
+                        padding: const EdgeInsets.all(16),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          const Text('Du bist noch in keinem Netzwerk. Leg eins an, z. B. „Familie“, '
+                              'oder nimm eine Einladung an.'),
+                          const SizedBox(height: 12),
+                          FilledButton.icon(
+                            icon: const Icon(Icons.group_add),
+                            label: const Text('Netzwerk anlegen'),
+                            onPressed: _openNetworks,
+                          ),
+                          const SizedBox(height: 8),
+                          OutlinedButton.icon(
+                            icon: const Icon(Icons.mark_email_read),
+                            label: const Text('Einladung annehmen'),
+                            onPressed: () async {
+                              if (await acceptInviteDialog(context)) _refresh();
+                            },
+                          ),
+                        ]),
                       ),
                     ),
                   if (s.checkin != null)

@@ -51,6 +51,54 @@ class Network {
       );
 }
 
+class NetMember {
+  final String id;
+  final String name;
+  final String role; // founder | moderator | member
+  final String kind; // mama | kid
+  final String phone;
+  final bool me;
+  final bool paired;
+  NetMember(this.id, this.name, this.role, this.kind, this.phone, this.me, this.paired);
+
+  bool get isMama => kind == 'mama';
+
+  factory NetMember.fromJson(Map<String, dynamic> j) => NetMember(
+        j['id'] as String? ?? '',
+        j['name'] as String? ?? '?',
+        j['role'] as String? ?? 'member',
+        j['kind'] as String? ?? 'kid',
+        j['phone'] as String? ?? '',
+        j['me'] == true,
+        j['paired'] == true,
+      );
+}
+
+class NetworkDetail {
+  final String id;
+  final String name;
+  final String role;
+  final bool canManage;
+  final int openInvites;
+  final List<NetMember> members;
+  NetworkDetail(this.id, this.name, this.role, this.canManage, this.openInvites, this.members);
+
+  bool get isFounder => role == 'founder';
+
+  factory NetworkDetail.fromJson(Map<String, dynamic> j) => NetworkDetail(
+        j['id'] as String? ?? '',
+        j['name'] as String? ?? '',
+        j['role'] as String? ?? 'member',
+        j['can_manage'] == true,
+        (j['open_invites'] as num?)?.toInt() ?? 0,
+        ((j['members'] as List?) ?? [])
+            .map((e) => NetMember.fromJson(e as Map<String, dynamic>))
+            .toList(),
+      );
+}
+
+const roleLabels = {'founder': 'Gründer', 'moderator': 'Moderator', 'member': 'Mitglied'};
+
 /// Neue App am eigenen Server (aus dem Server-ZIP).
 class AppUpdate {
   final int build;

@@ -144,51 +144,12 @@ final class Web
 
     private static function networkAction(array $n, array $me): never
     {
-        $do = (string) ($_POST['do'] ?? '');
-        $id = (string) ($_POST['id'] ?? '');
         $to = '/netzwerke/' . $n['id'];
-        if ($do === 'leave' && Networks::role($n['id'], $me['id']) !== 'founder') {
-            Networks::remove($n['id'], $me['id']);
-            self::back('/netzwerke?ok=' . rawurlencode('Du hast „' . $n['name'] . '“ verlassen.'));
-        }
-        if (!Networks::canManage($n['id'], $me)) self::back($to);
-        $isFounder = Networks::role($n['id'], $me['id']) === 'founder';
-        switch ($do) {
-            case 'invite':
-                self::back($to . '?link=' . Networks::invite($n['id'], $me) . '#einladen');
-            case 'revoke':
-                Networks::revokeInvites($n['id']);
-                self::back($to . '?ok=' . rawurlencode('Alle Einladungs-Links sind ungültig.'));
-            case 'rename':
-                if ($isFounder) Networks::rename($n['id'], (string) ($_POST['name'] ?? ''));
-                self::back($to . '?ok=' . rawurlencode('Gespeichert.'));
-            case 'role':
-                if ($isFounder) Networks::setRole($n['id'], $id, (string) ($_POST['role'] ?? 'member'));
-                self::back($to . '?ok=' . rawurlencode('Rolle geändert.'));
-            case 'remove':
-                if (Networks::role($n['id'], $id) !== 'founder' && ($isFounder || Networks::role($n['id'], $id) === 'member')) Networks::remove($n['id'], $id);
-                self::back($to . '?ok=' . rawurlencode('Entfernt.'));
-            case 'add_mama':
-                $m = Members::create(['name' => $_POST['name'] ?? 'Mama', 'phone' => $_POST['phone'] ?? '', 'role' => 'mama']);
-                Networks::join($n['id'], $m['id']);
-                self::back($to . '?pair=' . Auth::createPairCode($m['id']) . '&for=' . $m['id'] . '#code');
-            case 'pair':
-                $t = Members::get($id);
-                if ($t && $t['role'] === 'mama' && Networks::role($n['id'], $id) !== null) self::back($to . '?pair=' . Auth::createPairCode($id) . '&for=' . $id . '#code');
-                self::back($to);
-            case 'edit':
-                $t = Members::get($id);
-                if ($t && $t['role'] === 'mama' && Networks::role($n['id'], $id) !== null) Members::update($id, ['name' => $_POST['name'] ?? '', 'phone' => $_POST['phone'] ?? '']);
-                self::back($to . '?ok=' . rawurlencode('Gespeichert.'));
-            case 'unpair':
-                $owner = (string) Db::value('SELECT member_id FROM {devices} WHERE id = ?', [$id]);
-                $t = Members::get($owner);
-                if ($t && $t['role'] === 'mama' && Networks::role($n['id'], $owner) !== null) Db::run('DELETE FROM {devices} WHERE id = ?', [$id]);
-                self::back($to . '?ok=' . rawurlencode('Handy entkoppelt.'));
-            case 'delete':
-                if ($isFounder) { Networks::delete($n['id']); self::back('/netzwerke?ok=' . rawurlencode('Netzwerk gelöscht.')); }
-        }
-        self::back($to);
+        $r = Networks::act($n, $me, (string) ($_POST['do'] ?? ''), $_POST);
+        if (isset($r['token'])) self::back($to . '?link=' . $r['token'] . '#einladen');
+        if (isset($r['code'])) self::back($to . '?pair=' . $r['code'] . '&for=' . $r['for'] . '#code');
+        $msg = $r['msg'] ?? $r['error'] ?? '';
+        self::back((!empty($r['gone']) ? '/netzwerke' : $to) . ($msg !== '' ? '?ok=' . rawurlencode($msg) : ''));
     }
 
     private static function invitation(string $method, string $token, array $me): void

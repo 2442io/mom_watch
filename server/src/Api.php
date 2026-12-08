@@ -29,6 +29,11 @@ final class Api
             self::state($me);
             return;
         }
+        // Netzwerke verwalten und Einladungen annehmen (nicht für Mama)
+        if ($me['role'] !== 'mama' && (str_starts_with($path, '/networks') || $path === '/invites/accept')) {
+            self::networks($method, $path, $in, $me);
+            return;
+        }
         if ($method === 'POST' && $path === '/push-token') {
             $t = trim((string) ($in['token'] ?? ''));
             if ($t !== '' && strlen($t) <= 255) {
@@ -79,6 +84,57 @@ final class Api
             return;
         }
         View::json(['error' => 'Unbekannt'], 404);
+    }
+
+    private static function networks(string $method, string $path, array $in, array $me): void
+    {
+        if ($method === 'POST' && $path === '/invites/accept') {
+            // Akzeptiert den ganzen Link oder nur den Token
+            $token = preg_replace('#^.*/einladung/#', '', trim((string) ($in['token'] ?? '')));
+            $token = (string) preg_replace('/[^A-Za-z0-9_-]/', '', (string) $token);
+            if (!RateLimit::hit('inv:' . $me['id'], 20, 900)) { View::json(['error' => 'Zu viele Versuche.'], 429); return; }
+            $n = Networks::accept($token, $me);
+            if (!$n) { View::json(['error' => 'Dieser Einladungs-Link gilt nicht (mehr). Bitte um einen neuen.'], 400); return; }
+            View::json(['ok' => true, 'msg' => 'Willkommen in „' . $n['name'] . '“!', 'networks' => self::networkList($me)]);
+            return;
+        }
+        if ($method === 'GET' && $path === '/networks') { View::json(['networks' => self::networkList($me)]); return; }
+        if ($method === 'POST' && $path === '/networks') {
+            $name = trim((string) ($in['name'] ?? ''));
+            if ($name === '') { View::json(['error' => 'Bitte einen Namen eingeben.'], 400); return; }
+            Networks::create($name, $me);
+            View::json(['ok' => true, 'msg' => 'Netzwerk angelegt.', 'networks' => self::networkList($me)]);
+            return;
+        }
+        if ($method === 'POST' && preg_match('#^/networks/([a-z0-9]{16})/([a-z_]+)$#', $path, $m)) {
+            $n = Networks::get($m[1]);
+            if (!$n || Networks::role($n['id'], $me['id']) === null) { View::json(['error' => 'Nicht gefunden'], 404); return; }
+            $r = Networks::act($n, $me, $m[2], $in);
+            if (isset($r['error'])) { View::json(['error' => $r['error']], 400); return; }
+            if (isset($r['token'])) $r['link'] = Config::appUrl() . '/einladung/' . $r['token'];
+            unset($r['token']);
+            View::json(['ok' => true] + $r + ['networks' => self::networkList($me)]);
+            return;
+        }
+        View::json(['error' => 'Nicht gefunden'], 404);
+    }
+
+    /** Netzwerke mit Mitgliedern für die App. */
+    private static function networkList(array $me): array
+    {
+        return array_map(static function ($n) use ($me) {
+            $role = $n['role'];
+            return [
+                'id' => $n['id'], 'name' => $n['name'], 'role' => $role, 'size' => (int) $n['size'],
+                'can_manage' => in_array($role, ['founder', 'moderator'], true),
+                'open_invites' => Networks::openInvites($n['id']),
+                'members' => array_map(static fn($m) => [
+                    'id' => $m['id'], 'name' => $m['name'], 'role' => $m['net_role'], 'kind' => $m['role'],
+                    'phone' => $m['phone'], 'me' => $m['id'] === $me['id'],
+                    'paired' => (int) Db::value('SELECT COUNT(*) FROM {devices} WHERE member_id = ?', [$m['id']]) > 0,
+                ], Networks::members($n['id'])),
+            ];
+        }, Networks::of($me['id']));
     }
 
     private static function state(array $me): void

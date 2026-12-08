@@ -75,6 +75,24 @@ curl -s -o /dev/null -X POST -d "csrf=$csrf" $B/c/$cid/care
 t "Ich kümmere mich" '[[ "$(curl -s $B/)" == *"Christoph kümmert sich"* ]]'
 st=$(curl -s -H "Authorization: Bearer $tok" -X POST $B/api/checkins/$cid/finish)
 t "Bin zurück" '[[ "$st" == *"\"checkin\":null"* ]]'
+# App: Netzwerke verwalten (Christoph koppelt sein eigenes Handy)
+loc=$(curl -s -o /dev/null -w '%{redirect_url}' -X POST -d "csrf=$csrf&do=pair_me" $B/handy)
+mycode=$(echo "$loc" | sed 's/.*pair=//;s/&.*//')
+ktok=$(curl -s -X POST -H 'Content-Type: application/json' -d "{\"code\":\"$mycode\",\"device\":\"Pixel\"}" $B/api/pair | php -r 'echo json_decode(stream_get_contents(STDIN),true)["token"] ?? "";')
+t "Eigenes Handy gekoppelt" '[[ ${#ktok} -eq 64 ]]'
+A=(-s -H "Authorization: Bearer $ktok" -H 'Content-Type: application/json')
+r=$(curl "${A[@]}" $B/api/networks)
+t "App: Netzwerke mit Mitgliedern" '[[ "$r" == *"\"can_manage\":true"* && "$r" == *"Mama"* ]]'
+r=$(curl "${A[@]}" -X POST -d '{"name":"Laufgruppe"}' $B/api/networks)
+t "App: Netzwerk anlegen" '[[ "$r" == *"Laufgruppe"* ]]'
+r=$(curl "${A[@]}" -X POST $B/api/networks/$net/invite)
+link=$(echo "$r" | php -r 'echo json_decode(stream_get_contents(STDIN),true)["link"] ?? "";')
+t "App: Einladungs-Link" '[[ "$link" == "$B/einladung/"* ]]'
+r=$(curl "${A[@]}" -X POST -d '{"name":"Oma","phone":"+43 1"}' $B/api/networks/$net/add_mama)
+t "App: Oma anlegen mit Code" '[[ $(echo "$r" | php -r "echo strlen(json_decode(stream_get_contents(STDIN),true)[\"code\"] ?? \"\");") -eq 6 ]]'
+r=$(curl "${A[@]}" -X POST -d "{\"token\":\"$link\"}" $B/api/invites/accept)
+t "App: Einladung annehmen (schon Mitglied, bleibt gültig)" '[[ "$r" == *"\"ok\":true"* ]]'
+t "App: Mama darf nicht verwalten" '[[ $(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $tok" $B/api/networks) == 404 ]]'
 t "Cron ohne Schlüssel verboten" '[[ $(curl -s -o /dev/null -w "%{http_code}" $B/cron) == 403 ]]'
 t "Cron mit Schlüssel" '[[ "$(curl -s "$B/cron?key=geheim")" == *"\"ok\":true"* ]]'
 t "Health antwortet" '[[ "$(curl -s $B/health)" == *"\"version\""* ]]'
