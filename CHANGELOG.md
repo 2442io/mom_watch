@@ -4,6 +4,12 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.22.1
+- Behoben: **Update auf alten Handys bricht ab** („Connection reset by peer“). Der Server legt die APK jetzt zusätzlich als normale Datei ab (`dl/mom-watch-<build>-….apk`), die der Webserver direkt ausliefert – stabiler als der Weg über PHP. Das klappt automatisch, sobald der Server prüft, dass die Datei erreichbar ist; sonst bleibt alles wie bisher. Die App versucht einen abgebrochenen Download jetzt bis zu 3-mal selbst neu und schlägt sonst „Im Browser laden“ vor (der Browser setzt abgebrochene Downloads fort).
+- Webseite für Google verbessert: `sitemap.xml` (Deutsch + Englisch), `robots.txt` mit Sitemap, eindeutige Adresse (canonical) und Sprachverweise pro Seite, besserer Titel und Beschreibung, Vorschaubild für geteilte Links, App-Beschreibung für Suchmaschinen. Die Server-Seiten mit Anmeldung bleiben für Suchmaschinen gesperrt.
+- Weiche-Profil der Webseite: `/robots.txt` und `/sitemap.xml` werden auch an der Wurzel der Domain von der Webseite beantwortet (Profil in `/control` aktualisieren).
+- Server- **und** Webseiten-Upload nötig. Keine Datenbankänderung.
+
 ## 0.22.0
 - Neu: **Reaktionen im Chat.** Nachricht lange drücken → Smiley-Leiste (👍 ❤️ 😂 😮 😢 🙏, mit ➕ jeder andere Smiley) und „Text kopieren“. Doppeltippen = ❤️. Die Reaktion hängt direkt unter der Nachricht und springt animiert auf; mehrere gleiche werden gezählt, eigene sind hervorgehoben, nochmal antippen entfernt sie, lange drücken zeigt, wer reagiert hat. Eine Reaktion pro Person und Nachricht (eine neue ersetzt die alte). Im Web (`/nachrichten`) genauso über „☺︎+“.
 - Reaktionen sind Smileys ohne Text und werden nicht Ende-zu-Ende verschlüsselt (der Server sieht, wer mit welchem Smiley reagiert hat, nicht den Nachrichtentext).

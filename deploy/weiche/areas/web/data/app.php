@@ -16,7 +16,7 @@ return [
     'domain'        => 'mom.2442.io',
     'prefix'        => 'MWW',                   // Konstanten MWW_CHANNEL, MWW_BASE, MWW_ENV_FILE …
     'mount'         => '/web',
-    'root_paths'    => ['/', '/start', '/impressum', '/datenschutz'],   // /start: Webseite auch für Angemeldete (ab 0.11.0)
+    'root_paths'    => ['/', '/start', '/impressum', '/datenschutz', '/robots.txt', '/sitemap.xml'],   // /start: Webseite auch für Angemeldete (ab 0.11.0); robots/sitemap für Google (ab 0.22.1)
     'root_visitors_only' => true,
     'health_path'   => '/health',
     'assets_dir'    => 'public/assets',
