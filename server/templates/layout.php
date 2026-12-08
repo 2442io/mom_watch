@@ -1,7 +1,7 @@
 <?php use MomWatch\View as V;
 $tabs = [];
 if (!empty($me) && ($me['role'] ?? '') === 'kind') {
-    $tabs = [['home', '/', 'Übersicht', 'home'], ['phone', '/handy', 'Mein Handy', 'bell'], ['family', '/familie', 'Familie', 'users']];
+    $tabs = [['home', '/', 'Übersicht', 'home'], ['nets', '/netzwerke', 'Netzwerke', 'users'], ['phone', '/handy', 'Mein Handy', 'bell']];
     if (!empty($me['is_admin'])) $tabs[] = ['system', '/system', 'System', 'sliders'];
 }
 $tab ??= '';
@@ -32,6 +32,10 @@ $tab ??= '';
   <?= $content ?>
 </main>
 <?php if ($tabs): ?>
+<script>
+// Countdown bis zum Alarm (data-countdown = Unix-Zeit)
+(function tick(){document.querySelectorAll('[data-countdown]').forEach(function(el){var s=Math.max(0,+el.dataset.countdown-Math.floor(Date.now()/1000));el.textContent=s>0?Math.floor(s/60)+':'+String(s%60).padStart(2,'0'):'jetzt';});setTimeout(tick,1000);})();
+</script>
 <nav class="tabs" aria-label="Bereiche">
   <?php foreach ($tabs as [$key, $href, $label, $icon]): ?>
     <a href="<?= V::url($href) ?>"<?= $tab === $key ? ' aria-current="page"' : '' ?>><?= V::icon($icon, 22) ?><span><?= V::e($label) ?></span></a>

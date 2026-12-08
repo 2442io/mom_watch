@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MomWatch;
 
-/** JSON-API für Mamas Android-App. Anmeldung: einmal koppeln, danach Bearer-Token. */
+/** JSON-API für die Android-App (Mama und alle anderen). Anmeldung: einmal koppeln, danach Bearer-Token. */
 final class Api
 {
     public static function handle(string $method, string $path): void
@@ -39,10 +39,10 @@ final class Api
             View::json(['ok' => true, 'push' => Fcm::enabled()]);
             return;
         }
-        // Kinder mit der Android-App: bestätigen, kümmern, beenden
-        if ($method === 'POST' && $me['role'] === 'kind' && preg_match('#^/checkins/([a-f0-9]{16})/(ack|care|close)$#', $path, $m)) {
+        // Meldungen anderer: bestätigen, kümmern, beenden (nur wer sie sehen darf)
+        if ($method === 'POST' && preg_match('#^/checkins/([a-f0-9]{16})/(ack|care|close)$#', $path, $m)) {
             $c = Checkins::load($m[1]);
-            if (!$c) { View::json(['error' => 'Nicht gefunden'], 404); return; }
+            if (!$c || !Checkins::visibleTo($c, $me) || $c['member_id'] === $me['id']) { View::json(['error' => 'Nicht gefunden'], 404); return; }
             match ($m[2]) {
                 'ack' => Checkins::ack($c, $me),
                 'care' => Checkins::takeCare($c, $me),
@@ -51,8 +51,13 @@ final class Api
             self::state($me);
             return;
         }
+        // Eigene Meldung: starten, verlängern (mit Grund), zurück, abbrechen (mit Grund), Standort
         if ($method === 'POST' && $path === '/checkins') {
-            Checkins::start($me, (string) ($in['activity'] ?? 'sonstiges'), (int) ($in['minutes'] ?? 30), $loc);
+            Checkins::start($me, (string) ($in['activity'] ?? 'sonstiges'), (int) ($in['minutes'] ?? 30), $loc, [
+                'title' => $in['title'] ?? null, 'link' => $in['link'] ?? null, 'note' => $in['note'] ?? null,
+                'starts_at' => $in['starts_at'] ?? null, 'until' => $in['until'] ?? null,
+                'networks' => isset($in['networks']) && is_array($in['networks']) ? $in['networks'] : null,
+            ]);
             self::state($me);
             return;
         }
@@ -61,13 +66,13 @@ final class Api
             self::state($me);
             return;
         }
-        if ($me['role'] !== 'mama' && in_array($path, ['/checkins', '/sos'], true)) { View::json(['error' => 'Nur für Mama'], 403); return; }
-        if ($method === 'POST' && preg_match('#^/checkins/([a-f0-9]{16})/(extend|finish|location)$#', $path, $m)) {
+        if ($method === 'POST' && preg_match('#^/checkins/([a-f0-9]{16})/(extend|finish|cancel|location)$#', $path, $m)) {
             $c = Checkins::load($m[1]);
             if (!$c || $c['member_id'] !== $me['id']) { View::json(['error' => 'Nicht gefunden'], 404); return; }
             match ($m[2]) {
-                'extend' => Checkins::extend($c, (int) ($in['minutes'] ?? 15)),
+                'extend' => Checkins::extend($c, (int) ($in['minutes'] ?? 15), (string) ($in['reason'] ?? ''), $me),
                 'finish' => Checkins::finish($c),
+                'cancel' => Checkins::cancel($c, (string) ($in['reason'] ?? ''), $me),
                 'location' => $loc ? Checkins::location($c, $loc) : $c,
             };
             self::state($me);
@@ -79,19 +84,22 @@ final class Api
     private static function state(array $me): void
     {
         $family = array_values(array_map(static fn($k) => ['name' => $k['name'], 'phone' => $k['phone'], 'role' => $k['role']],
-            array_filter(Members::all(), static fn($k) => $k['phone'] !== '' && $k['id'] !== $me['id'])));
+            array_filter(Networks::peers($me['id']), static fn($k) => $k['phone'] !== '')));
+        $mine = Checkins::openFor($me['id']);
         $out = [
             'now' => time(),
             'me' => ['id' => $me['id'], 'name' => $me['name'], 'role' => $me['role']],
             'family' => $family,
             'push' => Fcm::enabled(),
+            'checkin' => $mine ? self::checkin($mine) : null,
+            'networks' => array_map(static fn($n) => ['id' => $n['id'], 'name' => $n['name'], 'role' => $n['role'], 'size' => (int) $n['size']],
+                Networks::of($me['id'])),
+            'activities' => array_map(static fn($k, $v) => ['key' => $k, 'label' => $v[0], 'emoji' => $v[1]], array_keys(Logic::ACTIVITIES), Logic::ACTIVITIES),
         ];
-        if ($me['role'] === 'mama') {
-            $c = Checkins::openFor($me['id']);
-            $out['checkin'] = $c ? self::checkin($c) : null;
-        } else {
-            $out['open'] = array_map([self::class, 'checkin'], Checkins::open());
-            $out['recent'] = array_map([self::class, 'checkin'], Checkins::recent(15));
+        if ($me['role'] !== 'mama') {
+            $out['open'] = array_values(array_map([self::class, 'checkin'],
+                array_filter(Checkins::open($me), static fn($c) => $c['member_id'] !== $me['id'])));
+            $out['recent'] = array_map([self::class, 'checkin'], Checkins::recent(15, $me));
         }
         View::json($out);
     }
@@ -114,6 +122,15 @@ final class Api
             'acks' => array_map(static fn($a) => ['id' => $a['member_id'], 'name' => $a['name']], $c['acks']),
             'map' => Logic::mapsUrl($c),
             'loc_at' => $c['loc_at'] !== null ? (int) $c['loc_at'] : null,
+            'title' => Logic::label($c),
+            'link' => $c['link'] ?? null,
+            'note' => $c['note'] ?? null,
+            'mine' => false,
+            'traveler_id' => $c['member_id'],
+            'networks' => array_column($c['networks'] ?? [], 'name'),
+            'end_kind' => $c['end_kind'] ?? null,
+            'end_reason' => $c['end_reason'] ?? null,
+            'escalate_at' => (int) $c['deadline'] + Logic::ESCALATE_AFTER_MIN * 60,
         ];
     }
 }

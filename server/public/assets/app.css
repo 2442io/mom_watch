@@ -171,3 +171,21 @@ details.member[open] > summary .chev{transform:rotate(90deg)}
 @media (prefers-color-scheme:dark){.sos-call{background:rgba(0,0,0,.25)}}
 
 @media (min-width:700px){h1{font-size:32px;margin-top:20px}}
+
+/* Auswahl-Kacheln (Radio/Checkbox als Knopf) */
+.pick{margin:0;position:relative}
+.pick input{position:absolute;opacity:0;width:1px;height:1px;margin:0;padding:0}
+.pick span{display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:8px 10px;border-radius:14px;background:var(--surface-2);font-weight:600;text-align:center;cursor:pointer;border:2px solid transparent}
+.pick input:checked + span{background:var(--brand-soft);color:var(--brand);border-color:var(--brand)}
+.pick input:focus-visible + span{outline:2px solid var(--brand);outline-offset:2px}
+.acts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.acts .pick span{flex-direction:column;min-height:76px;font-size:14px}
+.acts .pick b{font-size:26px;line-height:1}
+.nets .pick span{justify-content:flex-start}
+.fab{display:flex;align-items:center;justify-content:center;gap:10px}
+.hero.grow,.hero .grow{flex:1;min-width:0}
+.timeline-events{list-style:none;margin:0;padding:0}
+.timeline-events li{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--line);font-size:15px}
+.timeline-events li:first-child{border-top:0}
+.timeline-events .when{color:var(--ink-2);min-width:48px}
+[hidden]{display:none!important}

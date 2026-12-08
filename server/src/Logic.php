@@ -9,8 +9,10 @@ namespace MomWatch;
  */
 final class Logic
 {
-    public const ESCALATE_AFTER_MIN = 5;   // so lange hat Mama nach Ablauf Zeit, bevor alle Kinder alarmiert werden
-    public const REMIND_UNACKED_MIN = 5;   // Erinnerung an Kinder, die noch nicht „Gesehen“ gedrückt haben
+    public const ESCALATE_AFTER_MIN = 5;    // so lange (Countdown) nach Ablauf, bevor das Netzwerk alarmiert wird
+    public const SOON_BEFORE_MIN = 15;      // Erinnerung an die Person unterwegs: gleich ist das Zeitfenster um
+    public const REMIND_UNACKED_MIN = 10;   // hat noch niemand „Gesehen“ gedrückt → Erinnerung ans Netzwerk
+    public const NOACK_WARN_MIN = 15;       // … und noch immer niemand → Hinweis an die Person unterwegs
     public const REESCALATE_AFTER_MIN = 10; // zweiter Alarm, wenn sich niemand kümmert
 
     public const ACTIVITIES = [
@@ -19,6 +21,9 @@ final class Logic
         'spazieren' => ['Spazieren', '🚶‍♀️'],
         'arzt'      => ['Arzt', '🩺'],
         'besuch'    => ['Besuch', '☕'],
+        'wandern'   => ['Wandern', '🥾'],
+        'rad'       => ['Radfahren', '🚲'],
+        'reise'     => ['Reise', '🧳'],
         'sonstiges' => ['Unterwegs', '📍'],
     ];
 
@@ -29,6 +34,24 @@ final class Logic
     {
         [$label, $emoji] = self::ACTIVITIES[$key] ?? self::ACTIVITIES['sonstiges'];
         return ['label' => $label, 'emoji' => $emoji];
+    }
+
+    /** Titel einer Meldung: eigener Titel oder die Aktivität. */
+    public static function label(array $c): string
+    {
+        $t = trim((string) ($c['title'] ?? ''));
+        return $t !== '' ? $t : self::activity((string) $c['activity'])['label'];
+    }
+
+    /** „9:00–15:30“ bzw. mit Tag, wenn nicht heute. */
+    public static function window(array $c): string
+    {
+        $tz = new \DateTimeZone('Europe/Vienna');
+        $a = (new \DateTimeImmutable('@' . (int) $c['started_at']))->setTimezone($tz);
+        $b = (new \DateTimeImmutable('@' . (int) $c['deadline']))->setTimezone($tz);
+        $today = (new \DateTimeImmutable('now', $tz))->format('Y-m-d');
+        $fmt = static fn(\DateTimeImmutable $d) => ($d->format('Y-m-d') !== $today ? $d->format('j.n. ') : '') . $d->format('H:i');
+        return $fmt($a) . '–' . ($a->format('Y-m-d') === $b->format('Y-m-d') ? $b->format('H:i') : $fmt($b));
     }
 
     public static function hhmm(int $ts): string
@@ -63,8 +86,18 @@ final class Logic
                 return ['update' => ['status' => 'escalated', 'due_at' => (int) $c['deadline'], 'escalated_at' => $now]];
             }
             if ($over >= 0) return ['update' => ['status' => 'due', 'due_at' => $now]];
-            if (!(int) ($c['reminder_sent'] ?? 0) && $now - (int) $c['started_at'] >= self::REMIND_UNACKED_MIN * 60) {
-                return ['update' => ['reminder_sent' => 1], 'remind' => true];
+            // 15 Minuten vor Ende: Person unterwegs erinnern (verlängern, beenden, abbrechen). Mama hat ihren eigenen Wecker.
+            $left = (int) $c['deadline'] - $now;
+            if (!(int) ($c['soon_sent'] ?? 0) && ($c['traveler_role'] ?? 'kind') !== 'mama' && $left <= self::SOON_BEFORE_MIN * 60
+                && (int) $c['deadline'] - (int) $c['started_at'] > self::SOON_BEFORE_MIN * 60 && $now >= (int) $c['started_at']) {
+                return ['update' => ['soon_sent' => 1], 'soon' => true];
+            }
+            // Ein „Gesehen“ reicht. Solange es fehlt: erst das Netzwerk erinnern, dann die Person selbst informieren.
+            if (empty($c['acks'])) {
+                $since = $now - (int) ($c['created_at'] ?? 0 ?: $c['started_at']);
+                $r = (int) ($c['reminder_sent'] ?? 0);
+                if ($r === 0 && $since >= self::REMIND_UNACKED_MIN * 60) return ['update' => ['reminder_sent' => 1], 'remind' => true];
+                if ($r === 1 && $since >= self::NOACK_WARN_MIN * 60) return ['update' => ['reminder_sent' => 2], 'noack' => true];
             }
             return null;
         }
@@ -95,6 +128,8 @@ final class Logic
         $out = [];
         $name = $after['traveler_name'] ?? 'Mama';
         $a = self::activity((string) $after['activity']);
+        $a['label'] = self::label($after);
+        $reason = trim((string) ($after['event_reason'] ?? ''));
         $deadline = (int) $after['deadline'];
         $prev = $before['status'] ?? null;
         $now = $after['status'];
@@ -102,12 +137,14 @@ final class Logic
 
         if ($prev !== $now) {
             if ($now === 'active' && $prev === null) {
+                $planned = (int) $after['started_at'] > (int) ($after['created_at'] ?? 0 ?: $after['started_at']) + 120;
                 $out[] = self::msg('kids', 'checkin', 4, false, "{$a['emoji']} $name: {$a['label']}",
-                    'Zurück bis ca. ' . self::hhmm($deadline) . " ({$after['duration_min']} Min). Bitte mit „Gesehen“ bestätigen.");
+                    ($planned ? 'Geplant ' . self::window($after) . '. ' : 'Zurück bis ca. ' . self::hhmm($deadline) . '. ')
+                    . (!empty($after['link']) ? $after['link'] . ' ' : '') . 'Bitte mit „Gesehen“ bestätigen.');
             } elseif ($now === 'active' && $wasAlarm) {
                 $out[] = self::msg('kids', 'extended', $prev === 'due' ? 2 : 4, false,
                     $prev === 'due' ? "⏱ $name hat verlängert" : "✅ Entwarnung: $name hat sich gemeldet",
-                    'Neue Rückkehrzeit: ca. ' . self::hhmm($deadline) . '.');
+                    'Neue Rückkehrzeit: ca. ' . self::hhmm($deadline) . '.' . ($reason !== '' ? " Grund: $reason" : ''));
                 $out[] = self::msg('traveler', 'stop', 1, false, '', '');
             } elseif ($now === 'due') {
                 // Mamas Handy klingelt schon durch den eigenen Wecker – das hier ist die Absicherung vom Server.
@@ -121,6 +158,10 @@ final class Logic
             } elseif ($now === 'sos') {
                 $out[] = self::msg('kids', 'sos', 5, true, "🆘 $name braucht Hilfe!",
                     ($after['sos_reason'] ?: 'Hilfe-Knopf gedrückt') . '. ' . self::locationText($after));
+            } elseif ($now === 'done' && ($after['end_kind'] ?? '') === 'cancel') {
+                $out[] = self::msg('kids', 'done', $wasAlarm ? 4 : 2, false, "✖️ $name hat abgebrochen: {$a['label']}",
+                    $reason !== '' ? "Grund: $reason" : 'Ohne Angabe von Gründen.');
+                $out[] = self::msg('traveler', 'stop', 1, false, '', '');
             } elseif ($now === 'done') {
                 $out[] = self::msg('kids', 'done', $wasAlarm ? 4 : 2, false,
                     $wasAlarm ? "✅ $name: alles in Ordnung" : "🏠 $name ist zurück",
@@ -129,7 +170,7 @@ final class Logic
             }
         } elseif ($now === 'active' && $before !== null && (int) $before['deadline'] !== $deadline) {
             $out[] = self::msg('kids', 'extended', 2, false, "⏱ $name hat verlängert",
-                'Neue Rückkehrzeit: ca. ' . self::hhmm($deadline) . '.');
+                'Neue Rückkehrzeit: ca. ' . self::hhmm($deadline) . '.' . ($reason !== '' ? " Grund: $reason" : ''));
         }
 
         if (!empty($after['handled_by']) && empty($before['handled_by'])) {
@@ -143,8 +184,29 @@ final class Logic
 
     public static function reminder(array $c): array
     {
-        return self::msg('kidsUnacked', 'remind', 4, false,
-            '🔔 Erinnerung: ' . ($c['traveler_name'] ?? 'Mama') . ' ist unterwegs', 'Bitte kurz mit „Gesehen“ bestätigen.');
+        return self::msg('kids', 'remind', 4, false,
+            '🔔 Noch niemand hat bestätigt: ' . ($c['traveler_name'] ?? 'Mama') . ' – ' . self::label($c), 'Bitte kurz mit „Gesehen“ bestätigen. Einer reicht.');
+    }
+
+    /** 15 Minuten vor Ende, an die Person unterwegs. */
+    public static function soon(array $c): array
+    {
+        return self::msg('traveler', 'soon', 4, false, '⏳ Noch ' . self::SOON_BEFORE_MIN . ' Minuten: ' . self::label($c),
+            'Zurück bis ' . self::hhmm((int) $c['deadline']) . '. Verlängern, beenden oder abbrechen?');
+    }
+
+    /** Niemand hat bestätigt – die Person unterwegs soll es wissen. */
+    public static function noAck(array $c): array
+    {
+        return self::msg('traveler', 'noack', 3, false, '⚠️ Noch niemand hat deine Meldung gesehen',
+            self::label($c) . ': Ruf zur Sicherheit kurz jemanden an.');
+    }
+
+    /** Erstes „Gesehen“: die anderen wissen, dass jemand dran ist. */
+    public static function acked(array $c, string $byName): array
+    {
+        return self::msg('kids', 'acked', 2, false, "👍 $byName hat bestätigt",
+            ($c['traveler_name'] ?? '') . ': ' . self::label($c) . ', zurück bis ' . self::hhmm((int) $c['deadline']) . '.');
     }
 
     public static function reescalation(array $c): array

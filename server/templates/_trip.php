@@ -1,0 +1,110 @@
+<?php
+/** Karte einer Unterwegs-Meldung. Erwartet $c, $me, optional $detail (Detailseite). */
+use MomWatch\View as V;
+use MomWatch\Logic as L;
+$detail ??= false;
+$now = time();
+$a = L::activity($c['activity']);
+$label = L::label($c);
+$own = $c['member_id'] === $me['id'];
+$who = $own ? 'Du' : $c['traveler_name'];
+$planned = (int) $c['started_at'] > $now;
+$left = intdiv((int) $c['deadline'] - $now, 60);
+$total = max(1, (int) $c['deadline'] - (int) $c['started_at']);
+$pct = $planned ? 0 : min(100, max(3, (int) round(($now - (int) $c['started_at']) * 100 / $total)));
+$acked = (bool) $c['acks'];
+$iAcked = in_array($me['id'], array_column($c['acks'], 'member_id'), true);
+$isAlarm = in_array($c['status'], L::ALARM, true);
+$map = L::mapsUrl($c);
+$escAt = (int) $c['deadline'] + L::ESCALATE_AFTER_MIN * 60;
+$cls = match ($c['status']) { 'sos', 'escalated' => 'alarm', 'due' => 'warn', default => '' };
+[$eyebrow, $headline] = match ($c['status']) {
+    'sos' => ['Notruf', $own ? 'Notruf ist ausgelöst' : $who . ' braucht Hilfe'],
+    'escalated' => ['Alarm', $own ? 'Dein Netzwerk ist alarmiert' : 'Keine Rückmeldung von ' . $who],
+    'due' => ['Zeit abgelaufen', $own ? 'Bist du zurück?' : $who . ' – Zeit ist um'],
+    default => [$label, $planned ? ($own ? 'Geplant' : $who . ' plant') : ($own ? 'Du bist unterwegs' : $who . ' ist unterwegs')],
+};
+$cardUrl = '/m/' . $c['id'];
+?>
+<section class="card <?= $cls ?>">
+  <a class="hero" href="<?= V::url($cardUrl) ?>" style="color:inherit;text-decoration:none">
+    <div class="badge-ic"><?= $isAlarm && $c['status'] !== 'due' ? V::icon('alert', 28) : $a['emoji'] ?></div>
+    <div class="grow">
+      <p class="eyebrow"><?= V::e($eyebrow) ?></p>
+      <h2><?= V::e($headline) ?></h2>
+    </div>
+  </a>
+
+  <?php if ($c['status'] === 'sos'): ?>
+    <p><b><?= V::e($c['sos_reason'] ?: 'Notruf ausgelöst') ?></b> · um <?= V::time((int) $c['sos_at']) ?></p>
+  <?php elseif ($c['status'] === 'escalated'): ?>
+    <p><?= V::e($label) ?> · sollte um <b><?= V::time((int) $c['deadline']) ?></b> zurück sein.</p>
+  <?php elseif ($c['status'] === 'due'): ?>
+    <p><?= V::e($label) ?> · war bis <?= V::time((int) $c['deadline']) ?> geplant.</p>
+    <p class="chip" style="margin-top:8px"><?= V::icon('clock', 16) ?> Alarm ans Netzwerk in <b data-countdown="<?= $escAt ?>"><?= max(0, intdiv($escAt - $now, 60)) ?> Min.</b></p>
+  <?php else: ?>
+    <div class="bar" role="progressbar" aria-valuenow="<?= $pct ?>" aria-valuemin="0" aria-valuemax="100"><i style="width:<?= $pct ?>%"></i></div>
+    <p class="muted small"><?= V::e(L::window($c)) ?><?= !$planned && $left >= 0 ? " · noch $left Min." : '' ?><?= (int) $c['extensions'] > 0 ? ' · ' . (int) $c['extensions'] . '× verlängert' : '' ?></p>
+  <?php endif; ?>
+
+  <?php if (!empty($c['note']) && $detail): ?><p><?= V::e($c['note']) ?></p><?php endif; ?>
+  <?php if ($c['handled_by_name']): ?><p class="chip" style="margin-top:10px"><?= V::icon('run', 16) ?> <?= V::e($c['handled_by_name']) ?> kümmert sich</p><?php endif; ?>
+
+  <div class="stack">
+    <?php if ($own): ?>
+      <?= V::form($cardUrl, $me) ?><input type="hidden" name="do" value="finish"><button class="btn xl block"><?= V::icon('home', 22) ?> <?= $isAlarm ? 'Alles gut – ich bin zurück' : 'Bin zurück' ?></button></form>
+      <details class="more" style="margin-top:4px"<?= $c['status'] === 'due' && $detail ? ' open' : '' ?>>
+        <summary>Verlängern</summary>
+        <?= V::form($cardUrl, $me) ?><input type="hidden" name="do" value="extend">
+          <div class="btn-row three" role="radiogroup">
+            <?php foreach ([30 => '+30 Min', 60 => '+1 Std', 120 => '+2 Std'] as $min => $lab): ?>
+              <label class="pick"><input type="radio" name="minutes" value="<?= $min ?>"<?= $min === 30 ? ' checked' : '' ?>><span><?= $lab ?></span></label>
+            <?php endforeach; ?>
+          </div>
+          <label>Grund <span class="hint">Sieht dein Netzwerk, z. B. „Hütte, Pause“.</span><input name="reason" required maxlength="200"></label>
+          <div class="form-actions"><button class="btn block">Verlängern</button></div>
+        </form>
+      </details>
+      <details class="more">
+        <summary>Abbrechen</summary>
+        <?= V::form($cardUrl, $me) ?><input type="hidden" name="do" value="cancel">
+          <label>Grund <span class="hint">z. B. „Wetter“, „doch nicht gefahren“.</span><input name="reason" required maxlength="200"></label>
+          <div class="form-actions"><button class="btn quiet block">Meldung abbrechen</button></div>
+        </form>
+      </details>
+    <?php else: ?>
+      <?php if ($isAlarm && !$c['handled_by']): ?>
+        <?= V::form('/c/' . $c['id'] . '/care', $me) ?><input type="hidden" name="back" value="<?= $detail ? 'm' : '' ?>"><button class="btn danger xl block"><?= V::icon('run', 22) ?> Ich kümmere mich</button></form>
+      <?php elseif (!$iAcked && !$acked): ?>
+        <?= V::form('/c/' . $c['id'] . '/ack', $me) ?><input type="hidden" name="back" value="<?= $detail ? 'm' : '' ?>"><button class="btn xl block"><?= V::icon('check', 22) ?> Gesehen</button></form>
+      <?php endif; ?>
+      <div class="btn-row">
+        <?php if ($c['traveler_phone']): ?><a class="btn <?= $isAlarm ? 'outline' : 'quiet' ?>" href="<?= V::e(V::tel($c['traveler_phone'])) ?>"><?= V::icon('phone') ?> Anrufen</a><?php endif; ?>
+        <?php if ($map): ?><a class="btn <?= $isAlarm ? 'outline' : 'quiet' ?>" href="<?= V::e($map) ?>" target="_blank" rel="noopener"><?= V::icon('map') ?> Standort <small style="font-weight:500;opacity:.75"><?= V::time((int) $c['loc_at']) ?></small></a><?php endif; ?>
+        <?php if (!empty($c['link'])): ?><a class="btn <?= $isAlarm ? 'outline' : 'quiet' ?>" href="<?= V::e($c['link']) ?>" target="_blank" rel="noopener"><?= V::icon('link') ?> Tour</a><?php endif; ?>
+      </div>
+      <?php if ($isAlarm && $c['status'] !== 'due'): ?>
+        <div class="btn-row three">
+          <a class="sos-call" href="tel:144">144 Rettung</a>
+          <a class="sos-call" href="tel:133">133 Polizei</a>
+          <a class="sos-call" href="tel:112">112</a>
+        </div>
+      <?php endif; ?>
+    <?php endif; ?>
+  </div>
+
+  <div class="chips">
+    <?php if ($acked): ?>
+      <span class="chip"><?= V::icon('check', 14) ?> <?= V::e(implode(', ', array_column($c['acks'], 'name'))) ?> <?= count($c['acks']) > 1 ? 'haben' : 'hat' ?> gesehen</span>
+    <?php elseif ($c['status'] === 'active'): ?>
+      <span class="chip" style="color:var(--warn)"><?= V::icon('clock', 14) ?> Noch nicht gesehen</span>
+    <?php endif; ?>
+    <?php if ($own && !empty($c['link'])): ?><a class="chip" href="<?= V::e($c['link']) ?>" target="_blank" rel="noopener" style="color:inherit;text-decoration:none"><?= V::icon('link', 14) ?> Tour</a><?php endif; ?>
+    <?php foreach ($c['networks'] as $n): ?><span class="chip"><?= V::icon('users', 14) ?> <?= V::e($n['name']) ?></span><?php endforeach; ?>
+  </div>
+
+  <?php if ($isAlarm && !$own): ?>
+    <?= V::form('/c/' . $c['id'] . '/close', $me, ' onsubmit="return confirm(\'Geht es ' . V::e($who) . ' gut? Dann wird der Alarm für alle beendet.\')"') ?>
+      <p style="margin-top:14px"><button class="linkbtn" style="color:inherit">Alles in Ordnung – Alarm beenden</button></p></form>
+  <?php endif; ?>
+</section>

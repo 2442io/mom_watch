@@ -109,9 +109,34 @@ class Api {
       _state(await _call('POST', '/checkins',
           {'activity': activity, 'minutes': minutes, ...await _loc()}));
 
-  Future<AppState> extend(String id, int minutes) async =>
+  Future<AppState> extend(String id, int minutes, [String reason = '']) async =>
       _state(await _call('POST', '/checkins/$id/extend',
-          {'minutes': minutes, ...await _loc()}));
+          {'minutes': minutes, 'reason': reason, ...await _loc()}));
+
+  /// Unterwegs melden (alle): Tour-Link, Zeitfenster, Netzwerke.
+  Future<AppState> startTrip({
+    required String activity,
+    required DateTime until,
+    DateTime? startsAt,
+    String title = '',
+    String link = '',
+    String note = '',
+    List<String>? networks,
+  }) async =>
+      _state(await _call('POST', '/checkins', {
+        'activity': activity,
+        'until': until.millisecondsSinceEpoch ~/ 1000,
+        if (startsAt != null) 'starts_at': startsAt.millisecondsSinceEpoch ~/ 1000,
+        'minutes': until.difference(startsAt ?? DateTime.now()).inMinutes,
+        'title': title,
+        'link': link,
+        'note': note,
+        if (networks != null) 'networks': networks,
+        ...await _loc(),
+      }));
+
+  Future<AppState> cancel(String id, String reason) async =>
+      _state(await _call('POST', '/checkins/$id/cancel', {'reason': reason}));
 
   Future<AppState> finish(String id) async =>
       _state(await _call('POST', '/checkins/$id/finish'));

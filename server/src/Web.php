@@ -4,36 +4,87 @@ declare(strict_types=1);
 namespace MomWatch;
 
 /**
- * Web-App der Kinder. Alle Formulare sind POST mit CSRF-Token (geprüft in App::run).
+ * Web-App. Alle Formulare sind POST mit CSRF-Token (geprüft in App::run).
  *
- * Seiten (unten als Reiter):  /  Übersicht  ·  /handy  Mein Handy  ·  /familie  Familie  ·  /system  System (Verwalter)
- * Dazu /einrichtung: der geführte Weg vom ersten Login bis zum ersten Probealarm.
+ * Reiter: /  Übersicht  ·  /netzwerke  Netzwerke  ·  /handy  Mein Handy  ·  /system  System (Verwaltung)
+ * Dazu: /unterwegs (Meldung anlegen), /m/{id} (Meldung ansehen/verwalten), /netzwerke/{id}, /einladung/{token},
+ * /einrichtung (geführter Weg).
  */
 final class Web
 {
-    /** Seiten, die Einstellungs-Formulare annehmen (POST → Aktion → zurück auf dieselbe Seite). */
-    private const PAGES = ['/handy', '/familie', '/system', '/einrichtung', '/settings'];
-
     public static function handle(string $method, string $path, array $me): void
     {
         $me = Members::get($me['id']) ?? $me;
+        $ok = isset($_GET['ok']) ? (string) $_GET['ok'] : null;
+
+        // Einladung: auch für Neue ohne Netzwerk
+        if (preg_match('#^/einladung/([A-Za-z0-9_-]{20,40})$#', $path, $m)) {
+            self::invitation($method, $m[1], $me);
+            return;
+        }
+        // Neu über das SSO, aber noch in keinem Netzwerk: nur Hinweis (und das eigene Handy)
+        $nets = Networks::of($me['id']);
+        if (!$nets && !$me['is_admin'] && !in_array($path, ['/handy'], true)) {
+            View::page('message', ['title' => 'Du brauchst eine Einladung', 'me' => $me,
+                'text' => 'Mom Watch funktioniert in Netzwerken – Familie, Freunde, Wandergruppe. Bitte jemanden aus einem Netzwerk um den Einladungs-Link.'], 403);
+            return;
+        }
+
         if ($method === 'GET' && $path === '/') {
-            View::page('home', ['me' => $me, 'tab' => 'home', 'title' => 'Übersicht', 'open' => Checkins::open(),
-                'recent' => Checkins::recent(10), 'journey' => self::journey($me), 'refresh' => 30]);
+            $open = Checkins::open($me);
+            View::page('home', ['me' => $me, 'ok' => $ok, 'tab' => 'home', 'title' => 'Übersicht', 'refresh' => 30,
+                'mine' => array_values(array_filter($open, static fn($c) => $c['member_id'] === $me['id'])),
+                'others' => array_values(array_filter($open, static fn($c) => $c['member_id'] !== $me['id'])),
+                'recent' => Checkins::recent(10, $me), 'journey' => self::journey($me), 'networks' => $nets]);
+            return;
+        }
+        if ($path === '/unterwegs') {
+            if ($method === 'POST') self::startTrip($me, $nets);
+            View::page('trip_new', ['me' => $me, 'tab' => 'home', 'title' => 'Unterwegs melden', 'networks' => $nets,
+                'error' => isset($_GET['fehler'])]);
+            return;
+        }
+        if (preg_match('#^/m/([a-f0-9]{16})$#', $path, $m)) {
+            $c = Checkins::load($m[1]);
+            if (!$c || !Checkins::visibleTo($c, $me)) { self::notFound($me); return; }
+            if ($method === 'POST') self::tripAction($c, $me);
+            View::page('trip', ['me' => $me, 'ok' => $ok, 'tab' => 'home', 'title' => Logic::label($c), 'c' => $c,
+                'refresh' => in_array($c['status'], Logic::OPEN, true) ? 30 : 0]);
             return;
         }
         if ($method === 'POST' && preg_match('#^/c/([a-f0-9]{16})/(ack|care|close)$#', $path, $m)) {
             $c = Checkins::load($m[1]);
-            if ($c) {
+            if ($c && Checkins::visibleTo($c, $me) && $c['member_id'] !== $me['id']) {
                 match ($m[2]) {
                     'ack' => Checkins::ack($c, $me),
                     'care' => Checkins::takeCare($c, $me),
                     'close' => in_array($c['status'], Logic::OPEN, true) ? Checkins::finish($c, $me['name']) : null,
                 };
             }
-            self::back('/');
+            self::back((string) ($_POST['back'] ?? '') === 'm' ? '/m/' . $m[1] : '/');
         }
-        if (in_array($path, self::PAGES, true)) {
+        if ($path === '/netzwerke') {
+            if ($method === 'POST' && ($_POST['do'] ?? '') === 'create') {
+                $n = Networks::create((string) ($_POST['name'] ?? ''), $me);
+                self::back('/netzwerke/' . $n['id'] . '?ok=' . rawurlencode('Netzwerk angelegt. Lade jetzt die anderen ein.'));
+            }
+            View::page('networks', ['me' => $me, 'ok' => $ok, 'tab' => 'nets', 'title' => 'Netzwerke', 'networks' => $nets]);
+            return;
+        }
+        if (preg_match('#^/netzwerke/([a-z0-9]{16})$#', $path, $m)) {
+            $n = Networks::get($m[1]);
+            if (!$n || Networks::role($n['id'], $me['id']) === null) { self::notFound($me); return; }
+            if ($method === 'POST') self::networkAction($n, $me);
+            View::page('network', ['me' => $me, 'ok' => $ok, 'tab' => 'nets', 'title' => $n['name'], 'n' => $n,
+                'myRole' => Networks::role($n['id'], $me['id']), 'canManage' => Networks::canManage($n['id'], $me),
+                'members' => self::withDevices(Networks::members($n['id'])), 'invites' => Networks::openInvites($n['id']),
+                'inviteLink' => isset($_GET['link']) ? Config::appUrl() . '/einladung/' . preg_replace('/[^A-Za-z0-9_-]/', '', (string) $_GET['link']) : null,
+                'pairCode' => isset($_GET['pair']) ? (string) $_GET['pair'] : null,
+                'pairFor' => isset($_GET['for']) ? Members::get((string) $_GET['for']) : null]);
+            return;
+        }
+        if (in_array($path, ['/handy', '/system', '/einrichtung', '/settings', '/familie'], true)) {
+            if ($path === '/familie') self::back('/netzwerke');
             if ($method === 'POST') {
                 $page = $path === '/settings' ? '/handy' : $path;
                 $flash = self::action((string) ($_POST['do'] ?? ''), $me, $page);
@@ -41,31 +92,142 @@ final class Web
             }
             if ($path === '/settings') self::back('/handy');
             if ($path === '/system' && !$me['is_admin']) self::back('/');
-            self::render($path, $me);
+            self::render($path, $me, $ok);
             return;
         }
-        View::page('message', ['title' => 'Nicht gefunden', 'text' => 'Diese Seite gibt es nicht.', 'me' => $me, 'link' => Config::appUrl() . '/'], 404);
+        self::notFound($me);
     }
 
-    private static function render(string $path, array $me): void
+    private static function notFound(array $me): void
     {
-        $common = ['me' => $me, 'ok' => isset($_GET['ok']) ? (string) $_GET['ok'] : null];
-        $myDevices = Db::all('SELECT * FROM {devices} WHERE member_id = ? ORDER BY created_at', [$me['id']]);
+        View::page('message', ['title' => 'Nicht gefunden', 'text' => 'Diese Seite gibt es nicht (mehr).', 'me' => $me, 'link' => Config::appUrl() . '/'], 404);
+    }
+
+    // ───────────── Unterwegs-Meldungen ─────────────
+
+    private static function startTrip(array $me, array $nets): never
+    {
+        $tz = new \DateTimeZone('Europe/Vienna');
+        $parse = static function (string $v) use ($tz): int {
+            if ($v === '') return 0;
+            $d = \DateTimeImmutable::createFromFormat('Y-m-d\TH:i', $v, $tz);
+            return $d ? $d->getTimestamp() : 0;
+        };
+        $later = ($_POST['when'] ?? 'now') === 'later';
+        $start = $later ? $parse((string) ($_POST['starts_at'] ?? '')) : 0;
+        $until = $parse((string) ($_POST['until'] ?? ''));
+        if ($until <= max(time(), $start)) self::back('/unterwegs?fehler=1');
+        $chosen = array_values(array_filter((array) ($_POST['networks'] ?? []), 'is_string'));
+        $c = Checkins::start($me, (string) ($_POST['activity'] ?? 'sonstiges'), 0, null, [
+            'title' => $_POST['title'] ?? null, 'link' => $_POST['link'] ?? null, 'note' => $_POST['note'] ?? null,
+            'starts_at' => $start, 'until' => $until, 'networks' => $chosen ?: array_column($nets, 'id'),
+        ]);
+        self::back('/m/' . $c['id'] . '?ok=' . rawurlencode('Gemeldet. Dein Netzwerk ist informiert.'));
+    }
+
+    private static function tripAction(array $c, array $me): never
+    {
+        $do = (string) ($_POST['do'] ?? '');
+        $open = in_array($c['status'], Logic::OPEN, true);
+        if ($c['member_id'] === $me['id'] && $open) {
+            if ($do === 'extend') {
+                Checkins::extend($c, (int) ($_POST['minutes'] ?? 30), (string) ($_POST['reason'] ?? ''), $me);
+                self::back('/m/' . $c['id'] . '?ok=' . rawurlencode('Verlängert. Dein Netzwerk weiß Bescheid.'));
+            }
+            if ($do === 'finish') { Checkins::finish($c); self::back('/?ok=' . rawurlencode('Schön, dass du zurück bist.')); }
+            if ($do === 'cancel') { Checkins::cancel($c, (string) ($_POST['reason'] ?? ''), $me); self::back('/?ok=' . rawurlencode('Abgebrochen. Dein Netzwerk weiß Bescheid.')); }
+        }
+        self::back('/m/' . $c['id']);
+    }
+
+    // ───────────── Netzwerke ─────────────
+
+    private static function networkAction(array $n, array $me): never
+    {
+        $do = (string) ($_POST['do'] ?? '');
+        $id = (string) ($_POST['id'] ?? '');
+        $to = '/netzwerke/' . $n['id'];
+        if ($do === 'leave' && Networks::role($n['id'], $me['id']) !== 'founder') {
+            Networks::remove($n['id'], $me['id']);
+            self::back('/netzwerke?ok=' . rawurlencode('Du hast „' . $n['name'] . '“ verlassen.'));
+        }
+        if (!Networks::canManage($n['id'], $me)) self::back($to);
+        $isFounder = Networks::role($n['id'], $me['id']) === 'founder';
+        switch ($do) {
+            case 'invite':
+                self::back($to . '?link=' . Networks::invite($n['id'], $me) . '#einladen');
+            case 'revoke':
+                Networks::revokeInvites($n['id']);
+                self::back($to . '?ok=' . rawurlencode('Alle Einladungs-Links sind ungültig.'));
+            case 'rename':
+                if ($isFounder) Networks::rename($n['id'], (string) ($_POST['name'] ?? ''));
+                self::back($to . '?ok=' . rawurlencode('Gespeichert.'));
+            case 'role':
+                if ($isFounder) Networks::setRole($n['id'], $id, (string) ($_POST['role'] ?? 'member'));
+                self::back($to . '?ok=' . rawurlencode('Rolle geändert.'));
+            case 'remove':
+                if (Networks::role($n['id'], $id) !== 'founder' && ($isFounder || Networks::role($n['id'], $id) === 'member')) Networks::remove($n['id'], $id);
+                self::back($to . '?ok=' . rawurlencode('Entfernt.'));
+            case 'add_mama':
+                $m = Members::create(['name' => $_POST['name'] ?? 'Mama', 'phone' => $_POST['phone'] ?? '', 'role' => 'mama']);
+                Networks::join($n['id'], $m['id']);
+                self::back($to . '?pair=' . Auth::createPairCode($m['id']) . '&for=' . $m['id'] . '#code');
+            case 'pair':
+                $t = Members::get($id);
+                if ($t && $t['role'] === 'mama' && Networks::role($n['id'], $id) !== null) self::back($to . '?pair=' . Auth::createPairCode($id) . '&for=' . $id . '#code');
+                self::back($to);
+            case 'edit':
+                $t = Members::get($id);
+                if ($t && $t['role'] === 'mama' && Networks::role($n['id'], $id) !== null) Members::update($id, ['name' => $_POST['name'] ?? '', 'phone' => $_POST['phone'] ?? '']);
+                self::back($to . '?ok=' . rawurlencode('Gespeichert.'));
+            case 'unpair':
+                $owner = (string) Db::value('SELECT member_id FROM {devices} WHERE id = ?', [$id]);
+                $t = Members::get($owner);
+                if ($t && $t['role'] === 'mama' && Networks::role($n['id'], $owner) !== null) Db::run('DELETE FROM {devices} WHERE id = ?', [$id]);
+                self::back($to . '?ok=' . rawurlencode('Handy entkoppelt.'));
+            case 'delete':
+                if ($isFounder) { Networks::delete($n['id']); self::back('/netzwerke?ok=' . rawurlencode('Netzwerk gelöscht.')); }
+        }
+        self::back($to);
+    }
+
+    private static function invitation(string $method, string $token, array $me): void
+    {
+        $i = Networks::inviteInfo($token);
+        if (!$i) {
+            View::page('message', ['title' => 'Einladung abgelaufen', 'me' => $me,
+                'text' => 'Dieser Link gilt nicht mehr. Bitte um einen neuen – Einladungen gelten 7 Tage.'], 410);
+            return;
+        }
+        if (Networks::role($i['network_id'], $me['id']) !== null) self::back('/netzwerke/' . $i['network_id']);
+        if ($method === 'POST') {
+            Networks::accept($token, $me);
+            self::back('/einrichtung?ok=' . rawurlencode('Willkommen in „' . $i['network_name'] . '“!'));
+        }
+        View::page('invite', ['me' => $me, 'title' => 'Einladung', 'i' => $i, 'token' => $token]);
+    }
+
+    private static function withDevices(array $members): array
+    {
+        foreach ($members as &$m) $m['devices'] = Db::all('SELECT * FROM {devices} WHERE member_id = ? ORDER BY created_at', [$m['id']]);
+        return $members;
+    }
+
+    // ───────────── Mein Handy, System, Einrichtung ─────────────
+
+    private static function render(string $path, array $me, ?string $ok): void
+    {
+        $common = ['me' => $me, 'ok' => $ok];
         switch ($path) {
             case '/einrichtung':
-                View::page('journey', $common + ['tab' => 'home', 'title' => 'Einrichtung', 'journey' => self::journey($me),
-                    'mama' => self::mama()]);
+                View::page('journey', $common + ['tab' => 'home', 'title' => 'Einrichtung', 'journey' => self::journey($me)]);
                 return;
             case '/handy':
-                View::page('phone', $common + ['tab' => 'phone', 'title' => 'Mein Handy', 'devices' => $myDevices,
+                View::page('phone', $common + ['tab' => 'phone', 'title' => 'Mein Handy',
+                    'devices' => Db::all('SELECT * FROM {devices} WHERE member_id = ? ORDER BY created_at', [$me['id']]),
                     'notifyOk' => Kv::get('notify_ok_' . $me['id']) !== null,
                     'testSent' => isset($_GET['test']),
                     'pairCode' => isset($_GET['pair'], $_GET['self']) ? (string) $_GET['pair'] : null]);
-                return;
-            case '/familie':
-                View::page('family', $common + ['tab' => 'family', 'title' => 'Familie', 'members' => self::membersWithDevices(),
-                    'pairCode' => isset($_GET['pair']) && $me['is_admin'] && !isset($_GET['self']) ? (string) $_GET['pair'] : null,
-                    'pairFor' => isset($_GET['for']) ? Members::get((string) $_GET['for']) : null]);
                 return;
             case '/system':
                 View::page('system', $common + ['tab' => 'system', 'title' => 'System', 'status' => self::status(),
@@ -76,56 +238,42 @@ final class Web
         }
     }
 
-    private static function mama(): ?array
-    {
-        return Db::one("SELECT * FROM {members} WHERE role = 'mama' ORDER BY created_at LIMIT 1");
-    }
-
-    private static function membersWithDevices(): array
-    {
-        $out = [];
-        foreach (Members::all() as $m) {
-            $m['devices'] = Db::all('SELECT * FROM {devices} WHERE member_id = ? ORDER BY created_at', [$m['id']]);
-            $out[] = $m;
-        }
-        return $out;
-    }
-
     /**
-     * Der geführte Weg. Verwalter: Mama anlegen → Mamas Handy → eigenes Handy → Geschwister.
-     * Alle anderen Kinder: nur das eigene Handy (und die Telefonnummer für Mamas Notruf-Kacheln).
-     * @return array{steps: list<array{key:string,title:string,text:string,done:bool,href:string,cta:string}>, done:int, total:int, next:?array}
+     * Der geführte Weg: eigenes Handy → Nummer → (wer verwaltet) Mama/Angehörige mit Code → andere einladen → erste Meldung.
+     * @return array{steps: list<array>, done: int, total: int, next: ?array}
      */
     public static function journey(array $me): array
     {
-        $mama = self::mama();
-        $mamaPaired = $mama && (int) Db::value('SELECT COUNT(*) FROM {devices} WHERE member_id = ?', [$mama['id']]) > 0;
         $myPush = (int) Db::value('SELECT COUNT(*) FROM {devices} WHERE member_id = ? AND fcm_token IS NOT NULL', [$me['id']]) > 0;
         $notifyOk = $myPush || Kv::get('notify_ok_' . $me['id']) !== null;
-        $kids = count(Members::kids());
+        $managed = array_values(array_filter(Networks::of($me['id']), static fn($n) => in_array($n['role'], ['founder', 'moderator'], true)));
+        $first = $managed[0]['id'] ?? null;
         $steps = [];
-        if ($me['is_admin']) {
-            $steps[] = ['key' => 'mama', 'title' => 'Mama anlegen', 'done' => $mama !== null,
-                'text' => 'Name und Telefonnummer. Daraus entsteht ein Code für ihr Handy.', 'href' => '/familie#mama-neu', 'cta' => 'Mama anlegen'];
-            $steps[] = ['key' => 'mama_phone', 'title' => 'App auf Mamas Handy', 'done' => $mamaPaired,
-                'text' => 'App installieren und den 6-stelligen Code eingeben. Danach braucht Mama nichts mehr einzustellen.',
-                'href' => $mama ? '/familie#mama' : '/familie#mama-neu', 'cta' => 'Code für Mamas Handy'];
-        }
         $steps[] = ['key' => 'me', 'title' => 'Dein Handy einrichten', 'done' => $notifyOk,
             'text' => 'Damit dich ein Alarm sicher erreicht, auch nachts und bei „Nicht stören“.', 'href' => '/handy', 'cta' => 'Benachrichtigungen einrichten'];
         $steps[] = ['key' => 'phone', 'title' => 'Deine Telefonnummer', 'done' => $me['phone'] !== '',
-            'text' => 'Erscheint auf Mamas Notruf-Kacheln, damit sie dich mit einem Tipp anrufen kann.', 'href' => '/handy#nummer', 'cta' => 'Nummer eintragen'];
-        if ($me['is_admin']) {
-            $steps[] = ['key' => 'family', 'title' => 'Geschwister einladen', 'done' => $kids > 1,
-                'text' => 'Schick ihnen den Link. Sie melden sich mit dem SSO an und richten ihr Handy selbst ein.', 'href' => '/familie#einladen', 'cta' => 'Link teilen'];
+            'text' => 'Damit dich andere im Notfall mit einem Tipp anrufen können.', 'href' => '/handy#nummer', 'cta' => 'Nummer eintragen'];
+        if ($first) {
+            $mama = Db::one("SELECT m.id FROM {members} m JOIN {network_members} nm ON nm.member_id = m.id
+                WHERE m.role = 'mama' AND nm.network_id IN (SELECT network_id FROM {network_members} WHERE member_id = ?) LIMIT 1", [$me['id']]);
+            $mamaPaired = $mama && (int) Db::value('SELECT COUNT(*) FROM {devices} WHERE member_id = ?', [$mama['id']]) > 0;
+            $steps[] = ['key' => 'mama', 'title' => 'Mama (oder Oma, Opa …) dazunehmen', 'done' => $mamaPaired,
+                'text' => 'Für alle ohne eigenes Konto: Sie bekommen die einfache App mit großen Knöpfen und koppeln sich mit einem Code.',
+                'href' => '/netzwerke/' . $first . '#mama-neu', 'cta' => $mama ? 'Code fürs Handy' : 'Mama anlegen'];
+            $others = (int) Db::value('SELECT COUNT(*) FROM {network_members} WHERE network_id = ?', [$first]);
+            $steps[] = ['key' => 'invite', 'title' => 'Andere einladen', 'done' => $others > 2,
+                'text' => 'Einladungs-Link schicken. Wer ihn öffnet, meldet sich an und ist dabei.', 'href' => '/netzwerke/' . $first . '#einladen', 'cta' => 'Einladen'];
         }
+        $everTrip = (bool) Db::value('SELECT 1 FROM {checkins} WHERE member_id = ? LIMIT 1', [$me['id']]);
+        $steps[] = ['key' => 'trip', 'title' => 'Erste Unterwegs-Meldung', 'done' => $everTrip,
+            'text' => 'Zum Ausprobieren: kurz „unterwegs“ melden und gleich wieder beenden.', 'href' => '/unterwegs', 'cta' => 'Unterwegs melden'];
         $done = count(array_filter($steps, static fn($s) => $s['done']));
         $next = null;
         foreach ($steps as $s) if (!$s['done']) { $next = $s; break; }
         return ['steps' => $steps, 'done' => $done, 'total' => count($steps), 'next' => $next];
     }
 
-    /** Technischer Zustand für Verwalter: was läuft, was fehlt noch? */
+    /** Technischer Zustand für die Verwaltung. */
     private static function status(): array
     {
         $cli = (int) (Kv::get('cron_cli') ?? 0);
@@ -133,7 +281,7 @@ final class Web
         $cmd = defined('MW_CRON_CLI') ? (string) MW_CRON_CLI : 'php ' . MW_ROOT . '/cron.php';
         return [
             ['Server und Datenbank', true, 'läuft'],
-            ['Anmeldung über das SSO', true, 'verbunden'],
+            ['Anmeldung über das SSO', true, 'Zugang für die App im SSO auf „offen“ stellen – Mom Watch lässt nur Eingeladene hinein'],
             ['Cron alle 5 Minuten', $cli > time() - 900, $cli ? 'zuletzt ' . View::ago($cli) : 'Noch nie gelaufen. Beim Hoster als Cronjob eintragen: ' . $cmd],
             ['Minuten-Timer (optional)', $web > time() - 300, $web ? 'zuletzt ' . View::ago($web) : 'Für genauere Zeiten: cron-job.org jede Minute auf die Adresse unten'],
             ['Push an die Android-App', Fcm::enabled(), Fcm::enabled() ? 'Firebase aktiv' : 'Firebase-Schlüssel unten hochladen – bis dahin kommt alles über ntfy'],
@@ -164,34 +312,15 @@ final class Web
                 return 'Super, dein Handy ist eingerichtet.';
             case 'pair_me':
                 self::back('/handy?pair=' . Auth::createPairCode($me['id']) . '&self=1#code');
-        }
-        if ($do === 'fcm' && $me['is_admin']) {
-            $err = Fcm::saveAccount((string) ($_POST['json'] ?? ''));
-            return $err ?? 'Firebase-Schlüssel gespeichert. Push an die Android-App ist aktiv.';
-        }
-        $id = (string) ($_POST['id'] ?? '');
-        if ($do === 'unpair') {
-            $owner = Db::value('SELECT member_id FROM {devices} WHERE id = ?', [$id]);
-            if ($owner !== null && ($me['is_admin'] || $owner === $me['id'])) Db::run('DELETE FROM {devices} WHERE id = ?', [$id]);
-            return 'Handy entkoppelt.';
-        }
-        if (!$me['is_admin']) return null;
-        switch ($do) {
-            case 'add_mama':
-                $m = Members::create(['name' => $_POST['name'] ?? 'Mama', 'phone' => $_POST['phone'] ?? '', 'role' => 'mama']);
-                self::back('/familie?pair=' . Auth::createPairCode($m['id']) . '&for=' . $m['id'] . '#code');
-            case 'pair':
-                if (Members::get($id)) self::back('/familie?pair=' . Auth::createPairCode($id) . '&for=' . $id . '#code');
-                return null;
-            case 'edit':
-                Members::update($id, ['phone' => $_POST['phone'] ?? '', 'name' => $_POST['name'] ?? '']);
-                return 'Gespeichert.';
-            case 'admin':
-                if ($id !== $me['id']) Db::run('UPDATE {members} SET is_admin = 1 - is_admin WHERE id = ?', [$id]);
-                return 'Geändert.';
-            case 'delete':
-                if ($id !== $me['id']) Members::delete($id);
-                return 'Entfernt.';
+            case 'unpair':
+                $id = (string) ($_POST['id'] ?? '');
+                $owner = Db::value('SELECT member_id FROM {devices} WHERE id = ?', [$id]);
+                if ($owner !== null && ($me['is_admin'] || $owner === $me['id'])) Db::run('DELETE FROM {devices} WHERE id = ?', [$id]);
+                return 'Handy entkoppelt.';
+            case 'fcm':
+                if (!$me['is_admin']) return null;
+                $err = Fcm::saveAccount((string) ($_POST['json'] ?? ''));
+                return $err ?? 'Firebase-Schlüssel gespeichert. Push an die Android-App ist aktiv.';
         }
         return null;
     }

@@ -8,8 +8,11 @@ import '../services/api.dart';
 import '../services/models.dart';
 import 'emergency_screen.dart';
 import 'settings_screen.dart';
+import 'trip_new_screen.dart';
+import '../services/notification_service.dart';
 
-/// Ansicht für die Kinder mit Android: Status, bestätigen, kümmern, anrufen.
+/// Ansicht für alle mit eigenem Konto: selbst unterwegs melden, die Meldungen
+/// der Netzwerke sehen, bestätigen, kümmern, anrufen.
 class ChildHome extends StatefulWidget {
   final VoidCallback onUnpair;
   const ChildHome({super.key, required this.onUnpair});
@@ -23,6 +26,7 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
   AppState? _s;
   String? _error;
   Timer? _poll;
+  Timer? _tick;
 
   @override
   void initState() {
@@ -31,12 +35,17 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
     _s = api.last;
     _refresh();
     _poll = Timer.periodic(const Duration(seconds: 20), (_) => _refresh());
+    // Countdown bis zum Alarm ans Netzwerk sekundengenau anzeigen
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && (_s?.open.any((c) => c.status == 'due') ?? false)) setState(() {});
+    });
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _poll?.cancel();
+    _tick?.cancel();
     super.dispose();
   }
 
@@ -73,10 +82,50 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _newTrip(AppState s) async {
+    final r = await Navigator.push<AppState>(context,
+        MaterialPageRoute(builder: (_) => TripNewScreen(networks: s.networks)));
+    if (r != null && mounted) {
+      setState(() => _s = r);
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Gemeldet. Dein Netzwerk ist informiert.')));
+    }
+  }
+
+  Future<void> _extend(Checkin c) async {
+    final r = await askReason(context, extend: true);
+    if (r == null) return;
+    await _do(() => api.extend(c.id, r.$1, r.$2));
+    final mine = _s?.checkin;
+    if (mine != null) {
+      await scheduleLocalSoonReminder(mine.id, mine.deadline);
+      await scheduleLocalDueAlarm(mine.id, mine.deadline);
+    }
+  }
+
+  Future<void> _cancel(Checkin c) async {
+    final r = await askReason(context, extend: false);
+    if (r == null) return;
+    await cancelLocalReminders(c.id);
+    await _do(() => api.cancel(c.id, r.$2));
+  }
+
+  Future<void> _finish(Checkin c) async {
+    await cancelLocalReminders(c.id);
+    await _do(() => api.finish(c.id));
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = _s;
     return Scaffold(
+      floatingActionButton: s == null || s.checkin != null || s.networks.isEmpty
+          ? null
+          : FloatingActionButton.extended(
+              icon: const Icon(Icons.hiking),
+              label: const Text('Ich bin unterwegs'),
+              onPressed: () => _newTrip(s),
+            ),
       appBar: AppBar(
         title: const Text('Mom Watch'),
         actions: [
@@ -114,12 +163,27 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
                             'Meldungen kommen bis dahin über ntfy.'),
                       ),
                     ),
+                  if (s.networks.isEmpty)
+                    const Card(
+                      child: Padding(
+                        padding: EdgeInsets.all(16),
+                        child: Text('Du bist noch in keinem Netzwerk. Lass dir einen '
+                            'Einladungs-Link schicken oder leg im Web unter „Netzwerke“ eins an.'),
+                      ),
+                    ),
+                  if (s.checkin != null)
+                    _MyTripCard(
+                      checkin: s.checkin!,
+                      onFinish: () => _finish(s.checkin!),
+                      onExtend: () => _extend(s.checkin!),
+                      onCancel: () => _cancel(s.checkin!),
+                    ),
                   if (s.open.isEmpty)
                     const Card(
                       child: Padding(
                         padding: EdgeInsets.all(24),
-                        child: Text('✅ Gerade ist niemand unterwegs.',
-                            style: TextStyle(fontSize: 20)),
+                        child: Text('✅ Aus deinen Netzwerken ist gerade niemand unterwegs.',
+                            style: TextStyle(fontSize: 18)),
                       ),
                     ),
                   for (final c in s.open)
@@ -170,7 +234,7 @@ class _OpenCard extends StatelessWidget {
     final (Color color, String status) = switch (c.status) {
       'sos' => (Colors.red.shade100, '🆘 HILFE: ${c.sosReason ?? 'Notfall'}'),
       'escalated' => (Colors.red.shade100, '🚨 Keine Rückmeldung seit ${t.format(c.deadline)}!'),
-      'due' => (Colors.orange.shade100, '⏰ Zeit abgelaufen, Alarm läuft bei ${c.traveler}'),
+      'due' => (Colors.orange.shade100, '⏰ Zeit um – Alarm ans Netzwerk in ${_mmss(c.escalateAt)}'),
       _ => (
           Colors.green.shade50,
           left >= 0
@@ -187,20 +251,23 @@ class _OpenCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('${a.emoji} ${c.traveler}: ${a.label}',
+            Text('${a.emoji} ${c.traveler}',
                 style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+            Text(c.title.isNotEmpty ? c.title : a.label, style: const TextStyle(fontSize: 17)),
+            if (c.note != null && c.note!.isNotEmpty) Text('„${c.note}“'),
             const SizedBox(height: 6),
             Text(status, style: const TextStyle(fontSize: 18)),
             Text('Los um ${t.format(c.startedAt)}'
                 '${c.extensions > 0 ? ' · ${c.extensions}× verlängert' : ''}'),
-            if (acked.isNotEmpty) Text('Gesehen: $acked'),
+            Text(acked.isNotEmpty ? 'Gesehen: $acked' : 'Noch nicht gesehen'),
+            if (c.networks.isNotEmpty) Text('Netzwerk: ${c.networks.join(', ')}'),
             if (c.handledBy != null)
               Text('👉 ${c.handledBy} kümmert sich',
                   style: const TextStyle(fontWeight: FontWeight.bold)),
             if (c.locAt != null) Text('Standort von ${t.format(c.locAt!)}'),
             const SizedBox(height: 10),
             Wrap(spacing: 8, runSpacing: 8, children: [
-              if (!iAcked)
+              if (c.acks.isEmpty && !iAcked)
                 FilledButton.icon(
                     icon: const Icon(Icons.thumb_up),
                     label: const Text('Gesehen'),
@@ -217,6 +284,13 @@ class _OpenCard extends StatelessWidget {
                   icon: const Icon(Icons.call),
                   label: Text('${c.traveler} anrufen'),
                   onPressed: () => callNumber(c.travelerPhone),
+                ),
+              if (c.link != null && c.link!.isNotEmpty)
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.route),
+                  label: const Text('Tour'),
+                  onPressed: () => launchUrl(Uri.parse(c.link!),
+                      mode: LaunchMode.externalApplication),
                 ),
               if (c.mapUrl != null)
                 OutlinedButton.icon(
@@ -255,6 +329,75 @@ class _OpenCard extends StatelessWidget {
   }
 }
 
+String _mmss(DateTime t) {
+  final d = t.difference(DateTime.now());
+  if (d.isNegative) return '0:00';
+  return '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+}
+
+/// Die eigene Meldung: zurück, verlängern (mit Grund), abbrechen (mit Grund).
+class _MyTripCard extends StatelessWidget {
+  final Checkin checkin;
+  final VoidCallback onFinish;
+  final VoidCallback onExtend;
+  final VoidCallback onCancel;
+  const _MyTripCard({
+    required this.checkin,
+    required this.onFinish,
+    required this.onExtend,
+    required this.onCancel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = checkin;
+    final a = activityByKey(c.activity);
+    final t = DateFormat.Hm('de_AT');
+    final left = c.deadline.difference(DateTime.now()).inMinutes;
+    final soon = left <= 15;
+    final acked = c.acks.map((x) => x.name).join(', ');
+    return Card(
+      color: c.isAlarm || soon ? Colors.orange.shade100 : Colors.green.shade50,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(c.isPlanned ? '${a.emoji} Du bist ab ${t.format(c.startedAt)} unterwegs' : '${a.emoji} Du bist unterwegs',
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+          Text(c.title.isNotEmpty ? c.title : a.label, style: const TextStyle(fontSize: 17)),
+          const SizedBox(height: 6),
+          Text(c.isAlarm
+              ? 'Zeit ist um! Bitte melde dich zurück.'
+              : 'Zurück bis ${t.format(c.deadline)} (noch $left Min.)'
+                  '${c.extensions > 0 ? ' · ${c.extensions}× verlängert' : ''}'),
+          Text(acked.isNotEmpty ? 'Gesehen von $acked' : 'Noch nicht gesehen'),
+          if (c.networks.isNotEmpty) Text('Netzwerk: ${c.networks.join(', ')}'),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+            icon: const Icon(Icons.home),
+            label: const Text('Bin zurück', style: TextStyle(fontSize: 20)),
+            onPressed: onFinish,
+          ),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(
+                child: OutlinedButton.icon(
+                    icon: const Icon(Icons.more_time),
+                    label: const Text('Verlängern'),
+                    onPressed: onExtend)),
+            const SizedBox(width: 8),
+            Expanded(
+                child: OutlinedButton.icon(
+                    icon: const Icon(Icons.close),
+                    label: const Text('Abbrechen'),
+                    onPressed: onCancel)),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
+
 class _HistoryTile extends StatelessWidget {
   final Checkin checkin;
   const _HistoryTile({required this.checkin});
@@ -268,10 +411,11 @@ class _HistoryTile extends StatelessWidget {
     return ListTile(
       dense: true,
       leading: Text(a.emoji, style: const TextStyle(fontSize: 24)),
-      title: Text('${c.traveler}: ${a.label}'),
+      title: Text('${c.traveler}: ${c.title.isNotEmpty ? c.title : a.label}'),
       subtitle: Text('${d.format(c.startedAt)}'
           '${c.endedAt != null ? ' – ${t.format(c.endedAt!)}' : ''}'
-          '${c.sosReason != null ? ' · SOS' : ''}'),
+          '${c.sosReason != null ? ' · SOS' : ''}'
+          '${c.endKind == 'cancel' ? ' · abgebrochen' : ''}'),
     );
   }
 }

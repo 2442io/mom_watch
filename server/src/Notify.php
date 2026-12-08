@@ -28,6 +28,8 @@ final class Notify
                 'type' => $msg['type'], 'title' => $msg['title'], 'body' => $msg['body'],
                 'alarm' => !empty($msg['alarm']) ? '1' : '0', 'priority' => (string) ($msg['priority'] ?? 3),
                 'checkinId' => $checkin['id'] ?? '', 'map' => $checkin ? (Logic::mapsUrl($checkin) ?? '') : '',
+                'link' => (string) ($checkin['link'] ?? ''), 'deadline' => (string) ($checkin['deadline'] ?? ''),
+                'escalateAt' => $checkin ? (string) ((int) $checkin['deadline'] + Logic::ESCALATE_AFTER_MIN * 60) : '',
             ]);
             if ($r['gone']) Db::update('devices', ['fcm_token' => null], 'id = ?', [$d['id']]);
             $sent = $sent || $r['ok'];
@@ -60,13 +62,17 @@ final class Notify
                 $actions[] = ['action' => 'http', 'label' => '🏃 Ich kümmere mich', 'url' => Auth::actionUrl($member['id'], $cid, 'care'),
                     'method' => 'POST', 'clear' => true];
             }
+            if (in_array($msg['type'], ['soon', 'due', 'noack'], true)) {
+                $actions[] = ['action' => 'view', 'label' => 'Verlängern / beenden', 'url' => Config::appUrl() . '/m/' . $cid];
+            }
             $map = Logic::mapsUrl($checkin);
             if ($map) $actions[] = ['action' => 'view', 'label' => 'Karte', 'url' => $map];
+            if (!empty($checkin['link'])) $actions[] = ['action' => 'view', 'label' => 'Tour', 'url' => $checkin['link']];
         }
-        if (count($actions) < 3) $actions[] = ['action' => 'view', 'label' => 'App öffnen', 'url' => Config::appUrl() . '/'];
+        if (count($actions) < 3) $actions[] = ['action' => 'view', 'label' => 'App öffnen', 'url' => Config::appUrl() . ($checkin ? '/m/' . $checkin['id'] : '/')];
 
         $tags = ['escalated' => ['rotating_light'], 'sos' => ['sos'], 'due' => ['alarm_clock'], 'done' => ['white_check_mark'],
-            'checkin' => ['walking'], 'handled' => ['point_right'], 'remind' => ['bell'], 'test' => ['test_tube']][$msg['type']] ?? [];
+            'checkin' => ['walking'], 'handled' => ['point_right'], 'remind' => ['bell'], 'test' => ['test_tube'], 'soon' => ['hourglass_flowing_sand'], 'acked' => ['+1'], 'noack' => ['warning']][$msg['type']] ?? [];
 
         $payload = [
             'topic' => $member['ntfy_topic'],

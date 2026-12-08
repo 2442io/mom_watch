@@ -18,6 +18,6 @@
 </section>
 <?php if (!$journey['next']): ?>
   <section class="card calm"><div class="hero"><div class="badge-ic"><?= V::icon('shield', 28) ?></div><div><h2>Bereit</h2>
-    <p class="muted small">Wenn Mama losgeht, bekommst du eine Meldung. Meldet sie sich nicht zurück, gibt es einen Alarm mit Standort.</p></div></div></section>
+    <p class="muted small">Wenn jemand aus deinen Netzwerken unterwegs ist, bekommst du eine Meldung. Meldet sich jemand nicht rechtzeitig zurück, gibt es einen Alarm mit Standort.</p></div></div></section>
 <?php endif; ?>
-<p class="muted small" style="margin:16px 4px">So funktioniert es: Mama tippt vor dem Weggehen, wohin und wie lange. Ihr bestätigt mit „Gesehen“. Ist die Zeit um, klingelt bei ihr ein Wecker. Reagiert sie 5 Minuten nicht, bekommt ihr alle einen Alarm mit Standort – wer übernimmt, tippt „Ich kümmere mich“.</p>
+<p class="muted small" style="margin:16px 4px">So funktioniert es: Wer losgeht, meldet „unterwegs“ – mit Link zur Tour und Rückkehrzeit. Einer aus dem Netzwerk tippt „Gesehen“, die anderen erfahren es. 15 Minuten vor Ende kommt eine Erinnerung zum Verlängern oder Beenden. Ist die Zeit um und niemand meldet sich innerhalb von 5 Minuten, bekommen alle einen Alarm mit Standort und Countdown.</p>

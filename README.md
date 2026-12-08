@@ -2,7 +2,11 @@
 
 Check-in- und Notfall-App für die Familie. Sie läuft auf dem **eigenen Server (PHP)** und meldet sich über das **eigene SSO** an.
 
-Mama tippt vor dem Weggehen auf **Garten / Einkaufen / Spazieren …** und wählt, wie lange sie ungefähr weg ist. Die Kinder bekommen eine Meldung und bestätigen mit **„Gesehen“**. Ist die Zeit um, klingelt auf Mamas Handy ein lauter Vollbild-Alarm (**„Bin zurück“ / „+15 Min“ / „+30 Min“**). Reagiert sie 5 Minuten nicht, bekommen alle Kinder einen Alarm mit Standort. Wer übernimmt, drückt **„Ich kümmere mich“**. Der rote **NOTRUF**-Knopf hat große Kacheln für die Kinder, die Rettung (144), die Polizei (133) und den Euro-Notruf (112) und alarmiert dabei gleichzeitig die Familie.
+**Jede Person kann „Ich bin unterwegs“ melden**, z. B. eine Wanderung mit **Link zur Tour** und **Zeitfenster** (Start, Rückkehr spätestens). Die Meldung geht an die gewählten **Netzwerke** (z. B. „Familie“, „Wanderfreunde“), man kann in mehreren sein. **Ein „Gesehen“ reicht**, die anderen erfahren, wer bestätigt hat. **15 Minuten vor Ende** bekommt nur, wer unterwegs ist, eine Erinnerung: **verlängern** oder **beenden/abbrechen**, jeweils **mit Grund**, das Netzwerk wird informiert. Ist die Zeit um, haben die anderen **5 Minuten mit Countdown**, dann bekommen alle einen Alarm mit Standort. Wer übernimmt, drückt **„Ich kümmere mich“**.
+
+Mama (ohne eigenes Konto) bekommt die einfache App: **Garten / Einkaufen / Spazieren …**, ein lauter Vollbild-Wecker, wenn die Zeit um ist, und der rote **NOTRUF**-Knopf mit Kacheln für die Familie, Rettung (144), Polizei (133) und Euro-Notruf (112).
+
+**Netzwerke:** Wer ein Netzwerk anlegt, ist **Gründer**. Gründer und **Moderatoren** laden per Link ein (7 Tage gültig) und nehmen Personen ohne Konto (Mama) mit Kopplungs-Code dazu. Nur der Gründer ernennt Moderatoren, benennt um oder löscht.
 
 | Wer | Gerät | Wie |
 |---|---|---|
@@ -91,8 +95,8 @@ Wie beim SSO: Konfiguration, SSO-Kopplung, Firebase-Schlüssel und Datenbank geh
 
 ### 2. SSO-Zugang
 1. Gekoppelt wird je Kanal über `…/sso.php` (siehe oben). Im SSO vergleichst du den Prüfcode und klickst auf **Verbinden**.
-2. Stelle im SSO unter Verwaltung › Webseite › Einstellungen den Zugang auf **„Nur eingeladene Personen“**. Unter Zugriff hakst du dich und deine Brüder an.
-3. Wer sich als Erstes anmeldet, wird Verwalter. Weitere Verwalter legst du in der Webseite fest, oder über die SSO-Rolle `admin`.
+2. Stelle im SSO unter Verwaltung › Webseite › Einstellungen den Zugang auf **„Offen“** (mit Selbst-Registrierung). Dann bekommt jeder, der einen Einladungs-Link öffnet, automatisch Zugang. Mom Watch selbst lässt nur Personen mit Einladung in ein Netzwerk hinein; ohne Einladung sieht man nur „Du brauchst eine Einladung“.
+3. Wer sich als Erstes anmeldet, wird Verwalter (System) und Gründer des Netzwerks „Familie“.
 
 ### 3. Push für die Android-App (Firebase, gratis, einmalig ca. 10 Min)
 1. Lege unter <https://console.firebase.google.com> ein Projekt an. Analytics brauchst du nicht, und es bleibt beim **Spark-Tarif (gratis)**.
@@ -100,13 +104,13 @@ Wie beim SSO: Konfiguration, SSO-Kopplung, Firebase-Schlüssel und Datenbank geh
 3. Trage im GitHub-Repo unter **Settings › Secrets and variables › Actions › Variables** diese vier Werte ein. Du findest sie in Firebase unter Projekteinstellungen › Allgemein, und sie sind nicht geheim:
    `FIREBASE_PROJECT_ID`, `FIREBASE_APP_ID` (1:…:android:…), `FIREBASE_API_KEY`, `FIREBASE_SENDER_ID` (Projektnummer).
    Optional kommt `SERVER_URL` dazu (Standard `https://mom.2442.io`).
-4. Gehe in Firebase zu Projekteinstellungen › Dienstkonten › **Neuen privaten Schlüssel generieren**. Öffne die JSON-Datei und füge ihren Inhalt in der Mom-Watch-Webseite unter **Einstellungen › Push an die Android-App** ein. Die Datei ist geheim: Sie gehört nur auf deinen Server.
+4. Gehe in Firebase zu Projekteinstellungen › Dienstkonten › **Neuen privaten Schlüssel generieren**. Öffne die JSON-Datei und füge ihren Inhalt in der Mom-Watch-Webseite unter **System › Push an die Android-App** ein. Die Datei ist geheim: Sie gehört nur auf deinen Server.
 5. Starte den GitHub-Build neu, damit die APK mit Push gebaut wird.
 
 ### 4. Handys
-- **Mama:** Lege sie in der Webseite unter Einstellungen › **Mama hinzufügen** an. Du bekommst einen Code. Installiere die APK (`https://mom.2442.io/mom-watch.apk`) und gib den Code in der App ein. Erlaube alle Berechtigungen (Benachrichtigungen, Standort, Wecker, Vollbild). Stelle unter **Akku „Nicht eingeschränkt“** ein und löse in der App einmal den **Test-Alarm** aus.
-- **Android-Kinder:** Melde dich in der Webseite an und hole dir unter Einstellungen › **„Kopplungs-Code für mein Handy“** einen Code. Installiere die APK und gib den Code ein.
-- **iPhone-Kinder:** Melde dich in der Webseite an und folge unter Einstellungen dem Abschnitt **„iPhone: Meldungen über ntfy“**. Erlaube in den iPhone-Einstellungen für ntfy die „Zeitkritischen Mitteilungen“.
+- **Mama:** Lege sie in der Webseite unter **Netzwerke › Familie › Jemanden ohne eigenes Konto dazunehmen** an. Du bekommst einen Code. Installiere die APK (`https://mom.2442.io/mom-watch.apk`) und gib den Code in der App ein. Erlaube alle Berechtigungen (Benachrichtigungen, Standort, Wecker, Vollbild). Stelle unter **Akku „Nicht eingeschränkt“** ein und löse in der App einmal den **Test-Alarm** aus.
+- **Android-Kinder:** Öffne den Einladungs-Link, melde dich an und hole dir unter **Mein Handy** einen Code. Installiere die APK und gib den Code ein.
+- **iPhone-Kinder:** Öffne den Einladungs-Link, melde dich an und folge unter **Mein Handy** dem Abschnitt **„iPhone: Meldungen über ntfy“**. Erlaube in den iPhone-Einstellungen für ntfy die „Zeitkritischen Mitteilungen“.
 
 > Ehrlicher Hinweis zum iPhone: Ein Alarm, der auch im **Lautlos-Modus** klingelt, geht nur mit Apples „Critical Alerts“. Das braucht einen Apple-Developer-Account (99 $/Jahr) und eine eigene iOS-App. ntfy kommt als zeitkritische Mitteilung durch, ist aber im Lautlos-Modus nicht zu hören.
 

@@ -11,6 +11,9 @@ const activities = <Activity>[
   Activity('spazieren', 'Spazieren', '🚶‍♀️'),
   Activity('arzt', 'Arzt', '🩺'),
   Activity('besuch', 'Besuch', '☕'),
+  Activity('wandern', 'Wandern', '🥾'),
+  Activity('rad', 'Radfahren', '🚲'),
+  Activity('reise', 'Reise', '🧳'),
   Activity('sonstiges', 'Unterwegs', '📍'),
 ];
 
@@ -30,6 +33,21 @@ class FamilyContact {
         j['name'] as String? ?? '?',
         j['phone'] as String? ?? '',
         j['role'] as String? ?? 'kind',
+      );
+}
+
+class Network {
+  final String id;
+  final String name;
+  final String role; // founder | moderator | member
+  final int size;
+  Network(this.id, this.name, this.role, this.size);
+
+  factory Network.fromJson(Map<String, dynamic> j) => Network(
+        j['id'] as String? ?? '',
+        j['name'] as String? ?? '',
+        j['role'] as String? ?? 'member',
+        (j['size'] as num?)?.toInt() ?? 1,
       );
 }
 
@@ -57,6 +75,14 @@ class Checkin {
   final List<Ack> acks;
   final String? mapUrl;
   final DateTime? locAt;
+  final String title;
+  final String? link;
+  final String? note;
+  final String travelerId;
+  final List<String> networks;
+  final String? endKind;
+  final String? endReason;
+  final DateTime escalateAt;
 
   Checkin({
     required this.id,
@@ -74,7 +100,18 @@ class Checkin {
     required this.acks,
     this.mapUrl,
     this.locAt,
+    this.title = '',
+    this.link,
+    this.note,
+    this.travelerId = '',
+    this.networks = const [],
+    this.endKind,
+    this.endReason,
+    required this.escalateAt,
   });
+
+  /// Geplant: beginnt erst in der Zukunft.
+  bool get isPlanned => startedAt.isAfter(DateTime.now());
 
   bool get isOpen => status != 'done';
   bool get isAlarm =>
@@ -98,6 +135,16 @@ class Checkin {
             .toList(),
         mapUrl: j['map'] as String?,
         locAt: j['loc_at'] == null ? null : _ts(j['loc_at']),
+        title: j['title'] as String? ?? '',
+        link: j['link'] as String?,
+        note: j['note'] as String?,
+        travelerId: j['traveler_id'] as String? ?? '',
+        networks: ((j['networks'] as List?) ?? []).map((e) => '$e').toList(),
+        endKind: j['end_kind'] as String?,
+        endReason: j['end_reason'] as String?,
+        escalateAt: j['escalate_at'] == null
+            ? _ts(j['deadline']).add(const Duration(minutes: 5))
+            : _ts(j['escalate_at']),
       );
 }
 
@@ -106,8 +153,9 @@ class AppState {
   final String myName;
   final String role; // mama | kind
   final List<FamilyContact> family;
-  final Checkin? checkin; // Mama: ihr offener Check-in
-  final List<Checkin> open; // Kinder: offene Check-ins
+  final Checkin? checkin; // eigene offene Meldung
+  final List<Network> networks;
+  final List<Checkin> open; // offene Meldungen der anderen
   final List<Checkin> recent; // Kinder: Verlauf
   final bool push;
 
@@ -117,6 +165,7 @@ class AppState {
     required this.role,
     required this.family,
     this.checkin,
+    this.networks = const [],
     this.open = const [],
     this.recent = const [],
     this.push = false,
@@ -139,6 +188,9 @@ class AppState {
       checkin: j['checkin'] == null
           ? null
           : Checkin.fromJson(j['checkin'] as Map<String, dynamic>),
+      networks: ((j['networks'] as List?) ?? [])
+          .map((e) => Network.fromJson(e as Map<String, dynamic>))
+          .toList(),
       open: list(j['open']),
       recent: list(j['recent']),
       push: j['push'] == true,

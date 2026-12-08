@@ -14,7 +14,7 @@ file_put_contents("$tmp/.env", "APP_URL=https://mom.example.at\nDB_DRIVER=sqlite
 
 require dirname(__DIR__) . '/src/bootstrap.php';
 
-use MomWatch\{Auth, Checkins, Db, Fcm, Logic, Members, Notify};
+use MomWatch\{Auth, Checkins, Db, Fcm, Logic, Members, Networks, Notify};
 
 $failures = 0;
 $count = 0;
@@ -29,7 +29,7 @@ function check(string $name, bool $ok, string $info = ''): void
 
 $sent = [];
 Notify::$transport = static function (string $url, array $p) use (&$sent) {
-    $sent[] = ['via' => 'ntfy', 'topic' => $p['topic'], 'title' => $p['title'], 'priority' => $p['priority'], 'actions' => $p['actions']];
+    $sent[] = ['via' => 'ntfy', 'topic' => $p['topic'], 'title' => $p['title'], 'body' => $p['message'] ?? '', 'priority' => $p['priority'], 'actions' => $p['actions']];
     return ['ok' => true, 'detail' => 'HTTP 200'];
 };
 $fcmSent = [];
@@ -46,7 +46,17 @@ $base = ['activity' => 'einkaufen', 'traveler_name' => 'Mama', 'duration_min' =>
 $m = Logic::messages(null, $base + ['status' => 'active']);
 check('neuer Check-in → Kinder', count($m) === 1 && $m[0]['to'] === 'kids' && str_contains($m[0]['body'], '11:30'), json_encode($m));
 check('vor Ablauf nichts', Logic::tick($base + ['status' => 'active'], $t0 + 60) === null);
-check('Erinnerung nach 5 Min', (Logic::tick($base + ['status' => 'active'], $t0 + 301)['remind'] ?? false) === true);
+check('Erinnerung nach 10 Min, wenn niemand bestätigt hat', (Logic::tick($base + ['status' => 'active'], $t0 + 601)['remind'] ?? false) === true);
+check('keine Erinnerung, wenn einer bestätigt hat', Logic::tick($base + ['status' => 'active', 'acks' => [['member_id' => 'x']]], $t0 + 601) === null);
+check('nach 15 Min ohne Bestätigung: Hinweis an die Person', (Logic::tick(array_merge($base, ['status' => 'active', 'reminder_sent' => 1, 'deadline' => $t0 + 7200]), $t0 + 901)['noack'] ?? false) === true);
+$hike = array_merge($base, ['status' => 'active', 'traveler_role' => 'kind', 'deadline' => $t0 + 4 * 3600, 'acks' => [['member_id' => 'x']]]);
+check('15 Min vor Ende: Erinnerung an die Person unterwegs', (Logic::tick($hike, $t0 + 4 * 3600 - 899)['soon'] ?? false) === true);
+check('…nicht für Mama (eigener Wecker)', Logic::tick(array_merge($hike, ['traveler_role' => 'mama']), $t0 + 4 * 3600 - 899) === null);
+check('…nicht zweimal', Logic::tick(array_merge($hike, ['soon_sent' => 1]), $t0 + 4 * 3600 - 600) === null);
+$m = Logic::messages($hike, array_merge($hike, ['deadline' => $t0 + 5 * 3600, 'event_reason' => 'Hütte, Kaiserschmarrn']));
+check('Verlängern mit Grund → Netzwerk', ($m[0]['type'] ?? '') === 'extended' && str_contains($m[0]['body'], 'Kaiserschmarrn'));
+$m = Logic::messages($hike, array_merge($hike, ['status' => 'done', 'end_kind' => 'cancel', 'event_reason' => 'Gewitter']));
+check('Abbrechen mit Grund → Netzwerk', str_contains($m[0]['title'], 'abgebrochen') && str_contains($m[0]['body'], 'Gewitter'));
 check('Ablauf → due', (Logic::tick($base + ['status' => 'active', 'reminder_sent' => 1], $t0 + 1801)['update']['status'] ?? '') === 'due');
 check('due → escalated nach 5 Min', (Logic::tick($base + ['status' => 'due', 'due_at' => $t0 + 1801], $t0 + 2101)['update']['status'] ?? '') === 'escalated');
 check('due bleibt vor 5 Min', Logic::tick($base + ['status' => 'due', 'due_at' => $t0 + 1801], $t0 + 1900) === null);
@@ -68,6 +78,11 @@ check('Migrationen eingespielt', Db::pending() === [], implode(',', Db::pending(
 $mama = Members::create(['name' => 'Mama', 'phone' => '+43 664 1', 'role' => 'mama']);
 $chris = Members::create(['sub' => 's-chris', 'name' => 'Christoph', 'phone' => '+43 660 2', 'role' => 'kind', 'is_admin' => 1]);
 $bro = Members::create(['sub' => 's-bro', 'name' => 'Bruder', 'role' => 'kind']);
+$fam = Networks::create('Familie', $chris);
+Networks::join($fam['id'], $mama['id']);
+Networks::join($fam['id'], $bro['id']);
+$friend = Members::create(['sub' => 's-anna', 'name' => 'Anna', 'role' => 'kind']);
+$hikers = Networks::create('Wanderfreunde', $chris);
 
 // Mama koppelt ihr Handy, Christoph seine Android-App; der Bruder hat ein iPhone (nur ntfy)
 $code = Auth::createPairCode($mama['id']);
@@ -93,9 +108,10 @@ check('Aktions-Link gültig', $act !== null && $act[0] === $bro['id'] && $act[2]
 check('manipulierter Link ungültig', Auth::verifyAction($tok . 'x') === null);
 Checkins::ack(Checkins::load($c['id']), $bro);
 
+check('Erstes „Gesehen“: Christoph erfährt es', (bool) array_filter($fcmSent, fn($m) => $m['token'] === 'tok-chris' && $m['data']['type'] === 'acked'));
 $sent = []; $fcmSent = [];
-Checkins::tick((int) $c['started_at'] + 301);
-check('Erinnerung nur an Christoph (Bruder hat bestätigt)', count($fcmSent) === 1 && $fcmSent[0]['data']['type'] === 'remind' && count($sent) === 0);
+Checkins::tick((int) $c['started_at'] + 601);
+check('keine Erinnerung mehr (einer hat bestätigt)', count($fcmSent) === 0 && count($sent) === 0);
 
 $sent = []; $fcmSent = [];
 Checkins::tick((int) $c['deadline'] + 10);
@@ -130,6 +146,38 @@ $s = Checkins::sos($mama, 'Ruft Rettung (144)', ['lat' => 47.2, 'lng' => 15.5]);
 check('SOS ohne Check-in', $s['status'] === 'sos');
 check('SOS-Alarm an alle Kinder', count($sent) === 1 && $sent[0]['priority'] === 5 && count($fcmSent) === 1);
 Checkins::finish($s, 'Christoph');
+
+echo "Netzwerke\n";
+$inv = Networks::invite($hikers['id'], $chris);
+check('Einladungs-Link gültig', (Networks::inviteInfo($inv)['network_name'] ?? '') === 'Wanderfreunde');
+check('Einladung angenommen', Networks::accept($inv, $friend) !== null && Networks::role($hikers['id'], $friend['id']) === 'member');
+check('falscher Link ungültig', Networks::inviteInfo($inv . 'x') === null);
+check('Mitglied darf nicht verwalten', !Networks::canManage($hikers['id'], $friend));
+Networks::setRole($hikers['id'], $friend['id'], 'moderator');
+check('Moderator darf verwalten', Networks::canManage($hikers['id'], $friend));
+Networks::setRole($hikers['id'], $chris['id'], 'member');
+check('Gründer bleibt Gründer', Networks::role($hikers['id'], $chris['id']) === 'founder');
+
+$sent = []; $fcmSent = [];
+$hike = Checkins::start($chris, 'wandern', 240, null, ['title' => 'Hochschwab', 'link' => 'komoot.com/tour/123', 'networks' => [$hikers['id']]]);
+check('Christoph meldet sich unterwegs (nur Wanderfreunde)', $hike['link'] === 'https://komoot.com/tour/123' && count($hike['networks']) === 1);
+check('nur Anna wird benachrichtigt, nicht Mama/Bruder', count($sent) === 1 && $sent[0]['topic'] === $friend['ntfy_topic'] && str_contains($sent[0]['title'], 'Hochschwab'));
+check('Anna sieht die Meldung, der Bruder nicht', Checkins::visibleTo($hike, $friend) && !Checkins::visibleTo($hike, $bro));
+check('offene Meldungen je Person', count(Checkins::open($friend)) === 1 && count(Checkins::open($bro)) === 0);
+$sent = []; $fcmSent = [];
+Checkins::tick((int) $hike['deadline'] - 600);
+check('15 Min vor Ende: Christoph wird erinnert', (bool) array_filter($fcmSent, fn($m) => $m['token'] === 'tok-chris' && $m['data']['type'] === 'soon'));
+$sent = []; $fcmSent = [];
+$hike = Checkins::extend(Checkins::load($hike['id']), 60, 'Hütte, Kaiserschmarrn', $chris);
+check('Verlängert mit Grund, Anna erfährt es', str_contains($sent[0]['body'] ?? '', 'Kaiserschmarrn') && (int) $hike['soon_sent'] === 0);
+$sent = []; $fcmSent = [];
+$hike = Checkins::cancel($hike, 'Gewitter', $chris);
+check('Abgebrochen mit Grund', $hike['status'] === 'done' && $hike['end_kind'] === 'cancel' && str_contains($sent[0]['body'] ?? '', 'Gewitter'));
+check('Verlauf mit Gründen', count($hike['events']) === 3 && $hike['events'][1]['reason'] === 'Hütte, Kaiserschmarrn');
+$sent = []; $fcmSent = [];
+$later = Checkins::start($chris, 'rad', 0, null, ['starts_at' => time() + 3600, 'until' => time() + 4 * 3600]);
+check('geplante Meldung an alle eigenen Netzwerke', count($later['networks']) === 2 && str_contains($sent[0]['body'] ?? $fcmSent[0]['data']['body'] ?? '', 'Geplant'));
+Checkins::finish($later);
 
 echo "Fehlerfälle\n";
 Db::run('UPDATE {devices} SET fcm_token = ? WHERE member_id = ?', ['dead', $chris['id']]);

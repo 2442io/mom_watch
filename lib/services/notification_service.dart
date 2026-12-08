@@ -124,6 +124,30 @@ Future<void> scheduleLocalDueAlarm(String checkinId, DateTime deadline) async {
   );
 }
 
+/// Erinnerung für den, der unterwegs ist: 15 Minuten vor Ende, damit er
+/// verlängert oder beendet. Läuft lokal, auch ohne Netz am Berg.
+Future<void> scheduleLocalSoonReminder(String checkinId, DateTime deadline) async {
+  await initLocalNotifications();
+  final id = (notificationIdFor(checkinId) ^ 0x5157) & 0x7fffffff;
+  await _plugin.cancel(id: id);
+  final when = tz.TZDateTime.from(
+      deadline.subtract(const Duration(minutes: 15)).toUtc(), tz.UTC);
+  if (when.isBefore(tz.TZDateTime.now(tz.UTC))) return;
+  await _plugin.zonedSchedule(
+    id: id,
+    scheduledDate: when,
+    notificationDetails: _infoDetails(),
+    androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+    title: '⏳ Noch 15 Minuten',
+    body: 'Verlängern oder beenden? Sonst bekommt dein Netzwerk einen Alarm.',
+  );
+}
+
+Future<void> cancelLocalReminders(String checkinId) async {
+  await cancelLocal(notificationIdFor(checkinId));
+  await cancelLocal((notificationIdFor(checkinId) ^ 0x5157) & 0x7fffffff);
+}
+
 Future<void> requestAndroidPermissions({required bool mama}) async {
   await initLocalNotifications();
   final android = _plugin.resolvePlatformSpecificImplementation<

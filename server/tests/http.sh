@@ -33,13 +33,32 @@ if [[ -n "${MW_TEST_MYSQL:-}" ]]; then
   t "Assistent danach gesperrt" '[[ "$(curl -s $B/)" != *"Mom Watch einrichten"* ]]'
 fi
 home=$(curl -s $B/)
-t "Startseite für Kinder" '[[ "$home" == *"niemand unterwegs"* ]]'
-csrf=$(curl -s $B/familie | grep -o 'name="csrf" value="[^"]*"' | head -1 | sed 's/.*value="//;s/"//')
-t "Einstellungen mit CSRF" '[[ -n "$csrf" ]]'
-loc=$(curl -s -o /dev/null -w '%{redirect_url}' -X POST -d "csrf=$csrf&do=add_mama&name=Mama&phone=%2B43664" $B/settings)
+t "Startseite für Kinder" '[[ "$home" == *"Alle sind zu Hause"* ]]'
+csrf=$(curl -s $B/handy | grep -o 'name="csrf" value="[^"]*"' | head -1 | sed 's/.*value="//;s/"//' || true)
+t "Formulare mit CSRF" '[[ -n "$csrf" ]]'
+net=$(curl -s $B/netzwerke | grep -o '/netzwerke/[a-z0-9]\{16\}' | head -1 | sed 's#.*/##' || true)
+t "Erstes Netzwerk „Familie“ angelegt" '[[ ${#net} -eq 16 && "$(curl -s $B/netzwerke/$net)" == *"Gründer"* ]]'
+loc=$(curl -s -o /dev/null -w '%{redirect_url}' -X POST -d "csrf=$csrf&do=add_mama&name=Mama&phone=%2B43664" $B/netzwerke/$net)
 code=$(echo "$loc" | sed 's/.*pair=//;s/&.*//')
-t "Mama angelegt, Kopplungs-Code" '[[ ${#code} -eq 6 ]]'
-t "POST ohne CSRF abgelehnt" '[[ $(curl -s -o /dev/null -w "%{http_code}" -X POST -d "do=profile&name=X" $B/settings) == 400 ]]'
+t "Mama angelegt, Kopplungs-Code" '[[ ${#code} -eq 6 && "$(curl -s "$loc")" == *"Kopplungs-Code"* ]]'
+t "POST ohne CSRF abgelehnt" '[[ $(curl -s -o /dev/null -w "%{http_code}" -X POST -d "do=profile&name=X" $B/handy) == 400 ]]'
+loc=$(curl -s -o /dev/null -w '%{redirect_url}' -X POST -d "csrf=$csrf&do=invite" $B/netzwerke/$net)
+inv=$(echo "$loc" | sed 's/.*link=//;s/#.*//')
+t "Einladungs-Link" '[[ ${#inv} -ge 20 && "$(curl -s "$loc")" == *"/einladung/$inv"* ]]'
+t "Einladung für Mitglieder leitet ins Netzwerk" '[[ "$(curl -s -o /dev/null -w "%{redirect_url}" $B/einladung/$inv)" == *"/netzwerke/$net" ]]'
+t "Ungültige Einladung: 410" '[[ $(curl -s -o /dev/null -w "%{http_code}" $B/einladung/xxxxxxxxxxxxxxxxxxxxxxxx) == 410 ]]'
+loc=$(curl -s -o /dev/null -w '%{redirect_url}' -X POST -d "csrf=$csrf&do=create&name=Wanderfreunde" $B/netzwerke)
+t "Zweites Netzwerk" '[[ "$loc" == *"/netzwerke/"* && "$(curl -s $B/netzwerke)" == *"Wanderfreunde"* ]]'
+t "Formular „unterwegs“" '[[ "$(curl -s $B/unterwegs)" == *"Zurück spätestens"* ]]'
+until=$(TZ=Europe/Vienna date -d '+2 hours' +%Y-%m-%dT%H:%M)
+loc=$(curl -s -o /dev/null -w '%{redirect_url}' -X POST -d "csrf=$csrf&activity=wandern&title=Hochschwab&when=now&networks[]=$net" --data-urlencode "until=$until" --data-urlencode "link=komoot.de/tour/1" $B/unterwegs)
+mid=$(echo "$loc" | sed 's#.*/m/##')
+trip=$(curl -s "$loc")
+t "Eigene Meldung mit Tour-Link" '[[ "$trip" == *"Hochschwab"* && "$trip" == *"https://komoot.de/tour/1"* ]]'
+curl -s -o /dev/null -X POST -d "csrf=$csrf&do=extend&minutes=60&reason=Hütte+offen" $B/m/$mid
+t "Verlängern mit Grund" '[[ "$(curl -s $B/m/$mid)" == *"Hütte offen"* ]]'
+curl -s -o /dev/null -X POST -d "csrf=$csrf&do=cancel&reason=Wetter" $B/m/$mid
+t "Abbrechen mit Grund" '[[ "$(curl -s $B/m/$mid)" == *"Abgebrochen"* ]]'
 tok=$(curl -s -X POST -H 'Content-Type: application/json' -d "{\"code\":\"$code\",\"device\":\"Samsung\"}" $B/api/pair | php -r 'echo json_decode(stream_get_contents(STDIN),true)["token"] ?? "";')
 t "App koppelt sich" '[[ ${#tok} -eq 64 ]]'
 t "API ohne Token: 401" '[[ $(curl -s -o /dev/null -w "%{http_code}" $B/api/state) == 401 ]]'
@@ -63,10 +82,10 @@ t "Health antwortet" '[[ "$(curl -s $B/health)" == *"\"version\""* ]]'
 loc=$(curl -s -o /dev/null -w '%{redirect_url}' "$B/sso.php?sso=pair")
 t "SSO koppeln: Weiterleitung zur Kopplungsseite" '[[ "$loc" == "$B/sso.php" ]]'
 t "SSO koppeln: Prüfcode wird angezeigt" '[[ "$(curl -s $B/sso.php)" == *"Prüfcode"* ]]'
-for pg in / /einrichtung /handy /familie /system; do
+for pg in / /einrichtung /handy /netzwerke /unterwegs /system; do
   t "Seite $pg" '[[ $(curl -s -o /dev/null -w "%{http_code}" $B$pg) == 200 ]]'
 done
-t "Alte Einstellungen leiten weiter" '[[ $(curl -s -o /dev/null -w "%{http_code}" $B/settings) == 303 ]]'
+t "Alte Seiten leiten weiter" '[[ $(curl -s -o /dev/null -w "%{http_code}" $B/settings) == 303 && $(curl -s -o /dev/null -w "%{http_code}" $B/familie) == 303 ]]'
 t "Einrichtung: Mama-Handy erledigt" '[[ "$(curl -s $B/einrichtung)" == *"done"* ]]'
 r=$(curl -s -o /dev/null -w '%{redirect_url}' -X POST -d "csrf=$csrf&do=notify_ok" $B/handy)
 t "Test bestätigt" '[[ "$(curl -s $B/handy)" == *"Du bekommst die Alarme"* ]]'

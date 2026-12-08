@@ -48,14 +48,25 @@ final class Auth
         $m = Db::one('SELECT * FROM {members} WHERE sub = ?', [$u['sub']]);
         $roles = (array) ($u['app_roles'] ?? []);
         if (!$m) {
+            // Die allererste Person richtet ein: Verwaltung des Servers und Gründer des ersten Netzwerks.
+            // Alle anderen kommen über einen Einladungs-Link in ein Netzwerk (das SSO darf für die App offen sein).
             $first = (int) Db::value("SELECT COUNT(*) FROM {members} WHERE role = 'kind'") === 0;
             $m = Members::create([
                 'sub' => $u['sub'],
                 'email' => (string) ($u['email'] ?? ''),
-                'name' => (string) ($u['name'] ?? '') ?: 'Kind',
+                'name' => (string) ($u['name'] ?? '') ?: 'Ich',
                 'role' => 'kind',
                 'is_admin' => $first || in_array('admin', $roles, true) ? 1 : 0,
             ]);
+            if ($first) {
+                $fam = Networks::get('familie000000000');
+                if ($fam) {
+                    Networks::join($fam['id'], $m['id'], 'founder');
+                    Db::update('networks', ['created_by' => $m['id']], 'id = ?', [$fam['id']]);
+                } else {
+                    Networks::create('Familie', $m);
+                }
+            }
         } elseif (in_array('admin', $roles, true) && !(int) $m['is_admin']) {
             Db::update('members', ['is_admin' => 1], 'id = ?', [$m['id']]);
             $m['is_admin'] = 1;

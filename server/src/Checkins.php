@@ -3,18 +3,40 @@ declare(strict_types=1);
 
 namespace MomWatch;
 
-/** Check-ins anlegen, ändern, Timer – jede Änderung verschickt die passenden Meldungen (Logic::messages). */
+/**
+ * Unterwegs-Meldungen (intern „Check-ins“) anlegen, ändern, Timer – jede Änderung verschickt die passenden Meldungen
+ * (Logic::messages) an die Menschen in den Netzwerken der Meldung.
+ */
 final class Checkins
 {
     public static function load(string $id): ?array
     {
-        $c = Db::one('SELECT c.*, m.name AS traveler_name, m.phone AS traveler_phone, h.name AS handled_by_name
+        $c = Db::one('SELECT c.*, m.name AS traveler_name, m.phone AS traveler_phone, m.role AS traveler_role, h.name AS handled_by_name
             FROM {checkins} c JOIN {members} m ON m.id = c.member_id LEFT JOIN {members} h ON h.id = c.handled_by
             WHERE c.id = ?', [$id]);
         if (!$c) return null;
         $c['acks'] = Db::all('SELECT a.member_id, a.at, m.name FROM {acks} a JOIN {members} m ON m.id = a.member_id
             WHERE a.checkin_id = ? ORDER BY a.at', [$id]);
+        $c['networks'] = Db::all('SELECT n.id, n.name FROM {checkin_networks} cn JOIN {networks} n ON n.id = cn.network_id
+            WHERE cn.checkin_id = ? ORDER BY n.name', [$id]);
+        $c['events'] = Db::all('SELECT e.*, m.name FROM {checkin_events} e LEFT JOIN {members} m ON m.id = e.member_id
+            WHERE e.checkin_id = ? ORDER BY e.at', [$id]);
         return $c;
+    }
+
+    /** Wer bekommt die Meldungen? Alle in den Netzwerken der Meldung, ohne die Person selbst. */
+    public static function audience(array $c): array
+    {
+        return Db::all('SELECT DISTINCT m.* FROM {members} m JOIN {network_members} nm ON nm.member_id = m.id
+            JOIN {checkin_networks} cn ON cn.network_id = nm.network_id WHERE cn.checkin_id = ? AND m.id <> ?', [$c['id'], $c['member_id']]);
+    }
+
+    /** Darf diese Person die Meldung sehen (eigene oder aus einem ihrer Netzwerke)? */
+    public static function visibleTo(array $c, array $member): bool
+    {
+        if ($c['member_id'] === $member['id']) return true;
+        return (bool) Db::value('SELECT 1 FROM {checkin_networks} cn JOIN {network_members} nm ON nm.network_id = cn.network_id
+            WHERE cn.checkin_id = ? AND nm.member_id = ?', [$c['id'], $member['id']]);
     }
 
     /** Offener Check-in einer Person (Mama). */
@@ -25,50 +47,86 @@ final class Checkins
         return $id ? self::load((string) $id) : null;
     }
 
-    public static function open(): array
+    /** Offene Meldungen, die eine Person sehen darf (ohne Angabe: alle – nur für Tests und den Timer). */
+    public static function open(?array $for = null): array
     {
-        $ids = Db::all("SELECT id FROM {checkins} WHERE status IN ('active','due','escalated','sos') ORDER BY started_at DESC");
+        return self::visible("status IN ('active','due','escalated','sos')", $for, 100);
+    }
+
+    public static function recent(int $limit = 20, ?array $for = null): array
+    {
+        return self::visible("status = 'done'", $for, max(1, min(100, $limit)));
+    }
+
+    private static function visible(string $where, ?array $for, int $limit): array
+    {
+        if ($for === null) {
+            $ids = Db::all("SELECT id FROM {checkins} WHERE $where ORDER BY started_at DESC LIMIT $limit");
+        } else {
+            $ids = Db::all("SELECT DISTINCT c.id, c.started_at FROM {checkins} c LEFT JOIN {checkin_networks} cn ON cn.checkin_id = c.id
+                LEFT JOIN {network_members} nm ON nm.network_id = cn.network_id
+                WHERE c.$where AND (c.member_id = ? OR nm.member_id = ?) ORDER BY c.started_at DESC LIMIT $limit", [$for['id'], $for['id']]);
+        }
         return array_map(static fn($r) => self::load($r['id']), $ids);
     }
 
-    public static function recent(int $limit = 20): array
-    {
-        $ids = Db::all("SELECT id FROM {checkins} WHERE status = 'done' ORDER BY started_at DESC LIMIT " . max(1, min(100, $limit)));
-        return array_map(static fn($r) => self::load($r['id']), $ids);
-    }
-
-    public static function start(array $member, string $activity, int $minutes, ?array $loc = null): array
+    /**
+     * Neue Unterwegs-Meldung.
+     * $opt: title, link, note, starts_at (Zeitstempel, sonst jetzt), until (Zeitstempel, sonst jetzt + $minutes), networks (IDs, sonst alle eigenen)
+     */
+    public static function start(array $member, string $activity, int $minutes, ?array $loc = null, array $opt = []): array
     {
         if (!isset(Logic::ACTIVITIES[$activity])) $activity = 'sonstiges';
-        $minutes = max(5, min(12 * 60, $minutes));
-        // Ein noch offener alter Check-in wird beendet (Mama ist ja offensichtlich wieder da).
-        foreach (Db::all("SELECT id FROM {checkins} WHERE member_id = ? AND status = 'active'", [$member['id']]) as $old) {
-            Db::update('checkins', ['status' => 'done', 'ended_at' => time(), 'updated_at' => time()], 'id = ?', [$old['id']]);
-        }
         $now = time();
+        $start = (int) ($opt['starts_at'] ?? 0);
+        $start = $start > $now + 60 && $start < $now + 30 * 86400 ? $start : $now;
+        $until = (int) ($opt['until'] ?? 0);
+        if ($until <= $start) $until = $start + max(5, min(12 * 60, $minutes)) * 60;
+        $until = min($until, $start + 14 * 86400);
+        // Eine noch offene, nicht alarmierte alte Meldung wird beendet (die Person ist ja offensichtlich wieder da).
+        foreach (Db::all("SELECT id FROM {checkins} WHERE member_id = ? AND status = 'active' AND started_at <= ?", [$member['id'], $now]) as $old) {
+            Db::update('checkins', ['status' => 'done', 'ended_at' => $now, 'end_kind' => 'back', 'updated_at' => $now], 'id = ?', [$old['id']]);
+        }
+        $mine = Networks::ids($member['id']);
+        $nets = array_values(array_intersect($mine, array_map('strval', (array) ($opt['networks'] ?? $mine))));
+        if (!$nets) $nets = $mine;
         $id = Db::id();
         Db::insert('checkins', [
-            'id' => $id, 'member_id' => $member['id'], 'activity' => $activity, 'duration_min' => $minutes,
-            'status' => 'active', 'started_at' => $now, 'deadline' => $now + $minutes * 60, 'updated_at' => $now,
+            'id' => $id, 'member_id' => $member['id'], 'activity' => $activity, 'duration_min' => intdiv($until - $start, 60),
+            'status' => 'active', 'started_at' => $start, 'deadline' => $until, 'updated_at' => $now, 'created_at' => $now,
+            'title' => self::text($opt['title'] ?? null, 80), 'link' => self::url($opt['link'] ?? null), 'note' => self::text($opt['note'] ?? null, 300),
         ] + self::locFields($loc));
+        foreach ($nets as $n) Db::insert('checkin_networks', ['checkin_id' => $id, 'network_id' => $n]);
+        self::event($id, $member['id'], 'start');
         $after = self::load($id);
         self::notify(null, $after);
         return $after;
     }
 
-    public static function extend(array $c, int $minutes): array
+    public static function extend(array $c, int $minutes, string $reason = '', ?array $by = null): array
     {
-        $minutes = max(5, min(240, $minutes));
+        $minutes = max(5, min(24 * 60, $minutes));
         $base = max((int) $c['deadline'], time());
+        $reason = (string) self::text($reason, 200);
+        self::event($c['id'], $by['id'] ?? $c['member_id'], 'extend', $minutes, $reason);
         return self::change($c, [
-            'status' => 'active', 'deadline' => $base + $minutes * 60, 'due_at' => null,
+            'status' => 'active', 'deadline' => $base + $minutes * 60, 'due_at' => null, 'soon_sent' => 0,
             'extensions' => (int) $c['extensions'] + 1, 'reescalated' => 0,
-        ]);
+        ], null, $reason);
     }
 
     public static function finish(array $c, ?string $closedBy = null): array
     {
-        return self::change($c, ['status' => 'done', 'ended_at' => time(), 'closed_by' => $closedBy]);
+        self::event($c['id'], null, 'finish', null, $closedBy);
+        return self::change($c, ['status' => 'done', 'ended_at' => time(), 'closed_by' => $closedBy, 'end_kind' => 'back']);
+    }
+
+    /** Abbrechen (mit Grund) – z. B. Wanderung wegen Wetter abgesagt. */
+    public static function cancel(array $c, string $reason, ?array $by = null): array
+    {
+        $reason = (string) self::text($reason, 200);
+        self::event($c['id'], $by['id'] ?? $c['member_id'], 'cancel', null, $reason);
+        return self::change($c, ['status' => 'done', 'ended_at' => time(), 'end_kind' => 'cancel', 'end_reason' => $reason], null, $reason);
     }
 
     public static function location(array $c, array $loc): array
@@ -91,17 +149,29 @@ final class Checkins
         $id = Db::id();
         Db::insert('checkins', [
             'id' => $id, 'member_id' => $member['id'], 'activity' => 'sonstiges', 'duration_min' => 0, 'status' => 'sos',
-            'started_at' => $now, 'deadline' => $now, 'sos_at' => $now, 'sos_reason' => $reason, 'updated_at' => $now,
+            'started_at' => $now, 'deadline' => $now, 'sos_at' => $now, 'sos_reason' => $reason, 'updated_at' => $now, 'created_at' => $now,
         ] + self::locFields($loc));
+        // Notruf geht an alle eigenen Netzwerke
+        foreach (Networks::ids($member['id']) as $n) Db::insert('checkin_networks', ['checkin_id' => $id, 'network_id' => $n]);
         $after = self::load($id);
         self::notify(null, $after);
         return $after;
     }
 
+    /** „Gesehen“. Eines reicht: Beim ersten erfahren es die anderen und die Person unterwegs. */
     public static function ack(array $c, array $member): void
     {
+        if ($c['member_id'] === $member['id']) return;
         if (Db::one('SELECT 1 FROM {acks} WHERE checkin_id = ? AND member_id = ?', [$c['id'], $member['id']])) return;
+        $first = empty($c['acks']);
         Db::insert('acks', ['checkin_id' => $c['id'], 'member_id' => $member['id'], 'at' => time()]);
+        if ($first && in_array($c['status'], ['active'], true)) {
+            $msg = Logic::acked($c, $member['name']);
+            $msg['to'] = 'kidsExcept';
+            $msg['except'] = $member['id'];
+            self::deliver($msg, $c);
+            if ($c['traveler_role'] !== 'mama') self::deliver(['to' => 'traveler'] + $msg, $c);
+        }
     }
 
     public static function takeCare(array $c, array $member): array
@@ -125,6 +195,8 @@ final class Checkins
             $n++;
             $after = self::change($c, $d['update'], $now);
             if (!empty($d['remind'])) self::deliver(Logic::reminder($after), $after);
+            if (!empty($d['soon'])) self::deliver(Logic::soon($after), $after);
+            if (!empty($d['noack'])) self::deliver(Logic::noAck($after), $after);
             if (!empty($d['reescalate'])) self::deliver(Logic::reescalation($after), $after);
         }
         return $n;
@@ -155,12 +227,33 @@ final class Checkins
 
     // ───────────── intern ─────────────
 
-    private static function change(array $before, array $set, ?int $now = null): array
+    private static function change(array $before, array $set, ?int $now = null, string $reason = ''): array
     {
         Db::update('checkins', $set + ['updated_at' => $now ?? time()], 'id = ?', [$before['id']]);
         $after = self::load($before['id']);
-        self::notify($before, $after);
+        self::notify($before, $after + ['event_reason' => $reason]);
         return $after;
+    }
+
+    private static function event(string $checkinId, ?string $memberId, string $type, ?int $minutes = null, ?string $reason = null): void
+    {
+        Db::insert('checkin_events', ['id' => Db::id(), 'checkin_id' => $checkinId, 'member_id' => $memberId, 'type' => $type,
+            'minutes' => $minutes, 'reason' => $reason !== '' ? $reason : null, 'at' => time()]);
+    }
+
+    private static function text(mixed $v, int $max): ?string
+    {
+        $v = trim(preg_replace('/\s+/u', ' ', (string) $v) ?? '');
+        return $v === '' ? null : mb_substr($v, 0, $max);
+    }
+
+    /** Nur http(s)-Links (z. B. zur Tour bei Komoot oder Outdooractive). */
+    private static function url(mixed $v): ?string
+    {
+        $v = trim((string) $v);
+        if ($v === '') return null;
+        if (!preg_match('#^https?://#i', $v)) $v = 'https://' . $v;
+        return filter_var($v, FILTER_VALIDATE_URL) && strlen($v) <= 500 ? $v : null;
     }
 
     private static function notify(?array $before, array $after): void
@@ -176,7 +269,7 @@ final class Checkins
             return;
         }
         $acked = array_column($c['acks'] ?? [], 'member_id');
-        foreach (Members::kids() as $kid) {
+        foreach (self::audience($c) as $kid) {
             if ($msg['to'] === 'kidsExcept' && $kid['id'] === ($msg['except'] ?? null)) continue;
             if ($msg['to'] === 'kidsUnacked' && in_array($kid['id'], $acked, true)) continue;
             Notify::send($kid, $msg, $c);
