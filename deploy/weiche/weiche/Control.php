@@ -13,7 +13,7 @@ final class Control
     private static array $ctx;
     private static ?array $me = null;
 
-    private static function cfgFile(): string { return Weiche::data('control.json'); }
+    private static function cfgFile(): string { return Weiche::gdata('control.json'); }
     private static function cfg(): array
     {
         $f = self::cfgFile();
@@ -21,7 +21,18 @@ final class Control
         return is_array($c) ? $c + ['admins' => [], 'require_mfa' => false] : [];
     }
     private static function h(?string $s): string { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
-    private static function url(string $p = ''): string { return self::$ctx['dir'] . '/control' . $p; }
+    /** Ab 1.5.0: /control/@<bereich>/… wählt den Bereich; die Anmeldung gilt für alle Bereiche. */
+    private static function url(string $p = ''): string
+    {
+        return self::ctlPath() . (Weiche::areaNames() ? '/@' . (Weiche::area() ?: 'main') : '') . $p;
+    }
+    private static function ctlPath(): string { return (self::$ctx['root_dir'] ?? self::$ctx['dir']) . '/control'; }
+    /** Wo der gewählte Bereich auf dieser Domain beginnt (Hauptbereich: Wurzel, sonst /<mount>). */
+    private static function areaDir(): string
+    {
+        $root = self::$ctx['root_dir'] ?? self::$ctx['dir'];
+        return Weiche::area() === (self::$ctx['host_area'] ?? '') ? $root : $root . Weiche::areaMount(Weiche::area());
+    }
 
     public static function run(array $ctx): void
     {
@@ -32,6 +43,13 @@ final class Control
         header('X-Robots-Tag: noindex, nofollow');
         $p = substr($ctx['path'], strlen('/control')) ?: '/';
         $m = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+        // Verwaltung immer an der Wurzel der Domain; /web/control → /control/@web
+        if (($ctx['root_dir'] ?? $ctx['dir']) !== $ctx['dir']) {
+            header('Location: ' . self::ctlPath() . '/@' . $ctx['area'] . ($p === '/' ? '' : $p), true, 302);
+            return;
+        }
+        $want = null;
+        if (preg_match('#^/@([a-z][a-z0-9-]{0,30})(/.*)?$#', $p, $am)) { $want = $am[1] === 'main' ? '' : $am[1]; $p = ($am[2] ?? '') ?: '/'; }
 
         if ($p === '/app.js' || $p === '/app.css') { self::static(substr($p, 1)); return; }
         if ($p === '/preview-end') { self::previewEnd(); return; }
@@ -43,6 +61,10 @@ final class Control
         $me = self::me();
         if (!$me) { str_starts_with($p, '/api/') ? self::json(['ok' => false, 'error' => 'Bitte anmelden.'], 401) : self::loginPage(); return; }
         if (!$me['admin']) { str_starts_with($p, '/api/') ? self::json(['ok' => false, 'error' => 'Kein Zugriff.'], 403) : self::denied($me); return; }
+        if ($want !== null) {
+            if ($want !== '' && !in_array($want, Weiche::areaNames(), true)) { http_response_code(404); echo 'Unbekannter Bereich'; return; }
+            Weiche::setArea($want);
+        }
 
         if (str_starts_with($p, '/api/') && $m === 'POST') { self::api(substr($p, 5)); return; }
         Weiche::setBypass('admin');   // Admins sehen die Seite trotz Wartungsmodus
@@ -101,7 +123,7 @@ final class Control
 
     private static function logout(): void
     {
-        setcookie(Weiche::cookie('ctl'), '', ['expires' => time() - 3600, 'path' => self::url(), 'secure' => Weiche::https(), 'httponly' => true, 'samesite' => 'Strict']);
+        setcookie(Weiche::cookie('ctl'), '', ['expires' => time() - 3600, 'path' => self::ctlPath(), 'secure' => Weiche::https(), 'httponly' => true, 'samesite' => 'Strict']);
         header('Location: ' . self::url(), true, 302);
     }
 
@@ -109,7 +131,7 @@ final class Control
     {
         $cfg = self::cfg();
         $ipKey = substr(hash('sha256', (string)($_SERVER['REMOTE_ADDR'] ?? '') . Weiche::secret()), 0, 16);
-        $failsF = Weiche::data('emergency-fails.json');
+        $failsF = Weiche::gdata('emergency-fails.json');
         $fails = is_file($failsF) ? (json_decode((string)file_get_contents($failsF), true) ?: []) : [];
         $fails = array_filter($fails, fn($t) => is_array($t)) ;
         $mine = array_values(array_filter($fails[$ipKey] ?? [], fn($t) => $t > time() - 900));
@@ -126,7 +148,7 @@ final class Control
             self::loginPage($totp === '' ? 'Passwort falsch.' : 'Passwort oder Code falsch.');
             return;
         }
-        setcookie(Weiche::cookie('ctl'), Weiche::sign('emergency|' . (time() + 1800)), ['expires' => 0, 'path' => self::url(), 'secure' => Weiche::https(), 'httponly' => true, 'samesite' => 'Strict']);
+        setcookie(Weiche::cookie('ctl'), Weiche::sign('emergency|' . (time() + 1800)), ['expires' => 0, 'path' => self::ctlPath(), 'secure' => Weiche::https(), 'httponly' => true, 'samesite' => 'Strict']);
         self::history(['action' => 'emergency_login', 'user' => 'Notzugang']);
         header('Location: ' . self::url(), true, 303);
     }
@@ -165,7 +187,7 @@ final class Control
 
     private static function installKey(): string
     {
-        $f = Weiche::data('install-key.txt');
+        $f = Weiche::gdata('install-key.txt');
         if (!is_file($f)) { file_put_contents($f, strtoupper(bin2hex(random_bytes(8))) . "\n"); @chmod($f, 0600); }
         return trim((string)file_get_contents($f));
     }
@@ -209,8 +231,8 @@ final class Control
             'created' => date('c'),
         ]);
         @chmod(self::cfgFile(), 0600);
-        @unlink(Weiche::data('install-key.txt'));
-        setcookie(Weiche::cookie('ctl'), Weiche::sign('emergency|' . (time() + 1800)), ['expires' => 0, 'path' => self::url(), 'secure' => Weiche::https(), 'httponly' => true, 'samesite' => 'Strict']);
+        @unlink(Weiche::gdata('install-key.txt'));
+        setcookie(Weiche::cookie('ctl'), Weiche::sign('emergency|' . (time() + 1800)), ['expires' => 0, 'path' => self::ctlPath(), 'secure' => Weiche::https(), 'httponly' => true, 'samesite' => 'Strict']);
         self::history(['action' => 'setup', 'user' => 'Einrichtung', 'note' => 'Admins: ' . implode(', ', $admins)]);
         header('Location: ' . self::url(), true, 303);
     }
@@ -248,7 +270,7 @@ final class Control
     private static function ui(array $me): void
     {
         $csrf = self::csrf($me);
-        $boot = ['csrf' => $csrf, 'base' => self::url(), 'dir' => self::$ctx['dir'], 'host' => self::$ctx['host'], 'me' => $me,
+        $boot = ['csrf' => $csrf, 'base' => self::url(), 'dir' => self::areaDir(), 'area' => Weiche::area(), 'host' => self::$ctx['host'], 'me' => $me,
             'channels' => Weiche::CHANNELS, 'maxUpload' => self::maxUpload(),
             'app' => ['name' => Weiche::app()['name'], 'domain' => Weiche::app()['domain'], 'zip' => Weiche::app()['zip_example'],
                 'maintenance' => Weiche::app()['maintenance_de'], 'paths' => Weiche::plainPaths() ? ['/q/', '/t/'] : ['/_q/', '/_t/']]];
@@ -273,7 +295,20 @@ final class Control
         header('Content-Type: text/html; charset=utf-8');
         header("Content-Security-Policy: default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
         echo '<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">' . Weiche::iconTags()
-            . '<title>' . self::h($title) . ' · ' . self::h((string)Weiche::app()['name']) . '</title><link rel="stylesheet" href="' . self::h(self::url('/app.css')) . '?v=' . Weiche::VERSION . '"></head><body>' . $body . '</body></html>';
+            . '<title>' . self::h($title) . ' · ' . self::h((string)Weiche::app()['name']) . '</title><link rel="stylesheet" href="' . self::h(self::url('/app.css')) . '?v=' . Weiche::VERSION . '"></head><body>' . self::areaTabs() . $body . '</body></html>';
+    }
+
+    /** Ab 1.5.0: Umschalter zwischen den Bereichen (nur nach der Anmeldung und wenn es weitere gibt). */
+    private static function areaTabs(): string
+    {
+        if (!Weiche::areaNames() || !self::$me) return '';
+        $cur = Weiche::area();
+        $out = '<nav class="areas" aria-label="Bereiche">';
+        foreach (array_merge([''], Weiche::areaNames()) as $a) {
+            $href = self::ctlPath() . '/@' . ($a ?: 'main');
+            $out .= '<a href="' . self::h($href) . '"' . ($a === $cur ? ' aria-current="page"' : '') . '>' . self::h(Weiche::areaLabel($a)) . '</a>';
+        }
+        return $out . '</nav>';
     }
 
     private static function static(string $f): void
@@ -287,7 +322,9 @@ final class Control
     private static function previewEnd(): void
     {
         setcookie(Weiche::cookie('pv'), '', ['expires' => time() - 3600, 'path' => '/', 'secure' => Weiche::https(), 'httponly' => true, 'samesite' => 'Lax']);
-        header('Location: ' . (isset($_GET['back']) ? self::$ctx['dir'] . '/' : self::url()), true, 302);
+        $to = (string)($_GET['to'] ?? '');
+        $back = preg_match('#^/(?!/)[A-Za-z0-9_./-]*$#', $to) ? $to : self::$ctx['dir'] . '/';
+        header('Location: ' . (isset($_GET['back']) ? $back : self::url()), true, 302);
     }
 
     // ═══════════════════════════ API ═════════════════════════════════════════
@@ -405,8 +442,8 @@ final class Control
         $cfg = Weiche::config();
         $host = array_search($ch, $cfg['hosts'], true);
         if ($host) return (Weiche::https() ? 'https' : 'http') . '://' . $host . '/';
-        if ($ch === $cfg['default']) return self::$ctx['origin'] . self::$ctx['dir'] . '/';
-        return self::$ctx['origin'] . self::$ctx['dir'] . Weiche::pathPrefix($ch) . '/';
+        if ($ch === $cfg['default']) return self::$ctx['origin'] . self::areaDir() . '/';
+        return self::$ctx['origin'] . self::areaDir() . Weiche::pathPrefix($ch) . '/';
     }
 
     private static function needVersion(string $v): void
@@ -604,11 +641,11 @@ final class Control
     {
         self::needChannel($ch); self::needVersion($v);
         $exp = time() + 7200;
-        setcookie(Weiche::cookie('pv'), Weiche::sign("$ch|$v|$exp"), ['expires' => $exp, 'path' => '/', 'secure' => Weiche::https(), 'httponly' => true, 'samesite' => 'Lax']);
+        setcookie(Weiche::cookie('pv'), Weiche::sign((Weiche::areaNames() ? Weiche::area() . '|' : '') . "$ch|$v|$exp"), ['expires' => $exp, 'path' => '/', 'secure' => Weiche::https(), 'httponly' => true, 'samesite' => 'Lax']);
         $cfg = Weiche::config();
         // Vorschau gilt für diese Domain: Kanal über den Pfad öffnen, wenn er hier nicht der Standard ist
         $here = $cfg['hosts'][self::$ctx['host']] ?? $cfg['default'];
-        $url = self::$ctx['dir'] . ($ch === $here ? '' : Weiche::pathPrefix($ch)) . '/';
+        $url = self::areaDir() . ($ch === $here ? '' : Weiche::pathPrefix($ch)) . '/';
         if ($ch !== $here && empty($cfg['paths'])) throw new RuntimeException('Vorschau für ' . strtoupper($ch) . ' auf dieser Domain braucht Kanal-Pfade (/_q/, /_t/) – unter „Domains“ einschalten.');
         self::history(['action' => 'preview', 'channel' => $ch, 'to' => $v]);
         return ['url' => $url, 'until' => $exp];

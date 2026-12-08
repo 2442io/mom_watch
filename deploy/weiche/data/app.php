@@ -4,6 +4,7 @@
  */
 return [
     'name'          => 'momwatch',
+    'label'         => 'Server',                // Name im Bereichs-Umschalter der Verwaltung (ab Weiche 1.5.0)
     'domain'        => 'mom.2442.io',
     'prefix'        => 'MW',                    // Konstanten MW_CHANNEL, MW_STORAGE, MW_ENV_FILE … und Cookies mw_*
     'health_path'   => '/health',

@@ -1,4 +1,17 @@
-# Weiche 1.4.2 – Versionsverwaltung für blastified, snaff und das SSO
+# Weiche 1.5.0 – Versionsverwaltung für blastified, snaff, das SSO und Mom Watch
+
+## Neu in 1.5.0 – Bereiche (eine Weiche, mehrere Uploads)
+
+- Eine Weiche kann mehrere **Bereiche** führen, z. B. Server und Webseite. Jeder Bereich hat eigene Versionen,
+  eigenes T/Q/Prod, eigene Domains, eigene SSO-Kopplung und eigenen Verlauf. Die Anmeldung an `/control` gilt für alle.
+- Hauptbereich wie bisher im Wurzelordner. Jeder weitere Bereich liegt in `areas/<name>/` mit derselben Struktur
+  (`data/app.php`, `versions/`, `env/`, `shared/`). Ohne `areas/` verhält sich die Weiche genau wie 1.4.2.
+- Erreichbar über eine eigene Domain (unter `/control/@<name>` › Domains eintragen) oder auf jeder Domain unter
+  dem Pfad aus dem Profil (`'mount' => '/web'`, Standard `/<name>`), z. B. `/web/`, `/web/q/`.
+- Verwaltung: oben Umschalter zwischen den Bereichen; `/control/@main` ist der Hauptbereich.
+- Cron eines Bereichs: `php cron.php prod <name>` (nur nötig, wenn die Version eine `cron.php` hat).
+- Neue Konstante `<P>_AREA` (leer im Hauptbereich).
+
 
 ## Neu in 1.4.2 – Weiche vor dem SSO selbst
 

@@ -4,6 +4,11 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.9.0
+- Öffentliche Webseite als eigenes Paket (`momwatch-website.zip`): Startseite mit App-Download, Funktionen, „In drei Schritten startklar“, Fragen, Datenschutz und Impressum.
+- Weiche 1.5.0 mit Bereichen: Server und Webseite in einer Weiche, getrennt hochladbar, je mit eigenem T/Q/Prod, eigenen Domains und eigener SSO-Kopplung. Umschalter oben in /control.
+- Texte der Webseite (Überschrift, Kontakt, Impressum, Datenschutz-Zusatz) unter System › Webseite, im Web und in der App.
+
 ## 0.8.0
 - Neues Icon „Standort mit Herz“: App-Symbol (auch als adaptives und einfarbiges Android-Icon), Benachrichtigungs-Symbol, Favicon.
 - App neu gestaltet: Reiter unten (Übersicht, Netzwerke, Statistik, Einstellungen), Farben wie im Web, hell und dunkel, runde Symbole, größere Flächen.

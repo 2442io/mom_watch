@@ -200,6 +200,7 @@ final class Web
                 View::page('system', $common + ['tab' => 'system', 'title' => 'System', 'status' => self::status(),
                     'fcm' => Fcm::account()['project_id'] ?? null,
                     'outbound' => isset($_GET['probe']) ? Notify::probe() : null,
+                    'site' => Site::settings(),
                     'log' => Db::all('SELECT l.*, m.name FROM {notify_log} l LEFT JOIN {members} m ON m.id = l.member_id ORDER BY l.at DESC LIMIT 20')]);
                 return;
         }
@@ -293,6 +294,9 @@ final class Web
             case 'fcm_client':
                 if (!$me['is_admin']) return null;
                 return Fcm::saveClientJson((string) ($_POST['json'] ?? '')) ?? 'App-Werte gespeichert.';
+            case 'site':
+                if (!$me['is_admin']) return null;
+                return Site::save($_POST) ?? 'Webseite gespeichert.';
             case 'fcm_discover':
                 if (!$me['is_admin']) return null;
                 return Fcm::discoverClient(true) ? 'App-Werte aus Firebase geholt.' : (Kv::get('fcm_client_error') ?: 'Hat nicht geklappt.');

@@ -58,6 +58,25 @@ $missing = count(array_filter($status, static fn($s) => !$s[1]));
   </details>
 </section>
 
+<h3>Webseite</h3>
+<section class="card">
+  <p style="margin-top:0">Die öffentliche Webseite ist ein eigenes Paket in der Weiche (Bereich „Webseite“, mit eigenem T/Q/Prod). Ihre Texte, das Impressum und den App-Download holt sie sich von hier.</p>
+  <?php if ($site['impressum'] === ''): ?><p class="small" style="color:var(--warn)">Impressum fehlt. Für eine öffentliche Webseite ist es in Österreich meist Pflicht (Name und Ort genügen bei privaten Seiten).</p><?php endif; ?>
+  <details class="more">
+    <summary>Texte bearbeiten</summary>
+    <?= V::form('/system', $me) ?>
+      <input type="hidden" name="do" value="site">
+      <?php foreach (\MomWatch\Site::FIELDS as $k => [$label, $type]): ?>
+        <label><?= V::e($label) ?>
+          <?php if ($type === 'text'): ?><textarea name="<?= $k ?>" rows="<?= $k === 'lead' ? 3 : 5 ?>" style="font:inherit"><?= V::e($site[$k]) ?></textarea>
+          <?php else: ?><input name="<?= $k ?>" value="<?= V::e($site[$k]) ?>"<?= $k === 'contact' ? ' type="email"' : '' ?>><?php endif; ?>
+        </label>
+      <?php endforeach; ?>
+      <div class="form-actions"><button class="btn sm">Speichern</button></div>
+    </form>
+  </details>
+</section>
+
 <h3>Timer</h3>
 <section class="card">
   <p style="margin-top:0">Cronjob beim Hoster (alle 5 Minuten):</p>

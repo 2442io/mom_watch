@@ -32,6 +32,19 @@ final class App
             }
             self::autoMigrate();
 
+            // Für die Webseite (eigenes Paket): Texte, App-Link, Version
+            if ($path === '/api/site' && $method === 'GET') {
+                header('Cache-Control: public, max-age=60');
+                View::json(Site::publicJson());
+                return;
+            }
+            // Einstieg von der Webseite: anmelden und zur Übersicht
+            if ($path === '/anmelden') {
+                Auth::webMember();
+                header('Location: ' . Config::appUrl() . '/', true, 303);
+                return;
+            }
+
             if ($path === '/app') {
                 View::page('app', ['title' => 'Mom Watch', 'apk' => self::apkFile() !== null]);
                 return;
@@ -109,7 +122,7 @@ final class App
         if (!preg_match('#^/(assets/[a-z0-9._-]+|manifest\.webmanifest|mom-watch\.apk)$#', $path)) return false;
         $file = MW_ROOT . '/public' . $path;
         if (!is_file($file)) return false;
-        $types = ['css' => 'text/css', 'js' => 'application/javascript', 'svg' => 'image/svg+xml', 'png' => 'image/png',
+        $types = ['css' => 'text/css; charset=utf-8', 'js' => 'application/javascript; charset=utf-8', 'js' => 'application/javascript', 'svg' => 'image/svg+xml', 'png' => 'image/png',
             'webmanifest' => 'application/manifest+json', 'apk' => 'application/vnd.android.package-archive'];
         header('Content-Type: ' . ($types[pathinfo($file, PATHINFO_EXTENSION)] ?? 'application/octet-stream'));
         header('Content-Length: ' . filesize($file));

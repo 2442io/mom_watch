@@ -209,6 +209,14 @@ if (!is_file($apk)) {
     check('APK-Build und Prüfsumme für die App', ($info['build'] ?? 0) === 18 && $info['sha256'] === hash('sha256', 'APK') && str_ends_with($info['url'], '/mom-watch.apk'));
 }
 
+echo "Webseite\n";
+$pj = \MomWatch\Site::publicJson();
+check('Webseite: Standardtexte', $pj['site']['title1'] !== '' && $pj['site']['impressum'] === '' && $pj['server']['release'] === MW_RELEASE);
+check('Webseite: falsche Kontakt-Adresse abgelehnt', \MomWatch\Site::save(['contact' => 'keine-mail']) !== null);
+check('Webseite: speichern', \MomWatch\Site::save(['impressum' => "Christoph Muster\r\nWien", 'title1' => '', 'contact' => 'info@example.at']) === null);
+$ss = \MomWatch\Site::settings();
+check('Webseite: Impressum mit Zeilen, leere Überschrift = Standard', $ss['impressum'] === "Christoph Muster\nWien" && $ss['title1'] === \MomWatch\Site::DEFAULTS['title1'] && $ss['contact'] === 'info@example.at');
+
 echo "\n$count Tests, $failures fehlgeschlagen\n";
 exec('rm -rf ' . escapeshellarg($tmp));
 exit($failures ? 1 : 0);

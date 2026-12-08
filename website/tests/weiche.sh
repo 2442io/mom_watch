@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+# Eine Weiche, zwei Bereiche: Server (Hauptbereich) und Webseite (areas/web), je mit eigenem T/Q/Prod.
+# Prüft Routing (/web/, eigene Domain), Health wie vor dem Umschalten, Zugangsschutz, Verwaltung, Cron und Abnahme.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+REPO=$(pwd)
+TMP=$(mktemp -d)
+R=$TMP/root
+SV=v7
+WV=v3
+cp -r deploy/weiche "$R"
+mkdir -p "$R/versions/$SV" "$R/areas/web/versions/$WV"
+cp -r server/. "$R/versions/$SV/"; rm -rf "$R/versions/$SV/tests"
+cp -r website/. "$R/areas/web/versions/$WV/"; rm -rf "$R/areas/web/versions/$WV/tests"
+sed -i "s/define('MW_VERSION', 'v0')/define('MW_VERSION', '$SV')/" "$R/versions/$SV/src/bootstrap.php"
+sed -i "s/define('MWW_VERSION', 'v0')/define('MWW_VERSION', '$WV')/" "$R/areas/web/versions/$WV/src/bootstrap.php"
+cat > "$R/env/prod.env" <<ENV
+APP_URL=http://127.0.0.1:8767
+DB_DRIVER=sqlite
+DB_PATH=$TMP/db.sqlite
+NTFY_SERVER=http://127.0.0.1:9/
+CRON_KEY=geheim
+ENV
+cd "$R"
+printf '<?php $_SERVER["SCRIPT_NAME"] = "/index.php"; $_SERVER["SCRIPT_FILENAME"] = "%s/index.php"; chdir("%s"); require "%s/index.php";\n' "$R" "$R" "$R" > "$TMP/router.php"
+# Mehrere Worker: die Webseite holt ihre Texte beim Server auf derselben Weiche
+PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8767 "$TMP/router.php" >"$TMP/server.log" 2>&1 &
+PID=$!
+trap 'kill $PID 2>/dev/null; rm -rf "$TMP"' EXIT
+sleep 1
+B=http://127.0.0.1:8767
+fail=0
+t() { if eval "$2"; then echo "  ✓ $1"; else echo "  ✗ $1"; fail=1; fi; }
+code() { curl -s -o /dev/null -w "%{http_code}" "$@"; }
+check() {
+  php -r '$_SERVER["HTTP_HOST"] = "127.0.0.1:8767"; require "weiche/Weiche.php"; [$area,$ch,$v]=[$argv[1],$argv[2],$argv[3]]; Weiche::setArea($area);
+    Weiche::defineFor($ch, $v, ["base" => "/web" . ($ch === "prod" ? "" : "/$ch"), "dir" => "/web", "root_dir" => "", "origin" => "http://127.0.0.1:8767"]);
+    chdir(Weiche::root() . "/versions/$v"); ob_start(); require "health.php"; $h = Health::check(true, true); ob_end_clean();
+    echo json_encode($h, JSON_UNESCAPED_UNICODE);' "$@"
+}
+
+WREL=$(sed -n "s/^const MWW_RELEASE = '\(.*\)';/\1/p" "$REPO/website/src/bootstrap.php")
+t "Webseite und VERSION gleich" '[[ "$WREL" == "$(cat "$REPO/VERSION")" ]]'
+t "Server weiter an der Wurzel (App-Seite)" '[[ "$(curl -s $B/app)" == *"Android-App"* || "$(curl -s $B/app)" == *"Anmelden"* ]]'
+t "Server-API an der Wurzel" '[[ $(code $B/api/state) == 401 ]]'
+t "Server liefert Texte für die Webseite (/api/site)" '[[ "$(curl -s $B/api/site)" == *"\"site\""* && "$(curl -s $B/api/site)" == *"Kurz Bescheid"* ]]'
+h=$(check web prod $WV)
+t "Webseite: Health wie vor dem Umschalten" '[[ "$h" == *"\"ok\":true"* && "$h" == *"\"version\":\"$WV\""* ]]'
+t "Webseite: findet den Server auf derselben Weiche" '[[ "$h" == *"\"backend_ok\":true"* ]]' || echo "$h"
+
+home=$(curl -s -D "$TMP/h.txt" $B/web/)
+t "Webseite unter /web/" '[[ "$home" == *"Kurz Bescheid sagen."* && "$home" == *"In drei Schritten startklar"* ]]'
+t "Anmelden führt zum Server" '[[ "$home" == *"href=\"$B/anmelden\""* ]]'
+t "Assets der Webseite über die Weiche" '[[ $(code $B/web/assets/site.css) == 200 && $(code $B/web/assets/site.js) == 200 ]]'
+t "Links der Webseite mit /web davor" '[[ "$home" == *"/web/assets/site.css"* && "$home" == *"href=\"/web/datenschutz\""* ]]'
+t "Sicherheits-Header der Webseite" 'grep -qi "x-frame-options: DENY" "$TMP/h.txt" && grep -qi "content-security-policy" "$TMP/h.txt" && ! grep -qi "x-powered-by" "$TMP/h.txt"'
+t "Datenschutz" '[[ "$(curl -s $B/web/datenschutz)" == *"Was gespeichert wird"* ]]'
+t "Impressum ohne Text: 404" '[[ $(code $B/web/impressum) == 404 ]]'
+t "Webseite /health" '[[ "$(curl -s $B/web/health)" == *"\"ok\":true"* ]]'
+t "Webseite T privat" '[[ $(code $B/web/t/) == 403 ]]'
+t "Server T privat" '[[ $(code $B/t/) == 403 ]]'
+t "Webseite POST abgelehnt" '[[ $(code -X POST $B/web/) == 405 ]]'
+
+# Eigene Domain für die Webseite (wie in /control › Webseite › Domains)
+php -r 'require "weiche/Weiche.php"; Weiche::setArea("web"); $c = Weiche::config(); $c["hosts"] = ["web.example" => "prod", "q.web.example" => "q"]; Weiche::writeJson(Weiche::data("channels.json"), $c);'
+t "Eigene Domain → Webseite an der Wurzel" '[[ "$(curl -s -H "Host: web.example" $B/)" == *"Kurz Bescheid sagen."* && "$(curl -s -H "Host: web.example" $B/)" == *"href=\"/datenschutz\""* ]]'
+t "Eigene Domain Q → privat" '[[ $(code -H "Host: q.web.example" $B/) == 403 ]]'
+t "Andere Domain bleibt beim Server" '[[ $(code -H "Host: mom.example" $B/api/state) == 401 ]]'
+
+# Verwaltung: ein Login, Bereich über /control/@web
+t "Verwaltung: Anmeldung" '[[ $(code $B/control) == 200 ]]'
+t "Verwaltung unter /web/control leitet um" '[[ "$(curl -s -o /dev/null -w "%{redirect_url}" $B/web/control)" == *"/control/@web"* ]]'
+t "Verwaltung: unbekannter Bereich ohne Anmeldung kein Inhalt" '[[ $(code $B/control/@nix) != 200 || "$(curl -s $B/control/@nix)" != *"Unbekannter"* ]]'
+
+# Verwaltung angemeldet (Notzugang-Cookie wie nach dem Notzugang): Bereich wählen, Zustand, Hochladen, Zuweisen
+echo '{"admins":[]}' > data/control.json
+CK=$(php -r 'require "weiche/Weiche.php"; echo Weiche::cookie("ctl"), "=", rawurlencode(Weiche::sign("emergency|" . (time() + 600)));')
+CS=$(php -r 'require "weiche/Weiche.php"; echo substr(hash_hmac("sha256", "csrf|notzugang", Weiche::secret()), 0, 32);')
+ui=$(curl -s -b "$CK" $B/control/@web)
+t "Verwaltung: Umschalter Server | Webseite" '[[ "$ui" == *">Server</a>"* && "$ui" == *"aria-current=\"page\">Webseite</a>"* ]]'
+st=$(curl -s -b "$CK" -H "X-CSRF: $CS" -X POST -d '{}' $B/control/@web/api/state)
+t "Verwaltung Webseite: eigene Versionen" '[[ "$st" == *"\"$WV\""* && "$st" != *"\"$SV\""* ]]'
+st=$(curl -s -b "$CK" -H "X-CSRF: $CS" -X POST -d '{}' $B/control/@main/api/state)
+t "Verwaltung Server: eigene Versionen" '[[ "$st" == *"\"$SV\""* && "$st" != *"\"$WV\""* ]]'
+mkdir -p "$TMP/z/v9" && cp -r "$REPO/website/." "$TMP/z/v9/" && rm -rf "$TMP/z/v9/tests"
+sed -i "s/define('MWW_VERSION', 'v0')/define('MWW_VERSION', 'v9')/" "$TMP/z/v9/src/bootstrap.php"
+(cd "$TMP/z" && zip -qr ../web-v9.zip v9)
+up=$(curl -s -b "$CK" -H "X-CSRF: $CS" -F "zip=@$TMP/web-v9.zip" $B/control/@web/api/upload)
+t "Webseite hochladen landet im Bereich" '[[ "$up" == *"\"ok\":true"* && -f areas/web/versions/v9/index.php && ! -d versions/v9 ]]' || echo "$up"
+as=$(curl -s -b "$CK" -H "X-CSRF: $CS" -X POST -d '{"channel":"t","version":"v9"}' $B/control/@web/api/assign)
+t "Webseite T auf v9, Server unberührt" '[[ "$as" == *"\"ok\":true"* && "$(cat areas/web/data/channels.json)" == *"v9"* && "$(cat data/channels.json)" != *"v9"* ]]' || echo "$as"
+t "Verlauf je Bereich" '[[ -f areas/web/data/history.jsonl && "$(cat areas/web/data/history.jsonl)" == *"v9"* ]]'
+up=$(curl -s -b "$CK" -H "X-CSRF: $CS" -F "zip=@$TMP/web-v9.zip" $B/control/@main/api/upload)
+t "Webseiten-ZIP im Server-Bereich abgelehnt" '[[ "$up" == *"\"ok\":false"* && ! -d versions/v9 ]]'
+
+# Cron
+out=$(php cron.php prod web 2>&1 || true)
+t "Cron für den Bereich (ohne Automationen)" '[[ "$out" == *"keine Automationen"* ]]'
+out=$(php cron.php prod 2>&1 || true)
+t "Cron des Servers unverändert" '[[ "$out" == *"Mom Watch"* ]]'
+
+# Abnahme der Webseite (statisch und live)
+st=$(php -r 'require "weiche/Weiche.php"; require "weiche/Abnahme.php"; Weiche::setArea("web"); $r = Abnahme::static($argv[1]);
+  foreach ($r["items"] as $i) if ($i["level"] === "fail") echo "FAIL ", $i["test"], ": ", $i["msg"] ?? "", "\n";
+  echo "STATUS ", $r["status"], "\n";' "$WV" 2>&1)
+t "Abnahme statisch (Webseite) nicht rot" '[[ "$st" != *"FAIL"* && "$st" == *"STATUS"* ]]'
+[[ "$st" == *"FAIL"* ]] && echo "$st"
+lv=$(php -r 'require "weiche/Weiche.php"; require "weiche/Abnahme.php"; Weiche::setArea("web"); $r = Abnahme::live("prod", $argv[1], null, $argv[2]);
+  foreach ($r["items"] as $i) echo strtoupper($i["level"]), " ", $i["test"], ": ", $i["msg"] ?? "", "\n";
+  echo "STATUS ", $r["status"], "\n";' "$B/web" "$WV" 2>&1)
+t "Abnahme live (Webseite) nicht rot" '[[ "$lv" != *"FAIL"* && "$lv" == *"STATUS"* ]]'
+echo "$lv" | grep -E "^(FAIL|WARN)" || true
+t "Abnahme liegt im Bereich" '[[ -f areas/web/data/abnahme/$WV.json && ! -f data/abnahme/$WV.json ]]'
+
+if grep -qiE "fatal|warning|deprecated|notice" "$TMP/server.log"; then echo "  ✗ PHP-Fehler im Log:"; grep -iE "fatal|warning|deprecated|notice" "$TMP/server.log" | head; fail=1; else echo "  ✓ keine PHP-Fehler im Log"; fi
+[[ -f data/weiche.log ]] && { echo "  ✗ Weiche-Fehlerprotokoll:"; head data/weiche.log; fail=1; }
+exit $fail

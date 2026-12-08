@@ -1,4 +1,4 @@
-# Mom Watch hinter der Weiche (Weiche 1.4.2)
+# Mom Watch hinter der Weiche (Weiche 1.5.0, zwei Bereiche: Server und Webseite)
 
 ```
 momwatch/                  ← Webspace-Pfad von mom.2442.io zeigt HIERHER
@@ -8,7 +8,8 @@ momwatch/                  ← Webspace-Pfad von mom.2442.io zeigt HIERHER
 ├─ env/prod.env            Konfiguration (schreibt der Einrichtungs-Assistent)
 ├─ shared/<kanal>/storage  Firebase-Schlüssel, Logs je Kanal
 ├─ shared/<kanal>/sso      SSO-Kopplung je Kanal
-└─ versions/vNN/           reiner Code (momwatch-vNN.zip über /control hochladen)
+├─ versions/vNN/           Server-Versionen (momwatch-server.zip über /control hochladen)
+└─ areas/web/              Bereich „Webseite“: data/app.php, versions/, env/, shared/ (über /control/@web)
 ```
 
 Schritt-für-Schritt-Anleitung: README.md im Repository, Abschnitt „Server mit Weiche“.

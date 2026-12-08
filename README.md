@@ -23,7 +23,8 @@ server/          PHP-App (läuft wie das SSO auf easyname, hinter der Weiche ode
   migrations/    Datenbank (MySQL oder SQLite), Tabellen mit Präfix mw_
   health.php     Gesundheits-Check für die Weiche, prüft auch die Verbindung nach außen (ntfy)
   cron.php       Timer (Cron alle 5 Minuten)
-deploy/weiche/   Weiche 1.4.2 mit Mom-Watch-Profil (data/app.php) → momwatch-weiche.zip
+website/         Öffentliche Webseite (eigenes Paket, ohne Datenbank, Texte kommen vom Server über /api/site)
+deploy/weiche/   Weiche 1.5.0 mit zwei Bereichen: Server (data/app.php) und Webseite (areas/web/) → momwatch-weiche.zip
   lib/sso-client.php   SSO-Kit (unverändert aus dem SSO v48)
 lib/             Android-App (Flutter)
 .github/workflows/build.yml   Tests, APK und Server-ZIP – nichts lokal zu installieren
@@ -58,6 +59,7 @@ lib/             Android-App (Flutter)
 **Versionen:** Server und App kommen immer aus demselben Build und tragen dieselbe Nummer, z. B. **0.5.0 (v21)**. „v21“ ist auch der Name der Version in der Weiche (`/control`). Du siehst die Nummer im Dateinamen (`momwatch-server-0.5.0-v21.zip`, `mom-watch-0.5.0-v21.apk`), unten auf jeder Webseite und in der App unter Einstellungen › Version. Was sich geändert hat, steht in [CHANGELOG.md](CHANGELOG.md) und in den Release-Notizen.
 - **Android-App:** https://github.com/2442io/mom_watch/releases/latest/download/mom-watch.apk
 - **Server-Version (für /control):** https://github.com/2442io/mom_watch/releases/latest/download/momwatch-server.zip
+- **Webseite (für /control › Webseite):** https://github.com/2442io/mom_watch/releases/latest/download/momwatch-website.zip
 - **Weiche-Grundpaket (nur einmal):** https://github.com/2442io/mom_watch/releases/latest/download/momwatch-weiche.zip
 
 Das Repo ist privat. Die Links funktionieren deshalb nur, wenn du bei GitHub angemeldet bist. Für Mamas Handy nimmst du den Link, den dir später deine eigene Seite anzeigt (`https://mom.2442.io/app`, ohne Anmeldung).
@@ -95,6 +97,16 @@ Wie beim SSO: Konfiguration, SSO-Kopplung, Firebase-Schlüssel und Datenbank geh
 
 **Ohne Weiche** (Einzelordner): ZIP entpacken, Ordner `vNN` hochladen, Webspace auf `…/vNN/public/` stellen, Adresse öffnen → Assistent schreibt `data/.env`. Cron: `php /pfad/zu/vNN/cron.php`.
 
+### 1b. Webseite in derselben Weiche
+
+Die Weiche hat ab 1.5.0 **zwei Bereiche**: **Server** und **Webseite**. Beide lädst du getrennt hoch, beide haben eigenes T, Q und Prod, eigene Domains und eigene SSO-Kopplung. Oben in `/control` schaltest du zwischen „Server“ und „Webseite“ um (`/control/@web`).
+
+1. **Weiche aktualisieren:** `momwatch-weiche.zip` noch einmal über den Weiche-Ordner entpacken. Es ersetzt nur `weiche/`, `index.php`, `cron.php`, `.htaccess` und die Profile (`data/app.php`, `areas/web/data/app.php`). Kanäle, Versionen und Konfiguration bleiben.
+2. `/control` → oben **Webseite** → `momwatch-website.zip` hochladen, auf T aktivieren. Die Webseite ist sofort unter `https://mom.2442.io/web/` erreichbar (T: `/web/t/`, Q: `/web/q/`), dann T → Q → Prod wie beim Server.
+3. **Eigene Domain (optional):** Domain beim Hoster auf denselben Weiche-Ordner zeigen lassen und in `/control` › Webseite › Domains eintragen (z. B. `momwatch.at → Prod`, `q.momwatch.at → Q`). Dann braucht die Webseite die Adresse des Servers: `areas/web/env/prod.env` mit `BACKEND_URL=https://mom.2442.io` (Vorlage liegt daneben).
+4. **Texte:** Überschrift, Kontakt, Impressum und Datenschutz-Zusatz stellst du im Server unter **System › Webseite** ein (Web und App). Die Webseite holt sie sich alle 5 Minuten, ebenso den App-Download.
+5. Die Webseite hat keine Datenbank und keinen Cron. „Anmelden“ und „Mein Konto“ führen zum Server.
+
 ### 2. SSO-Zugang
 1. Gekoppelt wird je Kanal über `…/sso.php` (siehe oben). Im SSO vergleichst du den Prüfcode und klickst auf **Verbinden**.
 2. Stelle im SSO unter Verwaltung › Webseite › Einstellungen den Zugang auf **„Offen“** (mit Selbst-Registrierung). Dann bekommt jeder, der einen Einladungs-Link öffnet, automatisch Zugang. Mom Watch selbst lässt nur Personen mit Einladung in ein Netzwerk hinein; ohne Einladung sieht man nur „Du brauchst eine Einladung“.
@@ -122,6 +134,7 @@ Alles läuft in GitHub Actions. Lokal geht es, falls gewünscht, so:
 php server/tests/run.php      # Ablauf-Tests (SQLite, Push abgefangen)
 bash server/tests/http.sh     # HTTP-Tests mit dem eingebauten PHP-Server
 bash server/tests/weiche.sh   # hinter der echten Weiche: Health, Kanäle, Cron, Abnahme
+bash website/tests/weiche.sh  # eine Weiche, zwei Bereiche: Server und Webseite getrennt hochladen, je T/Q/Prod
 ```
 
 Die Android-App wird mit `android/app/mom-watch-release.jks` signiert. Der Schlüssel liegt im privaten Repo, damit sich Updates über die alte Version installieren lassen.

@@ -15,7 +15,60 @@ date_default_timezone_set('Europe/Vienna');   // Zeiten in Verlauf, Wartungsseit
 
 final class Weiche
 {
-    const VERSION = '1.4.2';
+    const VERSION = '1.5.0';
+
+    // ───────────────────────────── Bereiche (ab 1.5.0) ─────────────────────────
+    // Eine Weiche, mehrere getrennt hochladbare Bereiche (z. B. Server und Webseite), jeder mit eigenen
+    // Versionen und eigenem T/Q/Prod. Der Hauptbereich liegt wie bisher im Wurzelordner; jeder weitere in
+    // areas/<name>/ mit derselben Struktur (data/app.php, versions/, env/, shared/). Ohne areas/ verhält
+    // sich die Weiche genau wie 1.4.2.
+
+    /** Aktiver Bereich dieser Anfrage: '' = Hauptbereich. */
+    private static string $area = '';
+
+    public static function area(): string { return self::$area; }
+
+    /** Weitere Bereiche (Ordnernamen unter areas/ mit data/app.php). */
+    public static function areaNames(): array
+    {
+        static $names = null;
+        if ($names !== null) return $names;
+        $names = [];
+        foreach (glob(self::base() . '/areas/*/data/app.php') ?: [] as $f) {
+            $n = basename(dirname(dirname($f)));
+            if (preg_match('/^[a-z][a-z0-9-]{0,30}$/', $n) && $n !== 'main') $names[] = $n;
+        }
+        sort($names);
+        return $names;
+    }
+
+    public static function setArea(string $a): void
+    {
+        if ($a !== '' && !in_array($a, self::areaNames(), true)) throw new RuntimeException('Unbekannter Bereich: ' . $a);
+        self::$area = $a;
+    }
+
+    /** Anzeigename eines Bereichs (Profil-Schlüssel 'label'). */
+    public static function areaLabel(string $a): string
+    {
+        $prev = self::$area; self::$area = $a;
+        try { return (string)(self::app()['label'] ?? '') ?: ($a === '' ? 'Hauptbereich' : ucfirst($a)); } finally { self::$area = $prev; }
+    }
+
+    /** Pfad, unter dem ein Bereich auf jeder Domain erreichbar ist (Profil 'mount', Standard /<name>). */
+    public static function areaMount(string $a): string
+    {
+        if ($a === '') return '';
+        $prev = self::$area; self::$area = $a;
+        try { $m = (string)(self::app()['mount'] ?? ('/' . $a)); } finally { self::$area = $prev; }
+        return preg_match('#^/[a-z0-9][a-z0-9_-]*$#i', $m) ? $m : '/' . $a;
+    }
+
+    /** Installationsordner (index.php, weiche/, gemeinsame Anmeldung der Verwaltung). */
+    public static function base(): string { return dirname(__DIR__); }
+    /** Gemeinsame Daten aller Bereiche: control.json, secret.key, Fehlerprotokoll. */
+    public static function gdata(string $f = ''): string { return self::base() . '/data' . ($f !== '' ? '/' . $f : ''); }
+
 
     /**
      * App-Profil (weiche/app.php, ab 1.3.0): Name, Präfix, Health-Pfad, Asset-Ordner, Kanal-Pfade,
@@ -23,8 +76,9 @@ final class Weiche
      */
     public static function app(): array
     {
-        static $a = null;
-        if ($a !== null) return $a;
+        static $cache = [];
+        if (isset($cache[self::$area])) return $cache[self::$area];
+        $a = &$cache[self::$area];
         $def = [
             'name' => 'blastified', 'domain' => 'blastified.ai', 'prefix' => 'B2S', 'health_path' => '/_b2s/health',
             'assets_dir' => 'assets', 'path_style' => 'underscore',
@@ -40,10 +94,12 @@ final class Weiche
         // statt still auf blastified zurückzufallen (CSS-Pfad, Präfix, Health wären sonst falsch).
         $c = [];
         self::$appSource = 'standard';
-        foreach ([self::root() . '/data/app.php' => 'data/app.php', __DIR__ . '/app.php' => 'weiche/app.php'] as $f => $label) {
+        $files = self::$area === '' ? [self::root() . '/data/app.php' => 'data/app.php', __DIR__ . '/app.php' => 'weiche/app.php']
+            : [self::root() . '/data/app.php' => 'areas/' . self::$area . '/data/app.php'];
+        foreach ($files as $f => $label) {
             if (is_file($f)) { $c = include $f; self::$appSource = $label; break; }
         }
-        if (self::$appSource === 'standard' && is_file(__DIR__ . '/app.snaff.php')) {
+        if (self::$area === '' && self::$appSource === 'standard' && is_file(__DIR__ . '/app.snaff.php')) {
             foreach (array_reverse(glob(self::root() . '/versions/v*/app/index.php') ?: []) as $vf) {
                 if (str_contains((string)@file_get_contents($vf, false, null, 0, 65536), "SNAFF_CODE_VERSION")) {
                     $c = include __DIR__ . '/app.snaff.php'; self::$appSource = 'erkannt: snaff (app.snaff.php)'; break;
@@ -59,8 +115,12 @@ final class Weiche
     /** Woher das App-Profil kommt: data/app.php, weiche/app.php, „erkannt: …“ oder „standard“ (blastified). */
     public static string $appSource = '';
     public static function prefix(): string { return (string)self::app()['prefix']; }
-    /** Cookie-Name mit App-Präfix: cookie('pv') → snaff_pv (Weiche und Verwaltung gleich). */
-    public static function cookie(string $name): string { return strtolower(self::prefix()) . '_' . $name; }
+    /** Cookie-Name mit App-Präfix: cookie('pv') → snaff_pv (Weiche und Verwaltung gleich). Immer das Präfix des Hauptbereichs. */
+    public static function cookie(string $name): string
+    {
+        $prev = self::$area; self::$area = '';
+        try { return strtolower(self::prefix()) . '_' . $name; } finally { self::$area = $prev; }
+    }
     public static function healthPath(): string { return (string)self::app()['health_path']; }
     public static function plainPaths(): bool { return self::app()['path_style'] === 'plain'; }
     /** Pfad-Präfix eines Kanals für Links: /_t (Standard) oder /t (path_style plain). */
@@ -79,15 +139,17 @@ final class Weiche
     }
     const CHANNELS = ['prod' => 'Produktion', 'q' => 'Q (Abnahme)', 't' => 'T (Test)'];
 
-    public static function root(): string { return dirname(__DIR__); }
+    /** Ordner des aktiven Bereichs (Hauptbereich: Installationsordner). */
+    public static function root(): string { return self::$area === '' ? self::base() : self::base() . '/areas/' . self::$area; }
     public static function data(string $f = ''): string { return self::root() . '/data' . ($f !== '' ? '/' . $f : ''); }
 
     // ───────────────────────────── Konfiguration ─────────────────────────────
 
     public static function config(bool $reload = false): array
     {
-        static $cfg = null;
-        if ($cfg !== null && !$reload) return $cfg;
+        static $cache = [];
+        if (isset($cache[self::$area]) && !$reload) return $cache[self::$area];
+        $cfg = &$cache[self::$area];
         $f = self::data('channels.json');
         $c = is_file($f) ? json_decode((string)file_get_contents($f), true) : null;
         if (!is_array($c)) {
@@ -130,9 +192,9 @@ final class Weiche
 
     public static function secret(): string
     {
-        $f = self::data('secret.key');
+        $f = self::gdata('secret.key');
         if (!is_file($f)) {
-            if (!is_dir(self::data())) @mkdir(self::data(), 0775, true);
+            if (!is_dir(self::gdata())) @mkdir(self::gdata(), 0775, true);
             file_put_contents($f, bin2hex(random_bytes(32)), LOCK_EX);
             @chmod($f, 0600);
         }
@@ -150,7 +212,7 @@ final class Weiche
 
     public static function log(string $msg): void
     {
-        @file_put_contents(self::data('weiche.log'), date('c') . ' ' . $msg . "\n", FILE_APPEND | LOCK_EX);
+        @file_put_contents(self::gdata('weiche.log'), date('c') . ' ' . $msg . "\n", FILE_APPEND | LOCK_EX);
     }
 
     // ───────────────────────────── Anfrage zuordnen ─────────────────────────
@@ -162,10 +224,9 @@ final class Weiche
             || (string)($_SERVER['SERVER_PORT'] ?? '') === '443';
     }
 
-    /** @return array{channel:string, host:string, origin:string, dir:string, base:string, path:string} */
+    /** @return array{channel:string, host:string, origin:string, dir:string, base:string, path:string, area:string, host_area:string, root_dir:string} */
     public static function context(): array
     {
-        $cfg = self::config();
         $hostPort = strtolower((string)($_SERVER['HTTP_HOST'] ?? 'localhost'));
         if (!preg_match('/^[a-z0-9.\-]+(:\d+)?$/', $hostPort)) $hostPort = 'localhost';
         $host = preg_replace('/:\d+$/', '', $hostPort);
@@ -173,6 +234,24 @@ final class Weiche
         $uri = (string)parse_url((string)($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH);
         $path = substr($uri, 0, strlen($dir)) === $dir ? substr($uri, strlen($dir)) : $uri;
         if ($path === '' || $path[0] !== '/') $path = '/' . $path;
+        // Bereich: eigene Domain (in der Verwaltung des Bereichs eingetragen), sonst Pfad /<mount>/ auf jeder Domain
+        $rootDir = $dir;
+        $area = '';
+        $bare = preg_replace('/^www\./', '', $host);
+        foreach (self::areaNames() as $a) {
+            self::$area = $a;
+            $h = self::config()['hosts'];
+            if (isset($h[$host]) || isset($h[$bare])) { $area = $a; break; }
+        }
+        $hostArea = $area;
+        if ($area === '') {
+            foreach (self::areaNames() as $a) {
+                $m = self::areaMount($a);
+                if ($path === $m || str_starts_with($path, $m . '/')) { $area = $a; $dir .= $m; $path = substr($path, strlen($m)) ?: '/'; break; }
+            }
+        }
+        self::$area = $area;
+        $cfg = self::config();
         $ch = $cfg['hosts'][$host] ?? $cfg['hosts'][preg_replace('/^www\./', '', $host)] ?? $cfg['default'];
         if (!isset(self::CHANNELS[$ch])) $ch = 'prod';
         $base = $dir;
@@ -183,7 +262,8 @@ final class Weiche
             $base = $dir . '/' . $m[1] . $m[2];
             $path = $m[3] === '' ? '/' : $m[3];
         }
-        return ['channel' => $ch, 'host' => $host, 'origin' => (self::https() ? 'https' : 'http') . '://' . $hostPort, 'dir' => $dir, 'base' => $base, 'path' => $path];
+        return ['channel' => $ch, 'host' => $host, 'origin' => (self::https() ? 'https' : 'http') . '://' . $hostPort, 'dir' => $dir, 'base' => $base, 'path' => $path,
+            'area' => $area, 'host_area' => $hostArea, 'root_dir' => $rootDir];
     }
 
     public static function channelDirs(string $ch): array
@@ -200,7 +280,10 @@ final class Weiche
     {
         $raw = (string)($_COOKIE[self::cookie('pv')] ?? '');
         if ($raw === '' || !($p = self::unsign($raw))) return null;
-        [$pch, $ver, $exp] = array_pad(explode('|', $p), 3, '');
+        $parts = explode('|', $p);
+        $parea = count($parts) === 4 ? array_shift($parts) : '';   // ab 1.5.0: Bereich vorne
+        if ($parea !== self::$area) return null;
+        [$pch, $ver, $exp] = array_pad($parts, 3, '');
         if ($pch !== $ch || (int)$exp < time() || !preg_match('/^v\d+$/', $ver) || !is_file(self::root() . "/versions/$ver/index.php")) return null;
         return $ver;
     }
@@ -217,8 +300,9 @@ final class Weiche
         define($P . '_SSO_FILE', __DIR__ . '/sso-client.php');
         define($P . '_SSO_STATE', $d['sso']);
         define($P . '_SSO_URL', $ctx['origin'] . $ctx['base'] . '/sso.php');
-        define($P . '_CONTROL_URL', $ctx['dir'] . '/control');
-        define($P . '_CRON_CLI', 'php ' . self::root() . '/cron.php ' . $ch);
+        define($P . '_CONTROL_URL', ($ctx['root_dir'] ?? $ctx['dir']) . '/control' . (self::areaNames() ? '/@' . (self::$area ?: 'main') : ''));
+        define($P . '_CRON_CLI', 'php ' . self::base() . '/cron.php ' . $ch . (self::$area !== '' ? ' ' . self::$area : ''));
+        define($P . '_AREA', self::$area);
         define($P . '_WEICHE', self::VERSION);
         define($P . '_ACTIVE_VERSION', $ver);
         if ($ch !== 'prod') define($P . '_NOINDEX', true);   // App meldet dann nichts an Suchmaschinen (IndexNow)
@@ -293,7 +377,7 @@ final class Weiche
 
         self::defineFor($ch, $ver, $ctx);
         if ($pv) ob_start(fn(string $buf) => self::previewBanner($buf, $ctx, $pv));
-        elseif (!empty($m)) ob_start(fn(string $buf) => self::banner($buf, 'Wartungsmodus aktiv – nur für dich sichtbar', $ctx['dir'] . '/control', 'Verwaltung'));
+        elseif (!empty($m)) ob_start(fn(string $buf) => self::banner($buf, 'Wartungsmodus aktiv – nur für dich sichtbar', ($ctx['root_dir'] ?? $ctx['dir']) . '/control', 'Verwaltung'));
         if ($hidden) ob_start(fn(string $buf) => self::noindexMeta($buf));
         elseif ($p === '/robots.txt') ob_start(fn(string $buf) => self::robotsProd($buf, $ctx));
         chdir($vdir);
@@ -377,7 +461,7 @@ final class Weiche
 
     private static function previewBanner(string $buf, array $ctx, string $ver): string
     {
-        return self::banner($buf, 'Vorschau ' . $ver . ' · ' . strtoupper($ctx['channel']), $ctx['dir'] . '/control/preview-end?back=1', 'beenden');
+        return self::banner($buf, 'Vorschau ' . $ver . ' · ' . strtoupper($ctx['channel']), ($ctx['root_dir'] ?? $ctx['dir']) . '/control/preview-end?back=1&to=' . rawurlencode($ctx['dir'] . '/'), 'beenden');
     }
 
     /** Kleiner Hinweis unten links in HTML-Seiten (Vorschau, Wartung für Admins). */
@@ -426,8 +510,8 @@ final class Weiche
         $de = !preg_match('/^en\b/i', (string)($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '')) || str_starts_with($ctx['path'], '/de');
         $label = ['q' => $de ? 'Abnahme-Umgebung' : 'Staging', 't' => $de ? 'Test-Umgebung' : 'Test environment'][$ctx['channel']] ?? 'Intern';
         self::page(403, $label, $de
-            ? '<p>Dieser Bereich ist nicht öffentlich. Du brauchst einen Zugangs-Link oder ein Admin-Konto.</p><p><a href="' . htmlspecialchars($ctx['dir'] . '/control') . '">Als Admin anmelden</a></p>'
-            : '<p>This area is not public. You need an access link or an admin account.</p><p><a href="' . htmlspecialchars($ctx['dir'] . '/control') . '">Sign in as admin</a></p>');
+            ? '<p>Dieser Bereich ist nicht öffentlich. Du brauchst einen Zugangs-Link oder ein Admin-Konto.</p><p><a href="' . htmlspecialchars(($ctx['root_dir'] ?? $ctx['dir']) . '/control') . '">Als Admin anmelden</a></p>'
+            : '<p>This area is not public. You need an access link or an admin account.</p><p><a href="' . htmlspecialchars(($ctx['root_dir'] ?? $ctx['dir']) . '/control') . '">Sign in as admin</a></p>');
     }
 
     // ───────────────────────────── Wartungsmodus ─────────────────────────────
@@ -509,24 +593,31 @@ final class Weiche
     // ───────────────────────────── Cron ──────────────────────────────────────
 
     /** Ab 1.3.2: Cron-Datei der aktiven Version des Kanals (global einbinden, siehe route()). */
-    public static function cliFile(string $ch): string
+    public static function cliFile(string $ch, string $area = ''): string
     {
+        if ($area !== '') {
+            try { self::setArea($area); } catch (RuntimeException $e) { fwrite(STDERR, $e->getMessage() . "\n"); exit(2); }
+        }
         if (!isset(self::CHANNELS[$ch])) { fwrite(STDERR, "Unbekannter Kanal: $ch (prod, q, t)\n"); exit(2); }
         $ver = self::config()['channels'][$ch]['version'] ?? null;
         $vdir = $ver ? self::root() . '/versions/' . $ver : '';
-        if (!$ver || !is_file($vdir . '/cron.php')) { fwrite(STDERR, "Kanal $ch: keine Version aktiv\n"); exit(1); }
+        if (!$ver || !is_file($vdir . '/cron.php')) {
+            if ($area !== '' && $ver) { fwrite(STDOUT, "Bereich $area, Kanal $ch: keine Automationen\n"); exit(0); }
+            fwrite(STDERR, "Kanal $ch: keine Version aktiv\n"); exit(1);
+        }
         if (($m = self::maintenance($ch)) && ($m['pause_cron'] ?? true)) { fwrite(STDOUT, "Kanal $ch: Wartungsmodus – Automationen pausiert\n"); exit(0); }
         $host = array_search($ch, self::config()['hosts'], true) ?: 'localhost';
         $_SERVER['HTTP_HOST'] = $_SERVER['HTTP_HOST'] ?? $host;
         $_SERVER['HTTPS'] = 'on';
-        self::defineFor($ch, $ver, ['base' => '', 'dir' => '', 'origin' => 'https://' . $host]);
+        $mnt = $host === 'localhost' && self::$area !== '' ? self::areaMount(self::$area) : '';
+        self::defineFor($ch, $ver, ['base' => $mnt, 'dir' => $mnt, 'root_dir' => '', 'origin' => 'https://' . $host]);
         chdir($vdir);
         return $vdir . '/cron.php';
     }
 
     /** Alter Cron-Einstieg (≤ 1.3.1): bindet innerhalb der Methode ein. */
-    public static function cli(string $ch): void
+    public static function cli(string $ch, string $area = ''): void
     {
-        require self::cliFile($ch);
+        require self::cliFile($ch, $area);
     }
 }

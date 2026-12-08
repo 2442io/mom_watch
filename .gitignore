@@ -19,3 +19,6 @@ functions/node_modules/
 functions/.env
 .firebase/
 firebase-debug.log
+
+# Webseite ohne Weiche: Zwischenspeicher
+website/data/

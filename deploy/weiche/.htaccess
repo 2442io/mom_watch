@@ -9,7 +9,7 @@ DirectoryIndex index.php
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 
     # Interne Ordner und Dateien nie direkt ausliefern (Versionen laufen nur über die Weiche)
-    RewriteRule ^(weiche|data|env|shared|versions)(/|$) - [F,L]
+    RewriteRule ^(weiche|data|env|shared|versions|areas)(/|$) - [F,L]
     RewriteRule ^cron\.php$ - [F,L]
 
     # Alles andere → Weiche

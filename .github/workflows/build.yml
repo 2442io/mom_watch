@@ -28,13 +28,15 @@ jobs:
       - name: PHP-Version und Erweiterungen
         run: php -v && php -m | grep -iE "pdo_sqlite|curl|openssl|mbstring"
       - name: Syntax
-        run: find server -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+        run: find server website deploy -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
       - name: Ablauf-Tests
         run: php server/tests/run.php
       - name: HTTP-Tests (SQLite)
         run: bash server/tests/http.sh
       - name: Hinter der Weiche (Health vor dem Umschalten, Kanäle, Cron, Abnahme)
         run: bash server/tests/weiche.sh
+      - name: Eine Weiche, zwei Bereiche (Server und Webseite, je T/Q/Prod)
+        run: bash website/tests/weiche.sh
       - name: HTTP-Tests mit MySQL über den Einrichtungs-Assistenten
         env:
           MW_TEST_MYSQL: '1'
@@ -109,7 +111,15 @@ jobs:
           sed -i "s/define('MW_VERSION', 'v0')/define('MW_VERSION', '$V')/" dist/$V/src/bootstrap.php
           grep -q "define('MW_VERSION', '$V')" dist/$V/src/bootstrap.php
           (cd dist && zip -qr ../momwatch-$V.zip $V)
-          # Weiche-Grundpaket (einmalig hochladen): Weiche 1.4.2 + Mom-Watch-Profil
+          # Webseite: eigenes Paket für den Bereich „Webseite“ der Weiche (gleiche Build-Nummer)
+          mkdir -p web/$V
+          cp -r website/. web/$V/
+          rm -rf web/$V/tests
+          sed -i "s/const MWW_RELEASE = '[^']*';/const MWW_RELEASE = '$REL';/" web/$V/src/bootstrap.php
+          sed -i "s/define('MWW_VERSION', 'v0')/define('MWW_VERSION', '$V')/" web/$V/src/bootstrap.php
+          grep -q "define('MWW_VERSION', '$V')" web/$V/src/bootstrap.php
+          (cd web && zip -qr ../momwatch-website-$V.zip $V)
+          # Weiche-Grundpaket (einmalig hochladen): Weiche 1.5.0 + Profile für Server und Webseite
           (cd deploy/weiche && zip -qr ../../momwatch-weiche.zip . -x '*.DS_Store')
           echo "ZIP=momwatch-$V.zip" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v7
@@ -117,12 +127,14 @@ jobs:
           name: momwatch-server
           path: |
             ${{ env.ZIP }}
+            momwatch-website-v*.zip
             momwatch-weiche.zip
 
   release:
     # Feste Download-Links (nur main):
     #   https://github.com/<owner>/<repo>/releases/latest/download/mom-watch.apk
     #   https://github.com/<owner>/<repo>/releases/latest/download/momwatch-server.zip
+    #   https://github.com/<owner>/<repo>/releases/latest/download/momwatch-website.zip
     #   https://github.com/<owner>/<repo>/releases/latest/download/momwatch-weiche.zip
     needs: [server-zip]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -152,14 +164,16 @@ jobs:
           cp apk/app-release.apk mom-watch.apk
           cp zip/momwatch-v*.zip momwatch-server.zip
           cp zip/momwatch-weiche.zip momwatch-weiche.zip
+          cp zip/momwatch-website-v*.zip momwatch-website.zip
+          cp momwatch-website.zip "momwatch-website-$TAG.zip"
           cp mom-watch.apk "mom-watch-$TAG.apk"
           cp momwatch-server.zip "momwatch-server-$TAG.zip"
           PUSH="ohne Push (Firebase-Variablen fehlen)"
           [ -n "${{ vars.FIREBASE_APP_ID }}" ] && PUSH="mit Push"
           # Änderungen dieser Version aus CHANGELOG.md
           CHANGES=$(awk -v v="## $REL" '$0==v{f=1;next} /^## /{f=0} f' src/CHANGELOG.md)
-          printf '**Mom Watch %s (v%s)** – Server und App aus demselben Build.\n\n%s\n\n- `momwatch-server-%s.zip`: in der Weiche unter /control hochladen, erscheint dort als **v%s**.\n- `mom-watch-%s.apk`: Android-App %s (Version %s, Build %s). Die App bietet das Update auch selbst an.\n- `momwatch-weiche.zip`: Weiche-Grundpaket, nur einmal nötig.\n\nCommit %s\n' \
-            "$REL" "$N" "$CHANGES" "$TAG" "$N" "$TAG" "$PUSH" "$REL" "$N" "${{ github.sha }}" > notes.md
-          gh release create "build-$N" mom-watch.apk momwatch-server.zip momwatch-weiche.zip "mom-watch-$TAG.apk" "momwatch-server-$TAG.zip" \
+          printf '**Mom Watch %s (v%s)** – Server und App aus demselben Build.\n\n%s\n\n- `momwatch-server-%s.zip`: in der Weiche unter /control hochladen, erscheint dort als **v%s**.\n- `momwatch-website-%s.zip`: Webseite, in der Weiche unter /control › Webseite hochladen, erscheint dort als **v%s**.\n- `mom-watch-%s.apk`: Android-App %s (Version %s, Build %s). Die App bietet das Update auch selbst an.\n- `momwatch-weiche.zip`: Weiche-Grundpaket 1.5.0, nur einmal nötig (oder beim Wechsel auf eine neue Weiche).\n\nCommit %s\n' \
+            "$REL" "$N" "$CHANGES" "$TAG" "$N" "$TAG" "$N" "$TAG" "$PUSH" "$REL" "$N" "${{ github.sha }}" > notes.md
+          gh release create "build-$N" mom-watch.apk momwatch-server.zip momwatch-website.zip momwatch-weiche.zip "mom-watch-$TAG.apk" "momwatch-server-$TAG.zip" "momwatch-website-$TAG.zip" \
             --repo "${{ github.repository }}" --target "${{ github.sha }}" --latest \
             --title "Mom Watch $REL (v$N)" --notes-file notes.md

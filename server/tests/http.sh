@@ -103,6 +103,10 @@ t "App-Admin: google-services.json einfügen" '[[ "$r" == *"App-Werte gespeicher
 t "App bekommt Firebase-Werte" '[[ "$(curl "${A[@]}" $B/api/state)" == *"\"apiKey\":\"AIzaTest\""* ]]'
 r=$(curl "${A[@]}" -X POST -d '{"json":"kaputt"}' $B/api/admin/fcm)
 t "App-Admin: falscher Schlüssel wird abgelehnt" '[[ "$r" == *"keine Dienstkonto"* ]]'
+
+r=$(curl "${A[@]}" -X POST -d '{"badge":"Test-Hinweis","impressum":"Muster, Wien"}' $B/api/admin/site)
+t "App-Admin: Webseite speichern" '[[ "$r" == *"Webseite gespeichert"* && "$r" == *"site_fields"* ]]'
+t "Webseite holt Texte öffentlich (/api/site)" '[[ "$(curl -s $B/api/site)" == *"Test-Hinweis"* && "$(curl -s $B/api/site)" == *"Muster, Wien"* ]]'
 r=$(curl "${A[@]}" -X POST -d '{"name":"Christoph","phone":"+43 650 1"}' $B/api/me)
 t "App: eigenes Profil speichern" '[[ "$r" == *"+43 650 1"* ]]'
 t "App: Test-Meldung" '[[ "$(curl "${A[@]}" -X POST -d "{}" $B/api/me/test)" == *"\"msg\""* ]]'

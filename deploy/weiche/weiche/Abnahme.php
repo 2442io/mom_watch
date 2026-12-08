@@ -254,13 +254,13 @@ final class Abnahme
             // Interne Dateien dürfen nie ausgeliefert werden
             $bad = [];
             foreach (['/.env', '/env/prod.env', '/env/' . $ch . '.env', '/data/channels.json', '/data/history.jsonl', '/weiche/Weiche.php', '/weiche/app.php',
-                      '/versions/', "/versions/$v/index.php", "/versions/$v/README.md", '/shared/' . $ch . '/storage/', '/.git/config', '/cron.php', '/.user.ini', '/.htaccess'] as $p) {
+                      '/versions/', "/versions/$v/index.php", "/versions/$v/README.md", '/shared/' . $ch . '/storage/', '/.git/config', '/cron.php', '/.user.ini', '/.htaccess', '/areas/'] as $p) {
                 $r = self::http('GET', $base . $p, ['jar' => $jar]);
                 if ($r['status'] === 200 && trim($r['body']) !== '' && stripos($r['body'], '<html') === false) $bad[] = "$p (HTTP 200, " . strlen($r['body']) . ' B)';
                 elseif ($r['status'] === 200 && preg_match('/DB_PASS|DB_PASSWORD|"channels"\s*:|<\?php/i', $r['body'])) $bad[] = "$p (Inhalt sichtbar)";
             }
             if ($bad) self::item($items, 'fail', 'Interne Dateien', 'Erreichbar: ' . implode(', ', $bad));
-            else self::item($items, 'ok', 'Interne Dateien', '15 interne Pfade gesperrt (.env, data/, versions/, weiche/ …).');
+            else self::item($items, 'ok', 'Interne Dateien', '16 interne Pfade gesperrt (.env, data/, versions/, weiche/ …).');
 
             // Health der App
             $hp = self::http('GET', $base . Weiche::healthPath(), ['jar' => $jar]);

@@ -71,6 +71,38 @@ class _AdminScreenState extends State<AdminScreen> {
     if (json != null && json.isNotEmpty) await _run(action, {'json': json});
   }
 
+  /// Texte der öffentlichen Webseite (eigenes Paket in der Weiche, holt sie sich vom Server).
+  Future<void> _editSite(Map<String, dynamic> d) async {
+    final fields = ((d['site_fields'] as List?) ?? []).cast<Map<String, dynamic>>();
+    final site = (d['site'] as Map?)?.cast<String, dynamic>() ?? {};
+    final ctrl = {for (final f in fields) f['key'] as String: TextEditingController(text: '${site[f['key']] ?? ''}')};
+    final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(
+      fullscreenDialog: true,
+      builder: (c) => Scaffold(
+        appBar: AppBar(title: const Text('Webseite'), actions: [
+          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Speichern')),
+        ]),
+        body: ListView(padding: const EdgeInsets.all(16), children: [
+          const Text('Die Webseite holt sich diese Texte innerhalb von 5 Minuten. Leere Überschriften nehmen den Standardtext.'),
+          for (final f in fields) ...[
+            const SizedBox(height: 16),
+            TextField(
+              controller: ctrl[f['key']],
+              minLines: f['type'] == 'text' ? 3 : 1,
+              maxLines: f['type'] == 'text' ? 8 : 1,
+              keyboardType: f['key'] == 'contact' ? TextInputType.emailAddress : (f['type'] == 'text' ? TextInputType.multiline : TextInputType.text),
+              decoration: InputDecoration(labelText: '${f['label']}', alignLabelWithHint: true),
+            ),
+          ],
+        ]),
+      ),
+    ));
+    if (ok == true) await _run('site', {for (final e in ctrl.entries) e.key: e.value.text});
+    for (final c in ctrl.values) {
+      c.dispose();
+    }
+  }
+
   Widget _section(String t) => Padding(
       padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
       child: Text(t, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)));
@@ -144,6 +176,26 @@ class _AdminScreenState extends State<AdminScreen> {
                               'Nur nötig, wenn das automatische Holen nicht klappt: Firebase-Konsole › Projekteinstellungen › Deine Apps › Android › google-services.json.',
                               'fcm-client'),
                       child: const Text('google-services.json einfügen'),
+                    ),
+                  ]),
+                ),
+              ),
+              _section('Webseite'),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    const Text('Die öffentliche Webseite ist ein eigener Bereich in der Weiche. Überschrift, Impressum und Datenschutz-Zusatz stellst du hier ein.'),
+                    if ((d['site']?['impressum'] ?? '') == '')
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text('Impressum fehlt noch.', style: TextStyle(color: Colors.orange.shade800)),
+                      ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.edit_note_rounded),
+                      label: const Text('Texte bearbeiten'),
+                      onPressed: _busy || d['site_fields'] == null ? null : () => _editSite(d),
                     ),
                   ]),
                 ),
