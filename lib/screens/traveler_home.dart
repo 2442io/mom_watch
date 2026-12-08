@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 
 import '../services/api.dart';
 import '../services/location_service.dart';
+import 'trip_new_screen.dart' show pickDuration;
 import '../services/models.dart';
 import '../services/notification_service.dart';
 import 'emergency_screen.dart';
@@ -262,6 +263,20 @@ class _DurationPicker extends StatelessWidget {
                   ),
                 ),
               ),
+            // Dauer frei wählen
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: SizedBox(
+                height: 76,
+                child: OutlinedButton(
+                  onPressed: () async {
+                    final d = await pickDuration(context, const Duration(hours: 4));
+                    if (d != null && context.mounted) Navigator.pop(context, d.inMinutes);
+                  },
+                  child: Text(tr('Andere Dauer …'), style: const TextStyle(fontSize: 26)),
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -279,7 +294,7 @@ class _ActiveCheckin extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = checkin;
-    final a = activityByKey(c.activity);
+    final a = c.act;
     final left = c.deadline.difference(DateTime.now()).inMinutes;
     final overdue = c.isAlarm || left < 0;
     final hm = DateFormat.Hm(I18n.locale);

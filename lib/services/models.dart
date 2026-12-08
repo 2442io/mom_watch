@@ -4,8 +4,21 @@ class Activity {
   final String key;
   final String de;
   final String emoji;
-  const Activity(this.key, this.de, this.emoji);
-  String get label => tr(de);
+  /// eigene Aktivität (z. B. „Auszeit“): Name wie eingegeben, nicht übersetzt
+  final bool custom;
+  const Activity(this.key, this.de, this.emoji, {this.custom = false});
+  const Activity.own(String label, this.emoji)
+      : key = 'eigen:$label',
+        de = label,
+        custom = true;
+  String get label => custom ? de : tr(de);
+
+  static Activity? fromJson(dynamic j) {
+    if (j is! Map) return null;
+    final l = '${j['label'] ?? ''}'.trim();
+    if (l.isEmpty) return null;
+    return Activity.own(l, '${j['emoji'] ?? '📍'}');
+  }
 }
 
 const activities = <Activity>[
@@ -153,6 +166,16 @@ class Checkin {
   final String? endKind;
   final String? endReason;
   final DateTime escalateAt;
+  final String? activityLabel; // eigene Aktivität
+  final String? emoji;
+
+  /// Aktivität der Meldung – auch eine eigene („Auszeit“ 🧘).
+  Activity get act {
+    final base = activityByKey(activity);
+    final l = activityLabel;
+    if (l == null || l.isEmpty) return emoji == null || emoji == base.emoji ? base : Activity(base.key, base.de, emoji!);
+    return Activity.own(l, emoji ?? base.emoji);
+  }
 
   Checkin({
     required this.id,
@@ -179,6 +202,8 @@ class Checkin {
     this.endKind,
     this.endReason,
     required this.escalateAt,
+    this.activityLabel,
+    this.emoji,
   });
 
   /// Geplant: beginnt erst in der Zukunft.
@@ -226,6 +251,8 @@ class Checkin {
         escalateAt: j['escalate_at'] == null
             ? _ts(j['deadline']).add(const Duration(minutes: 5))
             : _ts(j['escalate_at']),
+        activityLabel: j['activity_label'] as String?,
+        emoji: j['emoji'] as String?,
       );
 }
 
@@ -446,6 +473,7 @@ class AppState {
   final List<(String name, int level)> lowBattery; // fast leere Handys im Netzwerk
   final DailyMine? daily; // mein täglicher Check-in
   final List<DailyPerson> dailyBoard; // Check-in heute im Netzwerk
+  final List<Activity> myActivities; // eigene Aktivitäten, zuletzt benutzte zuerst
 
   AppState({
     required this.myId,
@@ -466,6 +494,7 @@ class AppState {
     this.lowBattery = const [],
     this.daily,
     this.dailyBoard = const [],
+    this.myActivities = const [],
   });
 
   bool get isMama => role == 'mama';
@@ -506,6 +535,10 @@ class AppState {
       dailyBoard: [
         for (final p in (j['daily_board'] as List?) ?? [])
           if (p is Map) DailyPerson.fromJson(p.cast<String, dynamic>()),
+      ],
+      myActivities: [
+        for (final a in (j['my_activities'] as List?) ?? [])
+          if (Activity.fromJson(a) case final x?) x,
       ],
       serverVersion: () {
         final sv = j['server'];

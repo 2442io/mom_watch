@@ -211,6 +211,24 @@ $later = Checkins::start($chris, 'rad', 0, null, ['starts_at' => time() + 3600, 
 check('geplante Meldung an alle eigenen Netzwerke', count($later['networks']) === 2 && str_contains($sent[0]['body'] ?? $fcmSent[0]['data']['body'] ?? '', 'Geplant'));
 Checkins::finish($later);
 
+echo "Eigene Aktivität\n";
+$sent = []; $fcmSent = [];
+$own = Checkins::start($chris, 'egal', 90, null, ['activity_label' => '  Auszeit ', 'emoji' => '🧘']);
+check('eigene Aktivität gespeichert', $own['activity'] === 'sonstiges' && $own['activity_label'] === 'Auszeit' && $own['emoji'] === '🧘');
+check('…Titel und Push zeigen sie', Logic::label($own) === 'Auszeit' && str_contains(($sent[0]['title'] ?? $fcmSent[0]['data']['title'] ?? ''), '🧘'));
+check('…API liefert Name und Symbol', \MomWatch\Api::checkin($own)['emoji'] === '🧘' && \MomWatch\Api::checkin($own)['activity_label'] === 'Auszeit');
+check('…für nächstes Mal gemerkt', \MomWatch\Activities::mine($chris['id']) === [['label' => 'Auszeit', 'emoji' => '🧘']]);
+Checkins::finish($own);
+\MomWatch\Activities::add($chris['id'], 'Schlafen', '<b>');
+check('…ungültiges Symbol wird 📍', in_array(['label' => 'Schlafen', 'emoji' => '📍'], \MomWatch\Activities::mine($chris['id']), true));
+for ($k = 0; $k < 15; $k++) \MomWatch\Activities::add($chris['id'], "Akt $k", '😌');
+check('…höchstens 12 gemerkt', count(\MomWatch\Activities::mine($chris['id'])) === 12);
+\MomWatch\Activities::forget($chris['id'], 'Akt 14');
+check('…entfernen', !in_array('Akt 14', array_column(\MomWatch\Activities::mine($chris['id']), 'label'), true));
+check('…ohne Namen keine eigene', \MomWatch\Activities::clean('  ', '😌') === null);
+check('Dauer bis 24 Std. (Mama: andere Dauer)', (int) ($m24 = Checkins::start($mama, 'garten', 20 * 60))['deadline'] - (int) $m24['started_at'] === 20 * 3600);
+Checkins::finish($m24);
+
 echo "Fehlerfälle\n";
 Db::run('UPDATE {devices} SET fcm_token = ? WHERE member_id = ?', ['dead', $chris['id']]);
 $sent = []; $fcmSent = [];

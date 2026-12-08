@@ -53,7 +53,7 @@ $calm = array_values(array_filter($others, static fn($c) => !in_array($c['status
   <h3>Verlauf</h3>
   <section class="card tight">
     <ul class="list timeline">
-      <?php foreach ($recent as $c): $a = L::activity($c['activity']); ?>
+      <?php foreach ($recent as $c): $a = L::actOf($c); ?>
         <li><a class="row" href="<?= V::url('/m/' . $c['id']) ?>">
           <span class="avatar emoji"><?= $a['emoji'] ?></span>
           <div class="grow">

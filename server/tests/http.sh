@@ -59,6 +59,9 @@ curl -s -o /dev/null -X POST -d "csrf=$csrf&do=extend&minutes=60&reason=Hütte+o
 t "Verlängern mit Grund" '[[ "$(curl -s $B/m/$mid)" == *"Hütte offen"* ]]'
 curl -s -o /dev/null -X POST -d "csrf=$csrf&do=cancel&reason=Wetter" $B/m/$mid
 t "Abbrechen mit Grund" '[[ "$(curl -s $B/m/$mid)" == *"Abgebrochen"* ]]'
+loc=$(curl -s -o /dev/null -w '%{redirect_url}' -X POST -d "csrf=$csrf&activity=eigen&activity_label=Auszeit&when=now&networks[]=$net" --data-urlencode "activity_emoji=🧘" --data-urlencode "until=$until" $B/unterwegs)
+t "Eigene Aktivität im Web" '[[ "$(curl -s "$loc")" == *"Auszeit"* && "$(curl -s $B/unterwegs)" == *"eigen:Auszeit"* ]]'
+curl -s -o /dev/null -X POST -d "csrf=$csrf&do=cancel&reason=Test" $B/m/$(echo "$loc" | sed 's#.*/m/##')
 tok=$(curl -s -X POST -H 'Content-Type: application/json' -d "{\"code\":\"$code\",\"device\":\"Samsung\"}" $B/api/pair | php -r 'echo json_decode(stream_get_contents(STDIN),true)["token"] ?? "";')
 t "App koppelt sich" '[[ ${#tok} -eq 64 ]]'
 t "API ohne Token: 401" '[[ $(curl -s -o /dev/null -w "%{http_code}" $B/api/state) == 401 ]]'

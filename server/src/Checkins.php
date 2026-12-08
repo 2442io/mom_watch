@@ -72,16 +72,19 @@ final class Checkins
 
     /**
      * Neue Unterwegs-Meldung.
-     * $opt: title, link, note, starts_at (Zeitstempel, sonst jetzt), until (Zeitstempel, sonst jetzt + $minutes), networks (IDs, sonst alle eigenen)
+     * $opt: title, link, note, starts_at (Zeitstempel, sonst jetzt), until (Zeitstempel, sonst jetzt + $minutes), networks (IDs, sonst alle eigenen),
+     *       activity_label + emoji (eigene Aktivität, z. B. „Auszeit“ 🧘 – wird für die Person gemerkt)
      */
     public static function start(array $member, string $activity, int $minutes, ?array $loc = null, array $opt = []): array
     {
+        $custom = Activities::clean($opt['activity_label'] ?? null, $opt['emoji'] ?? null);
+        if ($custom) $activity = 'sonstiges';
         if (!isset(Logic::ACTIVITIES[$activity])) $activity = 'sonstiges';
         $now = time();
         $start = (int) ($opt['starts_at'] ?? 0);
         $start = $start > $now + 60 && $start < $now + 30 * 86400 ? $start : $now;
         $until = (int) ($opt['until'] ?? 0);
-        if ($until <= $start) $until = $start + max(5, min(12 * 60, $minutes)) * 60;
+        if ($until <= $start) $until = $start + max(5, min(24 * 60, $minutes)) * 60;
         $until = min($until, $start + 14 * 86400);
         // Eine noch offene, nicht alarmierte alte Meldung wird beendet (die Person ist ja offensichtlich wieder da).
         foreach (Db::all("SELECT id FROM {checkins} WHERE member_id = ? AND status = 'active' AND started_at <= ?", [$member['id'], $now]) as $old) {
@@ -95,7 +98,9 @@ final class Checkins
             'id' => $id, 'member_id' => $member['id'], 'activity' => $activity, 'duration_min' => intdiv($until - $start, 60),
             'status' => 'active', 'started_at' => $start, 'deadline' => $until, 'updated_at' => $now, 'created_at' => $now,
             'title' => self::text($opt['title'] ?? null, 80), 'link' => self::url($opt['link'] ?? null), 'note' => self::text($opt['note'] ?? null, 300),
+            'activity_label' => $custom['label'] ?? null, 'emoji' => $custom['emoji'] ?? null,
         ] + self::locFields($loc);
+        if ($custom) Activities::remember($member['id'], $custom);
         // Ende-zu-Ende ersetzt Klartext-Link und -Standort
         Db::insert('checkins', array_merge($row, self::secretFields($opt['secret'] ?? null, !empty($opt['secret_loc']))));
         foreach ($nets as $n) Db::insert('checkin_networks', ['checkin_id' => $id, 'network_id' => $n]);

@@ -4,7 +4,7 @@ use MomWatch\View as V;
 use MomWatch\Logic as L;
 $detail ??= false;
 $now = time();
-$a = L::activity($c['activity']);
+$a = L::actOf($c);
 $label = L::label($c);
 $own = $c['member_id'] === $me['id'];
 $who = $own ? 'Du' : $c['traveler_name'];

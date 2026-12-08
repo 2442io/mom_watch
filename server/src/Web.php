@@ -70,7 +70,7 @@ final class Web
         if ($path === '/unterwegs') {
             if ($method === 'POST') self::startTrip($me, $nets);
             View::page('trip_new', ['me' => $me, 'tab' => 'home', 'title' => 'Unterwegs melden', 'networks' => $nets,
-                'error' => isset($_GET['fehler'])]);
+                'error' => isset($_GET['fehler']), 'mine' => Activities::mine($me['id'])]);
             return;
         }
         if (preg_match('#^/m/([a-f0-9]{16})$#', $path, $m)) {
@@ -217,10 +217,19 @@ final class Web
         $until = $parse((string) ($_POST['until'] ?? ''));
         if ($until <= max(time(), $start)) self::back('/unterwegs?fehler=1');
         $chosen = array_values(array_filter((array) ($_POST['networks'] ?? []), 'is_string'));
+        $act = (string) ($_POST['activity'] ?? 'sonstiges');
+        $custom = null;
+        if ($act === 'eigen') {
+            $custom = ['label' => $_POST['activity_label'] ?? '', 'emoji' => $_POST['activity_emoji'] ?? ''];
+        } elseif (str_starts_with($act, 'eigen:')) {
+            foreach (Activities::mine($me['id']) as $a) if ($a['label'] === substr($act, 6)) $custom = $a;
+        }
         $c = Checkins::start($me, (string) ($_POST['activity'] ?? 'sonstiges'), 0, null, [
             'title' => $_POST['title'] ?? null, 'link' => $_POST['link'] ?? null, 'note' => $_POST['note'] ?? null,
             'starts_at' => $start, 'until' => $until, 'networks' => $chosen ?: array_column($nets, 'id'),
             'secret' => ($_POST['secret'] ?? '') !== '' ? (string) $_POST['secret'] : null,
+            // eigene Aktivität: gemerkte („eigen:Name“) oder neu („eigen“ mit Name + Symbol)
+            'activity_label' => $custom['label'] ?? null, 'emoji' => $custom['emoji'] ?? null,
         ]);
         self::back('/m/' . $c['id'] . '?ok=' . rawurlencode('Gemeldet. Dein Netzwerk ist informiert.'));
     }

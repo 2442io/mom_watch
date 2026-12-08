@@ -4,6 +4,13 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.21.0
+- Neu: **„Was?“ selbst definieren.** Unter „Ich bin unterwegs“ gibt es die Kachel **Eigenes …**: Name (z. B. Ruhe, Auszeit, Schlafen) und Symbol wählen. Die eigene Aktivität wird gemerkt und steht beim nächsten Mal neben Garten, Wandern usw. (bis zu 12, zuletzt benutzte zuerst; lange drücken zum Entfernen). Das Netzwerk sieht Name und Symbol in App, Push, ntfy und Web. Im Web genauso unter `/unterwegs`.
+- Neu: **Dauer selbst einstellen.** Neben +1 / +3 / +6 Std gibt es den Knopf **Dauer** (Stunden und Minuten in 5-Minuten-Schritten). Bei Mama: „Andere Dauer …“ unter den festen Zeiten (bis 24 Std.). Im Web: Feld „Oder Dauer selbst einstellen“.
+- Webseite: „0 € – keine einmaligen oder laufenden Kosten“ und „Zwei Klicks, und alle wissen, wo du bist.“ (auch Englisch).
+- Smileys in Auswahl-Chips werden jetzt auch auf Handys ohne passende Schrift angezeigt.
+- Datenbank: Migration `012_custom_activity` (Spalten `activity_label`, `emoji` in `checkins`, Tabelle `custom_activities`). Server- **und** Webseiten-Upload nötig.
+
 ## 0.20.1
 - Fehler behoben: **Live-Standort war verspätet.** Bisher ging der Standort nur beim Melden mit (bei Mama alle 3 Min., solange die App offen war). Jetzt läuft während einer eigenen Unterwegs-Meldung ein Live-Standort: bei Bewegung höchstens alle 30 Sekunden, sonst spätestens alle 2 Minuten, auch bei geschlossener App (Hinweis „Mom Watch: du bist unterwegs“ in der Statusleiste). Beim Öffnen der App wird sofort neu gemessen.
 - Der Standort trägt jetzt seine echte Messzeit: Ein alter „letzter bekannter Standort“ wird nicht mehr als „jetzt“ angezeigt und überschreibt keinen neueren.

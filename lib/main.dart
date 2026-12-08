@@ -105,7 +105,7 @@ ThemeData buildTheme(Brightness b) {
       side: BorderSide.none,
       backgroundColor: scheme.surfaceContainer,
       selectedColor: scheme.primaryContainer,
-      labelStyle: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600, color: scheme.onSurface),
+      labelStyle: TextStyle(fontFamily: 'Inter', fontFamilyFallback: const ['NotoColorEmoji'], fontWeight: FontWeight.w600, color: scheme.onSurface),
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: SegmentedButton.styleFrom(
