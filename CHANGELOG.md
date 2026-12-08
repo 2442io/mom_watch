@@ -4,6 +4,9 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.19.1
+- Übersicht: Solange niemand einen täglichen Check-in hat, zeigt eine Karte „Neu: Täglicher Check-in“ mit dem Knopf zum Einrichten (ausblendbar). Nur App, der Server muss nicht neu hochgeladen werden.
+
 ## 0.19.0
 - Neu: **Täglicher Check-in**. Zu festen Zeiten (z. B. 9:00 und 20:00, Tage wählbar) meldet eine Person per Slider **Grün** (alles gut), **Gelb** (Problem) oder **Rot** (Alarm).
 - Erinnerung: Auf Android geht zur Zeit ein Vollbild-Wecker auf (auch am Sperrbildschirm), der läutet und sich nicht wegwischen lässt, bis ein Code abgegeben ist. Der Server erinnert zusätzlich alle 1–10 Min. (iPhones über ntfy mit dem Knopf „Jetzt melden“, Seite `/taeglich`).

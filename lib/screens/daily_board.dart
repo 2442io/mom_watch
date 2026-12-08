@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/api.dart';
 import '../services/i18n.dart';
@@ -44,7 +45,7 @@ class DailyBoardSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final board = state.dailyBoard;
     final mine = state.daily;
-    if (board.isEmpty && mine == null) return const SizedBox.shrink();
+    if (board.isEmpty && mine == null) return const _DailyHint();
     final urgent = board.where((p) => !p.isMe && p.needsAttention).toList();
     final others = board.where((p) => !p.isMe).toList();
     final me = board.where((p) => p.isMe).firstOrNull;
@@ -250,6 +251,62 @@ class DailyMamaCard extends StatelessWidget {
               style: TextStyle(fontSize: 17, color: Pal.of(context).muted),
             ),
           ]),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Noch niemand hat einen täglichen Check-in: Karte, damit man das Feature findet (ausblendbar).
+class _DailyHint extends StatefulWidget {
+  const _DailyHint();
+
+  @override
+  State<_DailyHint> createState() => _DailyHintState();
+}
+
+class _DailyHintState extends State<_DailyHint> {
+  static const _key = 'daily_hint_hidden';
+  bool _hidden = true;
+
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((p) {
+      if (mounted) setState(() => _hidden = p.getBool(_key) ?? false);
+    });
+  }
+
+  Future<void> _hide() async {
+    setState(() => _hidden = true);
+    (await SharedPreferences.getInstance()).setBool(_key, true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_hidden) return const SizedBox.shrink();
+    final p = Pal.of(context);
+    return SoftCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('🟢🟡🔴', style: TextStyle(fontSize: 22)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(tr('Neu: Täglicher Check-in'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+              const SizedBox(height: 4),
+              Text(tr('Zu festen Zeiten Grün, Gelb oder Rot melden, für dich oder z. B. für Mama. Ohne Meldung erfährt es das Netzwerk.'),
+                  style: TextStyle(color: p.muted, fontSize: 15)),
+            ]),
+          ),
+          IconButton(tooltip: tr('Ausblenden'), onPressed: _hide, icon: Icon(Icons.close_rounded, color: p.muted, size: 20)),
+        ]),
+        const SizedBox(height: 10),
+        BrandButton(
+          label: tr('Täglichen Check-in einrichten'),
+          icon: Icons.today_rounded,
+          height: 50,
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DailySettingsScreen())),
         ),
       ]),
     );

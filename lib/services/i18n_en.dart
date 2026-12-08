@@ -475,4 +475,8 @@ const en = <String, String>{
   'An alle in „{nets}“.': 'To everyone in “{nets}”.',
   '📍 Dein Standort wird mitgeschickt.': '📍 Your location is sent along.',
   '✕ Abbrechen – war ein Versehen': '✕ Cancel – it was a mistake',
+  'Neu: Täglicher Check-in': 'New: daily check-in',
+  'Zu festen Zeiten Grün, Gelb oder Rot melden, für dich oder z. B. für Mama. Ohne Meldung erfährt es das Netzwerk.': 'Report green, yellow or red at set times, for yourself or e.g. for Mum. Without a report, the network is told.',
+  'Täglichen Check-in einrichten': 'Set up daily check-in',
+  'Ausblenden': 'Hide',
 };
