@@ -4,10 +4,58 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/api.dart';
 import '../services/notification_service.dart';
 import '../services/updater.dart';
+import 'admin_screen.dart';
 
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends StatefulWidget {
   final VoidCallback onUnpair;
   const SettingsScreen({super.key, required this.onUnpair});
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  VoidCallback get onUnpair => widget.onUnpair;
+
+  Future<void> _test(BuildContext context, {required bool alarm}) async {
+    try {
+      final msg = await Api.instance.sendTest(alarm: alarm);
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    } catch (e) {
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  Future<void> _editProfile(BuildContext context) async {
+    final s = Api.instance.last;
+    final name = TextEditingController(text: s?.myName ?? '');
+    final phone = TextEditingController(text: s?.myPhone ?? '');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Dein Profil'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: name, decoration: const InputDecoration(labelText: 'Name')),
+          TextField(
+              controller: phone,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(
+                  labelText: 'Telefonnummer', hintText: '+43 …', helperText: 'Für den „Anrufen“-Knopf im Alarm')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Abbrechen')),
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Speichern')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await Api.instance.saveProfile(name.text.trim(), phone.text.trim());
+      if (mounted) setState(() {});
+    } catch (e) {
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -24,12 +72,45 @@ class SettingsScreen extends StatelessWidget {
           ),
           ListTile(
             title: const Text('Push'),
-            subtitle: Text(!kPushBuild
-                ? 'Diese App wurde ohne Firebase gebaut.'
-                : (api.last?.push ?? false)
+            subtitle: Text(!(api.last?.push ?? false)
+                ? 'am Server noch nicht eingerichtet (Meldungen kommen über ntfy)'
+                : pushAvailable
                     ? 'aktiv'
-                    : 'am Server noch nicht eingerichtet'),
+                    : 'Server hat den Schlüssel, aber noch keine App-Werte – siehe System'),
           ),
+          if (!mama) ...[
+            ListTile(
+              leading: const Icon(Icons.person),
+              title: Text(api.last?.myName ?? ''),
+              subtitle: Text((api.last?.myPhone ?? '').isEmpty
+                  ? 'Keine Telefonnummer – andere können dich im Notfall nicht anrufen'
+                  : api.last!.myPhone),
+              trailing: const Icon(Icons.edit),
+              onTap: () => _editProfile(context),
+            ),
+            Row(children: [
+              Expanded(
+                  child: OutlinedButton(
+                      onPressed: () => _test(context, alarm: false),
+                      child: const Text('Test-Meldung'))),
+              const SizedBox(width: 8),
+              Expanded(
+                  child: OutlinedButton(
+                      onPressed: () => _test(context, alarm: true),
+                      child: const Text('Probealarm'))),
+            ]),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(4, 4, 4, 8),
+              child: Text('Geht über den Server – so wie echte Meldungen.', style: TextStyle(fontSize: 13)),
+            ),
+          ],
+          if (api.last?.isAdmin ?? false)
+            FilledButton.tonalIcon(
+              icon: const Icon(Icons.tune),
+              label: const Text('System (Verwaltung)'),
+              onPressed: () => Navigator.push(
+                  context, MaterialPageRoute(builder: (_) => const AdminScreen())),
+            ),
           ListTile(
             title: const Text('Version'),
             subtitle: Text('App $appVersionLabel'

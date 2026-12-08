@@ -4,6 +4,11 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.6.0
+- Push ohne GitHub-Variablen: Der Server holt mit dem hinterlegten Firebase-Schlüssel die App-Werte aus dem Firebase-Projekt (legt die Android-App dort bei Bedarf an) und gibt sie der App. Kein neuer App-Build nötig.
+- App: Bereich „System“ für Verwalter mit allem aus dem Web (Status, Firebase-Schlüssel, google-services.json, Timer, ntfy-Prüfung, Protokoll).
+- App: eigenes Profil (Name, Telefonnummer), Test-Meldung und Probealarm über den Server.
+
 ## 0.5.1
 - App: animierter Fortschrittsbalken für das Zeitfenster wie im Web (eigene Meldung, Meldungen der anderen, Mamas Ansicht), orange in den letzten 15 Minuten, rot bei Alarm.
 - Web: „Sonst ist niemand unterwegs“, wenn nur du unterwegs bist.

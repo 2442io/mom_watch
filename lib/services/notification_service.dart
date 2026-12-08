@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -177,17 +180,56 @@ Future<void> handleDataMessage(RemoteMessage message) async {
       id: id, title: title, body: d['body'] ?? '', alarm: d['alarm'] == '1');
 }
 
+/// Firebase-Werte: im Build eingebaut (GitHub-Variablen) oder vom Server geholt
+/// und gespeichert, damit auch der Hintergrund-Empfang sie hat.
+Future<FirebaseOptions?> _storedOptions() async {
+  final p = await SharedPreferences.getInstance();
+  final raw = p.getString('firebase');
+  if (raw == null) return null;
+  final j = jsonDecode(raw) as Map<String, dynamic>;
+  return FirebaseOptions(
+    apiKey: j['apiKey'] as String,
+    appId: j['appId'] as String,
+    messagingSenderId: j['senderId'] as String,
+    projectId: j['projectId'] as String,
+  );
+}
+
+Future<bool> _initFirebase() async {
+  if (Firebase.apps.isNotEmpty) return true;
+  if (kPushBuild) {
+    await Firebase.initializeApp();
+    return true;
+  }
+  final o = await _storedOptions();
+  if (o == null) return false;
+  await Firebase.initializeApp(options: o);
+  return true;
+}
+
 @pragma('vm:entry-point')
 Future<void> firebaseBackgroundHandler(RemoteMessage message) async {
-  await Firebase.initializeApp();
+  await _initFirebase();
   await handleDataMessage(message);
 }
 
-/// Push starten (falls die App mit Firebase gebaut wurde) und Token melden.
+bool _pushStarted = false;
+
+/// Push ist möglich: im Build eingebaut oder Werte vom Server vorhanden.
+bool get pushAvailable => kPushBuild || (Api.instance.last?.firebase != null);
+
+/// Push starten und Token melden. Läuft nur einmal; wird nach jedem
+/// Laden des Zustands aufgerufen, damit Werte vom Server sofort greifen.
 Future<void> initPush() async {
-  if (!kPushBuild) return;
+  if (_pushStarted || !Api.instance.paired) return;
+  final cfg = Api.instance.last?.firebase;
+  if (cfg != null) {
+    final p = await SharedPreferences.getInstance();
+    await p.setString('firebase', jsonEncode(cfg.toJson()));
+  }
   try {
-    await Firebase.initializeApp();
+    if (!await _initFirebase()) return;
+    _pushStarted = true;
     FirebaseMessaging.onBackgroundMessage(firebaseBackgroundHandler);
     FirebaseMessaging.onMessage.listen(handleDataMessage);
     final fm = FirebaseMessaging.instance;

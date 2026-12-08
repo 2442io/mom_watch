@@ -34,6 +34,26 @@ final class Api
             self::networks($method, $path, $in, $me);
             return;
         }
+        // Eigenes Profil und Test-Meldung
+        if ($method === 'POST' && $path === '/me') {
+            Members::update($me['id'], ['name' => $in['name'] ?? $me['name'], 'phone' => $in['phone'] ?? $me['phone']]);
+            self::state(Members::get($me['id']));
+            return;
+        }
+        if ($method === 'POST' && $path === '/me/test') {
+            $alarm = !empty($in['alarm']);
+            $ok = Notify::send($me, ['type' => 'test', 'priority' => $alarm ? 5 : 4,
+                'title' => $alarm ? '🚨 Probealarm von Mom Watch' : '🔔 Test von Mom Watch',
+                'body' => $alarm ? 'So klingt ein Alarm. Alles ok, das ist nur ein Test.' : 'Wenn du das liest, kommen die Meldungen an.']);
+            View::json(['ok' => $ok, 'msg' => $ok ? 'Test verschickt.' : 'Konnte nicht verschickt werden. Details im Protokoll.']);
+            return;
+        }
+        // Verwaltung (nur Admins): alles aus „System“ im Web
+        if (str_starts_with($path, '/admin')) {
+            if (!$me['is_admin']) { View::json(['error' => 'Nur für Verwalter'], 403); return; }
+            self::admin($method, $path, $in);
+            return;
+        }
         if ($method === 'POST' && $path === '/push-token') {
             $t = trim((string) ($in['token'] ?? ''));
             if ($t !== '' && strlen($t) <= 255) {
@@ -119,6 +139,35 @@ final class Api
         View::json(['error' => 'Nicht gefunden'], 404);
     }
 
+    private static function admin(string $method, string $path, array $in): void
+    {
+        $msg = null;
+        if ($method === 'POST') {
+            $json = (string) ($in['json'] ?? '');
+            $msg = match ($path) {
+                '/admin/fcm' => Fcm::saveAccount($json) ?? 'Firebase-Schlüssel gespeichert. Push ist aktiv.',
+                '/admin/fcm-client' => Fcm::saveClientJson($json) ?? 'App-Werte gespeichert.',
+                '/admin/fcm-discover' => Fcm::discoverClient(true) ? 'App-Werte aus Firebase geholt.' : (Kv::get('fcm_client_error') ?: 'Hat nicht geklappt.'),
+                '/admin/probe' => (static fn($p) => $p['ok'] ? 'Verbindung zu ntfy ok.' : 'ntfy nicht erreichbar: ' . $p['detail'])(Notify::probe()),
+                default => null,
+            };
+            if ($msg === null) { View::json(['error' => 'Nicht gefunden'], 404); return; }
+        } elseif ($path !== '/admin') { View::json(['error' => 'Nicht gefunden'], 404); return; }
+        $cc = Fcm::clientConfig();
+        View::json([
+            'msg' => $msg,
+            'status' => array_map(static fn($s) => ['label' => $s[0], 'ok' => (bool) $s[1], 'hint' => $s[2]], Web::status()),
+            'fcm_project' => Fcm::account()['project_id'] ?? null,
+            'fcm_client' => $cc ? $cc['appId'] : null,
+            'fcm_client_error' => Kv::get('fcm_client_error') ?: null,
+            'cron_cli' => defined('MW_CRON_CLI') ? (string) MW_CRON_CLI : 'php ' . MW_ROOT . '/cron.php',
+            'cron_url' => Config::get('CRON_KEY') !== '' ? Config::appUrl() . '/cron/' . Config::get('CRON_KEY') : null,
+            'version' => MW_RELEASE . ' (' . MW_VERSION . ')',
+            'log' => array_map(static fn($l) => ['ok' => (bool) $l['ok'], 'type' => $l['type'], 'name' => $l['name'] ?? '?', 'at' => (int) $l['at'], 'detail' => $l['detail']],
+                Db::all('SELECT l.*, m.name FROM {notify_log} l LEFT JOIN {members} m ON m.id = l.member_id ORDER BY l.at DESC LIMIT 30')),
+        ]);
+    }
+
     /** Netzwerke mit Mitgliedern für die App. */
     private static function networkList(array $me): array
     {
@@ -144,7 +193,8 @@ final class Api
         $mine = Checkins::openFor($me['id']);
         $out = [
             'now' => time(),
-            'me' => ['id' => $me['id'], 'name' => $me['name'], 'role' => $me['role']],
+            'me' => ['id' => $me['id'], 'name' => $me['name'], 'role' => $me['role'], 'phone' => $me['phone'], 'is_admin' => (bool) $me['is_admin']],
+            'firebase' => Fcm::clientConfig(),
             'family' => $family,
             'push' => Fcm::enabled(),
             'app' => App::apkInfo(),

@@ -213,6 +213,21 @@ class Checkin {
       );
 }
 
+/// Öffentliche Firebase-Werte vom Server (damit Push ohne neuen App-Build geht).
+class FirebaseCfg {
+  final String apiKey, appId, senderId, projectId;
+  FirebaseCfg(this.apiKey, this.appId, this.senderId, this.projectId);
+
+  static FirebaseCfg? fromJson(dynamic j) {
+    if (j is! Map) return null;
+    final c = FirebaseCfg('${j['apiKey'] ?? ''}', '${j['appId'] ?? ''}', '${j['senderId'] ?? ''}', '${j['projectId'] ?? ''}');
+    return c.apiKey.isEmpty || c.appId.isEmpty || c.senderId.isEmpty || c.projectId.isEmpty ? null : c;
+  }
+
+  Map<String, String> toJson() =>
+      {'apiKey': apiKey, 'appId': appId, 'senderId': senderId, 'projectId': projectId};
+}
+
 class AppState {
   final String myId;
   final String myName;
@@ -225,6 +240,9 @@ class AppState {
   final bool push;
   final AppUpdate? update;
   final String serverVersion; // z. B. „0.5.0 (v21)“
+  final bool isAdmin;
+  final String myPhone;
+  final FirebaseCfg? firebase;
 
   AppState({
     required this.myId,
@@ -238,6 +256,9 @@ class AppState {
     this.push = false,
     this.update,
     this.serverVersion = '',
+    this.isAdmin = false,
+    this.myPhone = '',
+    this.firebase,
   });
 
   bool get isMama => role == 'mama';
@@ -264,6 +285,9 @@ class AppState {
       recent: list(j['recent']),
       push: j['push'] == true,
       update: AppUpdate.fromJson(j['app']),
+      isAdmin: me['is_admin'] == true,
+      myPhone: me['phone'] as String? ?? '',
+      firebase: FirebaseCfg.fromJson(j['firebase']),
       serverVersion: () {
         final sv = j['server'];
         if (sv is! Map) return '';

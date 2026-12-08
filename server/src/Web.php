@@ -235,7 +235,7 @@ final class Web
     }
 
     /** Technischer Zustand für die Verwaltung. */
-    private static function status(): array
+    public static function status(): array
     {
         $cli = (int) (Kv::get('cron_cli') ?? 0);
         $web = (int) (Kv::get('cron_web') ?? 0);
@@ -246,6 +246,8 @@ final class Web
             ['Cron alle 5 Minuten', $cli > time() - 900, $cli ? 'zuletzt ' . View::ago($cli) : 'Noch nie gelaufen. Beim Hoster als Cronjob eintragen: ' . $cmd],
             ['Minuten-Timer (optional)', $web > time() - 300, $web ? 'zuletzt ' . View::ago($web) : 'Für genauere Zeiten: cron-job.org jede Minute auf die Adresse unten'],
             ['Push an die Android-App', Fcm::enabled(), Fcm::enabled() ? 'Firebase aktiv' : 'Firebase-Schlüssel unten hochladen – bis dahin kommt alles über ntfy'],
+            ['Firebase-Werte für die App', Fcm::clientConfig() !== null, Fcm::clientConfig() !== null ? 'Die App meldet sich damit selbst bei Firebase an'
+                : (Kv::get('fcm_client_error') ?: 'Kommen automatisch mit dem Schlüssel, sonst google-services.json einfügen')],
             ['App zum Herunterladen', App::apkFile() !== null, App::apkFile() !== null ? 'bereit unter /app' : 'APK fehlt – Server-ZIP aus dem Release verwenden'],
         ];
     }
@@ -282,6 +284,12 @@ final class Web
                 if (!$me['is_admin']) return null;
                 $err = Fcm::saveAccount((string) ($_POST['json'] ?? ''));
                 return $err ?? 'Firebase-Schlüssel gespeichert. Push an die Android-App ist aktiv.';
+            case 'fcm_client':
+                if (!$me['is_admin']) return null;
+                return Fcm::saveClientJson((string) ($_POST['json'] ?? '')) ?? 'App-Werte gespeichert.';
+            case 'fcm_discover':
+                if (!$me['is_admin']) return null;
+                return Fcm::discoverClient(true) ? 'App-Werte aus Firebase geholt.' : (Kv::get('fcm_client_error') ?: 'Hat nicht geklappt.');
         }
         return null;
     }

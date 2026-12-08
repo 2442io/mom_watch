@@ -56,6 +56,7 @@ class _TravelerHomeState extends State<TravelerHome> with WidgetsBindingObserver
   Future<void> _refresh() async {
     try {
       _apply(await api.state());
+      initPush();
     } on ApiException catch (e) {
       if (e.status == 401) {
         await api.unpair();

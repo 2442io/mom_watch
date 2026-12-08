@@ -93,6 +93,19 @@ t "App: Oma anlegen mit Code" '[[ $(echo "$r" | php -r "echo strlen(json_decode(
 r=$(curl "${A[@]}" -X POST -d "{\"token\":\"$link\"}" $B/api/invites/accept)
 t "App: Einladung annehmen (schon Mitglied, bleibt gültig)" '[[ "$r" == *"\"ok\":true"* ]]'
 t "App: Mama darf nicht verwalten" '[[ $(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $tok" $B/api/networks) == 404 ]]'
+# App: Verwaltung (Admin) und eigenes Profil
+r=$(curl "${A[@]}" $B/api/admin)
+t "App-Admin: Status" '[[ "$r" == *"\"status\""* && "$r" == *"Firebase-Werte für die App"* ]]'
+t "App-Admin: Mama hat keinen Zugriff" '[[ $(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $tok" $B/api/admin) == 403 ]]'
+gs='{"project_info":{"project_id":"mw-test","project_number":"123456"},"client":[{"client_info":{"mobilesdk_app_id":"1:123456:android:abc","android_client_info":{"package_name":"at.momwatch.mom_watch"}},"api_key":[{"current_key":"AIzaTest"}]}]}'
+r=$(curl "${A[@]}" -X POST --data-binary "$(php -r 'echo json_encode(["json" => $argv[1]]);' "$gs")" $B/api/admin/fcm-client)
+t "App-Admin: google-services.json einfügen" '[[ "$r" == *"App-Werte gespeichert"* ]]'
+t "App bekommt Firebase-Werte" '[[ "$(curl "${A[@]}" $B/api/state)" == *"\"apiKey\":\"AIzaTest\""* ]]'
+r=$(curl "${A[@]}" -X POST -d '{"json":"kaputt"}' $B/api/admin/fcm)
+t "App-Admin: falscher Schlüssel wird abgelehnt" '[[ "$r" == *"keine Dienstkonto"* ]]'
+r=$(curl "${A[@]}" -X POST -d '{"name":"Christoph","phone":"+43 650 1"}' $B/api/me)
+t "App: eigenes Profil speichern" '[[ "$r" == *"+43 650 1"* ]]'
+t "App: Test-Meldung" '[[ "$(curl "${A[@]}" -X POST -d "{}" $B/api/me/test)" == *"\"msg\""* ]]'
 t "Cron ohne Schlüssel verboten" '[[ $(curl -s -o /dev/null -w "%{http_code}" $B/cron) == 403 ]]'
 t "Cron mit Schlüssel" '[[ "$(curl -s "$B/cron?key=geheim")" == *"\"ok\":true"* ]]'
 t "Health antwortet" '[[ "$(curl -s $B/health)" == *"\"version\""* ]]'

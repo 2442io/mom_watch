@@ -37,6 +37,27 @@ $missing = count(array_filter($status, static fn($s) => !$s[1]));
   </details>
 </section>
 
+<h3>Firebase-Werte für die App</h3>
+<section class="card">
+  <?php $cc = \MomWatch\Fcm::clientConfig(); ?>
+  <?php if ($cc): ?>
+    <p style="margin-top:0"><span class="tag ok">bereit</span> App <span class="mono" style="display:inline"><?= V::e($cc['appId']) ?></span></p>
+    <p class="muted small">Die App holt sich diese Werte vom Server. Ein neuer App-Build ist dafür nicht nötig.</p>
+  <?php else: ?>
+    <p style="margin-top:0">Mit dem Schlüssel oben holt der Server die Werte selbst. Klappt das nicht, lade in der Firebase-Konsole unter Projekteinstellungen › Deine Apps › Android die <b>google-services.json</b> und füge sie hier ein.</p>
+    <?php if (\MomWatch\Kv::get('fcm_client_error')): ?><p class="small" style="color:var(--warn)"><?= V::e(\MomWatch\Kv::get('fcm_client_error')) ?></p><?php endif; ?>
+    <?php if ($fcm): ?><?= V::form('/system', $me) ?><input type="hidden" name="do" value="fcm_discover"><button class="btn quiet sm">Noch einmal automatisch holen</button></form><?php endif; ?>
+  <?php endif; ?>
+  <details class="more">
+    <summary>google-services.json einfügen</summary>
+    <?= V::form('/system', $me) ?>
+      <input type="hidden" name="do" value="fcm_client">
+      <label>Inhalt der Datei <span class="hint">Enthält keine Geheimnisse.</span><textarea name="json" rows="5" required></textarea></label>
+      <div class="form-actions"><button class="btn sm">Speichern</button></div>
+    </form>
+  </details>
+</section>
+
 <h3>Timer</h3>
 <section class="card">
   <p style="margin-top:0">Cronjob beim Hoster (alle 5 Minuten):</p>

@@ -60,6 +60,7 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
   Future<void> _refresh() async {
     try {
       final s = await api.state();
+      initPush();
       if (mounted) setState(() {
         _s = s;
         _error = null;

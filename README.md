@@ -107,7 +107,7 @@ Wie beim SSO: Konfiguration, SSO-Kopplung, Firebase-Schlüssel und Datenbank geh
    `FIREBASE_PROJECT_ID`, `FIREBASE_APP_ID` (1:…:android:…), `FIREBASE_API_KEY`, `FIREBASE_SENDER_ID` (Projektnummer).
    Optional kommt `SERVER_URL` dazu (Standard `https://mom.2442.io`).
 4. Gehe in Firebase zu Projekteinstellungen › Dienstkonten › **Neuen privaten Schlüssel generieren**. Öffne die JSON-Datei und füge ihren Inhalt in der Mom-Watch-Webseite unter **System › Push an die Android-App** ein. Die Datei ist geheim: Sie gehört nur auf deinen Server.
-5. Starte den GitHub-Build neu, damit die APK mit Push gebaut wird.
+5. Seit 0.6.0 reicht der Schlüssel: Der Server holt sich damit die App-Werte aus Firebase (und legt die Android-App dort bei Bedarf an), die App übernimmt sie automatisch. Die GitHub-Variablen aus Schritt 3 sind dann nicht mehr nötig. Klappt das automatische Holen nicht, unter System die google-services.json einfügen.
 
 ### 4. Handys
 - **Mama:** Lege sie in der Webseite unter **Netzwerke › Familie › Jemanden ohne eigenes Konto dazunehmen** an. Du bekommst einen Code. Installiere die APK (`https://mom.2442.io/mom-watch.apk`) und gib den Code in der App ein. Erlaube alle Berechtigungen (Benachrichtigungen, Standort, Wecker, Vollbild). Stelle unter **Akku „Nicht eingeschränkt“** ein und löse in der App einmal den **Test-Alarm** aus.

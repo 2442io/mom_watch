@@ -179,6 +179,16 @@ class Api {
   Future<Map<String, dynamic>> acceptInvite(String linkOrToken) async =>
       _call('POST', '/invites/accept', {'token': linkOrToken});
 
+  // ── Profil und Verwaltung ──
+  Future<AppState> saveProfile(String name, String phone) async =>
+      _state(await _call('POST', '/me', {'name': name, 'phone': phone}));
+
+  Future<String> sendTest({required bool alarm}) async =>
+      (await _call('POST', '/me/test', {'alarm': alarm}))['msg'] as String? ?? '';
+
+  Future<Map<String, dynamic>> admin([String action = '', Map<String, dynamic>? body]) async =>
+      action.isEmpty ? _call('GET', '/admin') : _call('POST', '/admin/$action', body ?? {});
+
   Future<void> pushToken(String t) async =>
       _call('POST', '/push-token', {'token': t, 'platform': 'android'});
 }
