@@ -16,5 +16,5 @@
   <h2><?= V::e(V::t('Löschen')) ?></h2>
   <p><?= V::e(V::t('Wenn du ein Netzwerk verlässt oder entfernt wirst, sehen die anderen deine neuen Meldungen nicht mehr. Für eine vollständige Löschung deiner Daten wende dich an den Betreiber')) ?><?php if ($s['contact'] !== ''): ?>: <a href="mailto:<?= V::e($s['contact']) ?>"><?= V::e($s['contact']) ?></a><?php endif; ?>.</p>
   <?php $extra = V::lang() === 'en' && trim($s['privacy_en']) !== '' ? $s['privacy_en'] : $s['privacy']; if ($extra !== ''): ?><h2><?= V::e(V::t('Weitere Angaben')) ?></h2><?= V::paras($extra) ?><?php endif; ?>
-  <p><a href="<?= V::url('/') ?>"><?= V::e(V::t('Zur Startseite')) ?></a></p>
+  <p><a href="<?= V::home() ?>"><?= V::e(V::t('Zur Startseite')) ?></a></p>
 </main>

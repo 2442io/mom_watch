@@ -6,7 +6,8 @@
  * Erreichbar:
  *  - über eine eigene Domain: in /control › Webseite › Domains eintragen (z. B. momwatch.at → prod, q.momwatch.at → q)
  *  - auf der Domain des Servers an der Wurzel: Startseite, Impressum und Datenschutz (siehe root_paths);
- *    die Startseite nur für Besucher, wer beim Server angemeldet ist, sieht dort seine Übersicht
+ *    die Startseite nur für Besucher, wer beim Server angemeldet ist, sieht dort seine Übersicht;
+ *    /start zeigt die Webseite immer, auch angemeldet
  *  - und immer unter /web/ (T: /web/t/, Q: /web/q/)
  */
 return [
@@ -15,7 +16,7 @@ return [
     'domain'        => 'mom.2442.io',
     'prefix'        => 'MWW',                   // Konstanten MWW_CHANNEL, MWW_BASE, MWW_ENV_FILE …
     'mount'         => '/web',
-    'root_paths'    => ['/', '/impressum', '/datenschutz'],
+    'root_paths'    => ['/', '/start', '/impressum', '/datenschutz'],   // /start: Webseite auch für Angemeldete (ab 0.11.0)
     'root_visitors_only' => true,
     'health_path'   => '/health',
     'assets_dir'    => 'public/assets',
@@ -34,6 +35,7 @@ return [
     'live_max_ms' => 2500,
     'live_home'   => '/',
     'live_probes' => [
+        ['name' => 'Startseite (auch angemeldet)', 'path' => '/start', 'status' => [200], 'contains' => 'Mom Watch'],
         ['name' => 'Datenschutz-Seite', 'path' => '/datenschutz', 'status' => [200], 'contains' => 'Datenschutz'],
         ['name' => 'Anmelden führt zum Server', 'path' => '/anmelden', 'status' => [302]],
         ['name' => 'Nur Lesen (POST abgelehnt)', 'method' => 'POST', 'path' => '/', 'status' => [405], 'json' => true, 'deny' => true],

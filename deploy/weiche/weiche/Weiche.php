@@ -15,7 +15,7 @@ date_default_timezone_set('Europe/Vienna');   // Zeiten in Verlauf, Wartungsseit
 
 final class Weiche
 {
-    const VERSION = '1.5.0';
+    const VERSION = '1.6.0';
 
     // ───────────────────────────── Bereiche (ab 1.5.0) ─────────────────────────
     // Eine Weiche, mehrere getrennt hochladbare Bereiche (z. B. Server und Webseite), jeder mit eigenen

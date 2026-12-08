@@ -52,6 +52,9 @@ root=$(curl -s $B/)
 t "Wurzel zeigt Besuchern die Webseite" '[[ "$root" == *"Kurz Bescheid sagen."* ]]'
 t "…mit Dateien aus /web/assets" '[[ "$root" == *"/web/assets/site.css"* && $(code $B/web/assets/site.css) == 200 ]]'
 t "…und Links an der Wurzel" '[[ "$root" == *"href=\"/datenschutz\""* && "$(curl -s $B/datenschutz)" == *"Was gespeichert wird"* ]]'
+t "/start zeigt immer die Webseite (auch Angemeldeten)" '[[ "$(curl -s $B/start)" == *"Kurz Bescheid sagen."* ]]'
+t "…Startseiten-Links an der Wurzel über /start" '[[ "$root" == *"href=\"/start#funktionen\""* ]]'
+t "Server verlinkt die Webseite" '[[ "$(curl -s $B/app)" == *"/start\">Webseite</a>"* ]]'
 t "Anmelden bleibt beim Server" '[[ "$(curl -s -o /dev/null -w "%{redirect_url}" $B/anmelden)" != *"/web"* && $(code $B/anmelden) != 404 ]]'
 t "Englisch über die Browser-Sprache" '[[ "$(curl -s -H "Accept-Language: en-GB,en;q=0.9" $B/)" == *"Just let us know."* ]]'
 t "Englisch umschaltbar (?lang=en, merkt sich die Wahl)" '[[ "$(curl -s "$B/web/?lang=en")" == *"lang=\"en\""* && "$(curl -s -b "mww_lang=en" $B/web/datenschutz)" == *"What is stored"* ]]'
@@ -81,6 +84,7 @@ t "Verwaltung: unbekannter Bereich ohne Anmeldung kein Inhalt" '[[ $(code $B/con
 
 # Verwaltung angemeldet (Notzugang-Cookie wie nach dem Notzugang): Bereich wählen, Zustand, Hochladen, Zuweisen
 echo '{"admins":[]}' > data/control.json
+t "Verwaltung zeigt die Weiche-Version" '[[ "$(curl -s $B/control)" == *"Weiche 1."* ]]'
 CK=$(php -r 'require "weiche/Weiche.php"; echo Weiche::cookie("ctl"), "=", rawurlencode(Weiche::sign("emergency|" . (time() + 600)));')
 CS=$(php -r 'require "weiche/Weiche.php"; echo substr(hash_hmac("sha256", "csrf|notzugang", Weiche::secret()), 0, 32);')
 ui=$(curl -s -b "$CK" $B/control/@web)
@@ -118,6 +122,29 @@ lv=$(php -r 'require "weiche/Weiche.php"; require "weiche/Abnahme.php"; Weiche::
 t "Abnahme live (Webseite) nicht rot" '[[ "$lv" != *"FAIL"* && "$lv" == *"STATUS"* ]]'
 echo "$lv" | grep -E "^(FAIL|WARN)" || true
 t "Abnahme liegt im Bereich" '[[ -f areas/web/data/abnahme/$WV.json && ! -f data/abnahme/$WV.json ]]'
+
+# Weiche per ZIP aktualisieren (ab 1.6.0)
+WOLD=$(php -r 'require "weiche/Weiche.php"; echo Weiche::VERSION;')
+st=$(curl -s -b "$CK" -H "X-CSRF: $CS" -X POST -d '{}' $B/control/@main/api/state)
+t "Verwaltung meldet die Weiche-Version" '[[ "$st" == *"\"weiche\":\"$WOLD\""* ]]'
+mkw() { rm -rf "$TMP/wz" "$TMP/$1.zip"; cp -r "$REPO/deploy/weiche" "$TMP/wz"; sed -i "s/const VERSION = '[0-9.]*'/const VERSION = '$2'/" "$TMP/wz/weiche/Weiche.php"; (cd "$TMP/wz" && eval "${3:-true}" && zip -qr "$TMP/$1.zip" .); }
+cp data/channels.json "$TMP/ch-before.json"
+mkw bad 9.9.9 'echo "<?php if (" > weiche/Kaputt.php'
+r=$(curl -s -b "$CK" -H "X-CSRF: $CS" -F "zip=@$TMP/bad.zip" $B/control/@main/api/weiche-update)
+t "Weiche-Update mit PHP-Fehler abgelehnt, nichts geändert" '[[ "$r" == *"\"ok\":false"* && "$r" == *"PHP-Fehler"* && ! -f weiche/Kaputt.php && "$(curl -s $B/control)" == *"Weiche $WOLD"* ]]' || echo "$r"
+mkw old 1.0.0
+r=$(curl -s -b "$CK" -H "X-CSRF: $CS" -F "zip=@$TMP/old.zip" $B/control/@main/api/weiche-update)
+t "Weiche-Downgrade nur mit Bestätigung" '[[ "$r" == *"Downgrade"* && "$(curl -s $B/control)" == *"Weiche $WOLD"* ]]' || echo "$r"
+r=$(curl -s -b "$CK" -H "X-CSRF: $CS" -F "zip=@$TMP/web-v9.zip" $B/control/@main/api/weiche-update)
+t "Webseiten-ZIP ist keine Weiche" '[[ "$r" == *"kein Weiche-Paket"* ]]'
+mkw new 9.1.0 'mkdir -p x && echo nein > x/fremd.txt && echo "APP_URL=boese" > env/prod.env'
+r=$(curl -s -b "$CK" -H "X-CSRF: $CS" -F "zip=@$TMP/new.zip" -F profiles=1 $B/control/@web/api/weiche-update)
+t "Weiche-Update per ZIP (auch aus dem Bereich Webseite)" '[[ "$r" == *"\"ok\":true"* && "$r" == *"\"to\":\"9.1.0\""* && "$(curl -s $B/control)" == *"Weiche 9.1.0"* ]]' || echo "$r"
+t "…Selbsttest grün" '[[ "$r" == *"\"selftest\":{\"status\":\"ok\""* ]]'
+t "…alte Weiche gesichert" 'compgen -G "data/weiche-backup/$WOLD-*/index.php" >/dev/null && grep -q "VERSION = '"'"'$WOLD" data/weiche-backup/$WOLD-*/weiche/Weiche.php'
+t "…Kanäle, env/, Versionen und fremde Dateien unberührt" '[[ "$(cat data/channels.json)" == "$(cat $TMP/ch-before.json)" && "$(cat env/prod.env)" != *"boese"* && -f versions/$SV/index.php && -f areas/web/versions/$WV/index.php && ! -e x ]]'
+t "…Server und Webseite laufen weiter" '[[ "$(curl -s $B/)" == *"Kurz Bescheid sagen."* && $(code $B/api/state) == 401 ]]'
+t "…im Verlauf" '[[ "$(cat areas/web/data/history.jsonl)" == *"\"action\":\"weiche\""* ]]'
 
 if grep -qiE "fatal|warning|deprecated|notice" "$TMP/server.log"; then echo "  ✗ PHP-Fehler im Log:"; grep -iE "fatal|warning|deprecated|notice" "$TMP/server.log" | head; fail=1; else echo "  ✓ keine PHP-Fehler im Log"; fi
 [[ -f data/weiche.log ]] && { echo "  ✗ Weiche-Fehlerprotokoll:"; head data/weiche.log; fail=1; }

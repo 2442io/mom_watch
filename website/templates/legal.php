@@ -11,5 +11,5 @@
       <?= V::paras($body) ?>
     <?php endif; ?>
   <?php endif; ?>
-  <p><a href="<?= V::url('/') ?>"><?= V::e(V::t('Zur Startseite')) ?></a></p>
+  <p><a href="<?= V::home() ?>"><?= V::e(V::t('Zur Startseite')) ?></a></p>
 </main>

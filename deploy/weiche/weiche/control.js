@@ -126,7 +126,7 @@
         promote: `${esc(LABEL[h.channel] || h.channel)}: ${esc(h.from || '–')} → <b>${esc(h.to)}</b> (befördert)`,
         rollback: `${esc(LABEL[h.channel] || h.channel)}: zurück auf <b>${esc(h.to)}</b>`,
         upload: `<b>${esc(h.to)}</b> hochgeladen`, live_failed: `${esc(LABEL[h.channel] || '')}: Live-Test ${esc(h.to)} rot`, delete: `${esc(h.to)} gelöscht`, check_failed: `${esc(LABEL[h.channel] || '')}: Prüfung ${esc(h.to)} fehlgeschlagen`,
-        hosts: 'Domains geändert', settings: 'Zugang geändert',
+        hosts: 'Domains geändert', settings: 'Zugang geändert', weiche: h.from ? `Weiche ${esc(h.from)} → <b>${esc(h.to)}</b>` : `Weiche ${esc(h.to)}: Update zurückgenommen`,
         access: `${esc(LABEL[h.channel] || '')}: Zugang geändert`,
         maintenance_on: `${esc(LABEL[h.channel] || '')}: Wartungsmodus gestartet`, maintenance_off: `${esc(LABEL[h.channel] || '')}: Wartungsmodus beendet`, setup: 'Eingerichtet', emergency_login: 'Notzugang benutzt', emergency_failed: 'Notzugang: falscher Versuch',
       }[h.action] || esc(h.action);
@@ -138,7 +138,7 @@
 
     root.innerHTML = `
       <header class="top">
-        <div><p class="eyebrow">${esc(APP.name)}</p><h1>Versionen</h1></div>
+        <div><p class="eyebrow">${esc(APP.name)} · <a href="#h-w" class="wver" title="Installierte Weiche">Weiche ${esc(S.weiche)}</a></p><h1>Versionen</h1></div>
         <div class="me">${B.me.via === 'emergency' ? '<span class="tag tag-warn">Notzugang · 30 Min.</span>' : esc(B.me.email || B.me.name)}${B.me.mfa ? '' : ' <span class="tag" title="Anmeldung ohne zweiten Faktor">ohne 2FA</span>'}
           <a href="${esc(B.dir)}/admin">Admin</a><a href="${esc(B.base)}/logout">Abmelden</a></div>
       </header>
@@ -188,9 +188,22 @@
             <label class="chk"><input type="checkbox" name="require_mfa" ${S.settings.require_mfa ? 'checked' : ''}> Umschalten, Hochladen und Löschen nur mit zweitem Faktor</label>
             <button class="btn sm" type="submit">Zugang speichern</button>
           </form>
-          <p class="foot">Weiche ${esc(S.weiche)}</p>
         </section>
-      </div>`;
+      </div>
+
+      <section aria-labelledby="h-w" class="block">
+        <h2 id="h-w">Weiche <span class="count">${esc(S.weiche)}</span></h2>
+        <p class="hint">Neue Weiche einspielen: <code>momwatch-weiche.zip</code> hier hochladen. Kanäle, Versionen, Domains, <code>env/</code> und <code>shared/</code> bleiben unverändert. Die bisherige Weiche wird vorher in <code>data/weiche-backup/</code> gesichert und nach einem fehlgeschlagenen Selbsttest sofort zurückgeholt. Gilt für alle Bereiche.</p>
+        <form id="wup" class="up">
+          <label class="drop"><input type="file" name="zip" accept=".zip,application/zip" required><span>ZIP wählen oder hierher ziehen</span><small>momwatch-weiche.zip · max. ${Math.round(B.maxUpload / 1048576)} MB</small></label>
+          <div class="up-opts">
+            <label class="chk"><input type="checkbox" name="profiles" value="1" checked> App-Profile mit ersetzen (<code>data/app.php</code>, Bereiche)</label>
+            <button class="btn primary" type="submit">Weiche aktualisieren</button>
+          </div>
+          <div id="wup-out" aria-live="polite"></div>
+        </form>
+        ${S.weiche_backups && S.weiche_backups.length ? `<p class="foot">Sicherungen: ${S.weiche_backups.map(b => `<code>${esc(b)}</code>`).join(', ')}</p>` : ''}
+      </section>`;
   }
 
   // ─────────────────────────────────────────── Abnahme (ab 1.4.0)
@@ -323,6 +336,29 @@
         const out = document.getElementById('up-out');
         out.innerHTML = `<p class="hint">SHA-256 <code>${esc(r.sha256)}</code></p>` + (r.audit ? abHtml(r.audit, 'Code-Prüfung ' + r.version) : '') + (r.assign ? (r.assign.switched ? healthHtml(r.assign.health, `Auf T aktiv`) + (r.assign.live ? abHtml(r.assign.live, 'Live-Test T') : '') : `<p class="err">Nicht auf T aktiviert: ${esc(r.assign.error || 'Prüfung fehlgeschlagen')}</p>${healthHtml(r.assign.health, '')}`) : '');
       });
+    }
+    if (f.id === 'wup') {
+      const file = f.zip.files[0];
+      if (!file) return;
+      if (file.size > B.maxUpload) { toast(`Datei zu groß (max. ${Math.round(B.maxUpload / 1048576)} MB).`, 'bad'); return; }
+      if (!confirm('Weiche jetzt ersetzen? Die bisherige wird gesichert.')) return;
+      const send = async force => {
+        const fd = new FormData(f);
+        if (force) fd.append('force', '1');
+        try { return await api('weiche-update', fd, true); }
+        catch (e) {
+          if (!force && /^Downgrade/.test(e.message) && confirm(e.message + '\n\nTrotzdem die ältere Weiche einspielen?')) return send(true);
+          throw e;
+        }
+      };
+      run(btn, async () => {
+        const r = await send(false);
+        if (!r) return;
+        document.getElementById('wup-out').innerHTML = `<p class="hint">Weiche ${esc(r.from)} → <strong>${esc(r.to)}</strong>, ${r.files} Dateien. Sicherung: <code>${esc(r.backup)}</code>. Selbsttest: ${esc(r.selftest.msg)}</p>`;
+        toast(`Weiche ${r.to} ist installiert. Seite wird neu geladen…`);
+        setTimeout(() => location.reload(), 2500);
+      });
+      return;
     }
     if (f.dataset.mtform) {
       const ch = f.dataset.mtform, act = (e.submitter && e.submitter.value) || 'save';

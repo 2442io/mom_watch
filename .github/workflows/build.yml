@@ -119,7 +119,7 @@ jobs:
           sed -i "s/define('MWW_VERSION', 'v0')/define('MWW_VERSION', '$V')/" web/$V/src/bootstrap.php
           grep -q "define('MWW_VERSION', '$V')" web/$V/src/bootstrap.php
           (cd web && zip -qr ../momwatch-website-$V.zip $V)
-          # Weiche-Grundpaket (einmalig hochladen): Weiche 1.5.0 + Profile für Server und Webseite
+          # Weiche-Grundpaket (einmalig hochladen): Weiche 1.6.0 + Profile für Server und Webseite
           (cd deploy/weiche && zip -qr ../../momwatch-weiche.zip . -x '*.DS_Store')
           echo "ZIP=momwatch-$V.zip" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v7
@@ -172,7 +172,7 @@ jobs:
           [ -n "${{ vars.FIREBASE_APP_ID }}" ] && PUSH="mit Push"
           # Änderungen dieser Version aus CHANGELOG.md
           CHANGES=$(awk -v v="## $REL" '$0==v{f=1;next} /^## /{f=0} f' src/CHANGELOG.md)
-          printf '**Mom Watch %s (v%s)** – Server und App aus demselben Build.\n\n%s\n\n- `momwatch-server-%s.zip`: in der Weiche unter /control hochladen, erscheint dort als **v%s**.\n- `momwatch-website-%s.zip`: Webseite, in der Weiche unter /control › Webseite hochladen, erscheint dort als **v%s**.\n- `mom-watch-%s.apk`: Android-App %s (Version %s, Build %s). Die App bietet das Update auch selbst an.\n- `momwatch-weiche.zip`: Weiche-Grundpaket 1.5.0, nur einmal nötig (oder beim Wechsel auf eine neue Weiche).\n\nCommit %s\n' \
+          printf '**Mom Watch %s (v%s)** – Server und App aus demselben Build.\n\n%s\n\n- `momwatch-server-%s.zip`: in der Weiche unter /control hochladen, erscheint dort als **v%s**.\n- `momwatch-website-%s.zip`: Webseite, in der Weiche unter /control › Webseite hochladen, erscheint dort als **v%s**.\n- `mom-watch-%s.apk`: Android-App %s (Version %s, Build %s). Die App bietet das Update auch selbst an.\n- `momwatch-weiche.zip`: Weiche 1.6.0; ab 1.6.0 in /control › Weiche hochladen, ältere Weichen einmal per FTP entpacken.\n\nCommit %s\n' \
             "$REL" "$N" "$CHANGES" "$TAG" "$N" "$TAG" "$N" "$TAG" "$PUSH" "$REL" "$N" "${{ github.sha }}" > notes.md
           gh release create "build-$N" mom-watch.apk momwatch-server.zip momwatch-website.zip momwatch-weiche.zip "mom-watch-$TAG.apk" "momwatch-server-$TAG.zip" "momwatch-website-$TAG.zip" \
             --repo "${{ github.repository }}" --target "${{ github.sha }}" --latest \

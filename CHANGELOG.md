@@ -4,6 +4,11 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.11.0
+- Webseite auch angemeldet erreichbar: `/start` zeigt immer die Webseite, unten im Server gibt es den Link „Webseite“. Logo und Menü der Webseite führen dorthin zurück.
+- Weiche 1.6.0: die installierte Weiche-Version steht in `/control` oben neben dem Namen (auch auf der Anmeldeseite).
+- Weiche 1.6.0: Weiche per ZIP aktualisieren in `/control` › Weiche. Prüft Paket und PHP-Syntax, sichert die alte Weiche in `data/weiche-backup/`, tauscht sie aus, testet sich selbst und nimmt das Update bei einem Fehler sofort zurück. Ältere Version nur nach Rückfrage. Kanäle, Versionen, Domains und `env/` bleiben unberührt.
+
 ## 0.10.0
 - Webseite auf Englisch: nach Browser-Sprache oder über den Umschalter „Deutsch | English“ unten (merkt sich die Wahl). Englische Überschriften optional unter System › Webseite.
 - App auf Englisch: Einstellungen › Sprache (Wie das Handy, Deutsch, English). Datumsformate passen sich an. Meldungen, die der Server schickt (Push, ntfy, Hinweise), sind vorerst noch deutsch.

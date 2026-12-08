@@ -1,7 +1,7 @@
 name: mom_watch
 description: "Check-in & Notfall-App für die Familie"
 publish_to: 'none'
-version: 0.10.0+1
+version: 0.11.0+1
 
 environment:
   sdk: ^3.8.0

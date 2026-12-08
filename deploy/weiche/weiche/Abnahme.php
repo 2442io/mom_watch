@@ -176,7 +176,7 @@ final class Abnahme
 
     // ─────────────────────────────── 2. Live
 
-    private static function http(string $method, string $url, array $opt = []): array
+    public static function http(string $method, string $url, array $opt = []): array
     {
         $ch = curl_init($url);
         $hdr = [];

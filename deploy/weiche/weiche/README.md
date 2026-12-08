@@ -1,4 +1,13 @@
-# Weiche 1.5.0 – Versionsverwaltung für blastified, snaff, das SSO und Mom Watch
+# Weiche 1.6.0 – Versionsverwaltung für blastified, snaff, das SSO und Mom Watch
+
+## Neu in 1.6.0 – Weiche per ZIP aktualisieren
+
+- `/control` zeigt die installierte Weiche-Version oben neben dem Namen (auch auf der Anmeldeseite).
+- `/control` › **Weiche**: neues Weiche-Paket (ZIP) hochladen. Aktion `weiche-update` (verlangt bei „nur mit zweitem Faktor“ MFA).
+  - Prüft: sichere Pfade, `weiche/Weiche.php` mit `VERSION`, `weiche/Control.php`, `index.php`, PHP-Syntax aller Dateien. Ältere Version nur mit Bestätigung (`force`).
+  - Übernimmt nur `weiche/`, `index.php`, `cron.php`, `.htaccess`, `.user.ini`, `README*.md`, `.htaccess` in `data/ env/ shared/ versions/`, `env/*.example` und (Häkchen „App-Profile“) `data/app.php` und `areas/<name>/data/app.php`. Nie: `channels.json`, `control.json`, `secret.key`, `env/*.env`, `shared/`, Versionen.
+  - Sichert vorher nach `data/weiche-backup/<alte Version>-<Zeit>/` (die letzten 3 bleiben), tauscht `weiche/` per Umbenennen in einem Schritt, danach Selbsttest per HTTP (`/control/app.css` und Startseite). Selbsttest rot → alte Weiche sofort zurück. Server erreicht sich selbst nicht → Hinweis, Update bleibt.
+  - Notfall von Hand: `weiche/` löschen und `data/weiche-backup/<…>/weiche/` zurückschieben.
 
 ## Neu in 1.5.0 – Bereiche (eine Weiche, mehrere Uploads)
 

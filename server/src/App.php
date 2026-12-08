@@ -45,6 +45,12 @@ final class App
                 return;
             }
 
+            // /start gehört der Webseite (Weiche-Bereich „Webseite“). Kommt die Anfrage hier an, gibt es auf diesem
+            // Kanal keine Webseite: dann zur Übersicht.
+            if ($path === '/start') {
+                header('Location: ' . Config::appUrl() . '/', true, 302);
+                return;
+            }
             if ($path === '/app') {
                 View::page('app', ['title' => 'Mom Watch', 'apk' => self::apkFile() !== null]);
                 return;

@@ -258,6 +258,7 @@ final class Control
       <button class="btn" type="submit">Anmelden</button>
     </form>
   </details>
+  <p class="ver">Weiche ' . Weiche::VERSION . '</p>
 </section>');
     }
 
@@ -344,7 +345,7 @@ final class Control
         $me = self::me();
         if (!hash_equals(self::csrf($me), (string)($_SERVER['HTTP_X_CSRF'] ?? ''))) { self::json(['ok' => false, 'error' => 'Sitzung abgelaufen – Seite neu laden.'], 403); return; }
         $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
-        $risky = in_array($action, ['assign', 'promote', 'rollback', 'upload', 'delete', 'hosts', 'settings', 'maintenance', 'access'], true);
+        $risky = in_array($action, ['assign', 'promote', 'rollback', 'upload', 'delete', 'hosts', 'settings', 'maintenance', 'access', 'weiche-update'], true);
         if ($risky && !empty(self::cfg()['require_mfa']) && !$me['mfa']) {
             self::json(['ok' => false, 'error' => 'Für diese Aktion ist eine Anmeldung mit zweitem Faktor nötig (oder der Notzugang).'], 403); return;
         }
@@ -358,6 +359,7 @@ final class Control
                 'promote' => self::promote((string)($in['from'] ?? ''), (string)($in['to'] ?? ''), !empty($in['force'])),
                 'rollback' => self::rollback((string)($in['channel'] ?? '')),
                 'upload' => self::upload(),
+                'weiche-update' => self::weicheUpdate(),
                 'delete' => self::delete((string)($in['version'] ?? '')),
                 'preview' => self::preview((string)($in['channel'] ?? ''), (string)($in['version'] ?? '')),
                 'maintenance' => self::maintenance($in),
@@ -433,7 +435,7 @@ final class Control
         $vers = array_map([self::class, 'versionInfo'], array_reverse(Weiche::versions()));
         $c = self::cfg();
         return ['channels' => $chs, 'versions' => $vers, 'history' => $hist, 'hosts' => $cfg['hosts'], 'default' => $cfg['default'], 'paths' => (bool)$cfg['paths'],
-            'settings' => ['admins' => $c['admins'], 'require_mfa' => (bool)$c['require_mfa']], 'protected' => self::protectedVersions(), 'weiche' => Weiche::VERSION, 'app_source' => (Weiche::app() ? Weiche::$appSource : '')];
+            'settings' => ['admins' => $c['admins'], 'require_mfa' => (bool)$c['require_mfa']], 'protected' => self::protectedVersions(), 'weiche' => Weiche::VERSION, 'weiche_backups' => self::weicheBackups(), 'app_source' => (Weiche::app() ? Weiche::$appSource : '')];
     }
 
     /** Wo ist ein Kanal erreichbar? Eigene Domain, sonst Pfad auf dieser Domain. */
@@ -807,6 +809,149 @@ final class Control
             catch (Throwable $e) { $out['assign'] = ['switched' => false, 'error' => $e->getMessage()]; }
         }
         return $out;
+    }
+
+    // ═══════════════════════════ Weiche aktualisieren (ab 1.6.0) ═════════════
+
+    /** Dateien, die ein Weiche-Update ersetzen darf. Alles andere (channels.json, env/*.env, shared/, versions/) bleibt unberührt. */
+    private const UPDATE_FILES = '#^(weiche/[A-Za-z0-9._/-]+|index\.php|cron\.php|\.htaccess|\.user\.ini|README[A-Za-z0-9-]*\.md'
+        . '|(areas/[a-z][a-z0-9-]{0,30}/)?data/(app\.php|\.htaccess)'
+        . '|(areas/[a-z][a-z0-9-]{0,30}/)?(env|shared|versions)/\.htaccess'
+        . '|(areas/[a-z][a-z0-9-]{0,30}/)?env/([a-z0-9-]+/)?[a-z0-9._-]+\.example)$#';
+
+    /**
+     * Neue Weiche aus momwatch-weiche.zip einspielen: prüfen (Pfade, Version, PHP-Syntax), alles Bisherige nach
+     * data/weiche-backup/<alt>-<Zeit>/ sichern, weiche/ in einem Schritt tauschen, danach Selbsttest über HTTP.
+     * Antwortet der Selbsttest mit einem Fehler, wird die alte Weiche sofort zurückgeholt.
+     */
+    private static function weicheUpdate(): array
+    {
+        if (!class_exists('ZipArchive')) throw new RuntimeException('Auf dem Server fehlt die PHP-Erweiterung „zip“.');
+        $f = $_FILES['zip'] ?? null;
+        if (!$f || ($f['error'] ?? 1) !== UPLOAD_ERR_OK) throw new RuntimeException('Hochladen fehlgeschlagen' . (($f['error'] ?? 0) === UPLOAD_ERR_INI_SIZE ? ' – Datei größer als upload_max_filesize.' : '.'));
+        $hash = hash_file('sha256', $f['tmp_name']);
+        $zip = new ZipArchive();
+        if ($zip->open($f['tmp_name']) !== true) throw new RuntimeException('Keine gültige ZIP-Datei.');
+        $names = [];
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $n = (string)$zip->getNameIndex($i);
+            if ($n === '' || str_contains($n, "\0") || str_contains($n, '\\') || $n[0] === '/' || preg_match('#(^|/)\.\.(/|$)#', $n) || preg_match('/^[a-z]:/i', $n)) {
+                $zip->close(); throw new RuntimeException('Ungültiger Pfad in der ZIP: ' . $n);
+            }
+            if (str_starts_with($n, '__MACOSX/') || basename($n) === '.DS_Store' || str_ends_with($n, '/')) continue;
+            $names[$i] = $n;
+        }
+        // Ordner um alles herum (z. B. weiche-1.6.0/) erkennen
+        $prefix = '';
+        if (!in_array('weiche/Weiche.php', $names, true)) {
+            foreach ($names as $n) if (preg_match('#^([^/]+/)weiche/Weiche\.php$#', $n, $m)) { $prefix = $m[1]; break; }
+        }
+        $core = $zip->getFromName($prefix . 'weiche/Weiche.php');
+        if ($core === false || $zip->locateName($prefix . 'weiche/Control.php') === false || $zip->locateName($prefix . 'index.php') === false) {
+            $zip->close(); throw new RuntimeException('Das ist kein Weiche-Paket (weiche/Weiche.php, weiche/Control.php oder index.php fehlt). Gesucht ist momwatch-weiche.zip.');
+        }
+        if (!preg_match("/const\s+VERSION\s*=\s*'(\d+\.\d+\.\d+)'/", $core, $m)) { $zip->close(); throw new RuntimeException('Versionsnummer in weiche/Weiche.php nicht gefunden.'); }
+        $new = $m[1];
+        $old = Weiche::VERSION;
+        if (version_compare($new, $old, '<') && empty($_POST['force'])) { $zip->close(); throw new RuntimeException("Downgrade: die ZIP enthält Weiche $new, installiert ist $old."); }
+        $profiles = !empty($_POST['profiles']);
+
+        $base = Weiche::base();
+        $stage = $base . '/data/.weiche-up-' . bin2hex(random_bytes(4));
+        $files = []; $skipped = 0;
+        try {
+            foreach ($names as $i => $n) {
+                $rel = substr($n, strlen($prefix));
+                if (!str_starts_with($n, $prefix) || !preg_match(self::UPDATE_FILES, $rel)) { $skipped++; continue; }
+                if (!$profiles && preg_match('#(^|/)data/app\.php$#', $rel)) { $skipped++; continue; }
+                $target = $stage . '/' . $rel;
+                if (!is_dir(dirname($target)) && !@mkdir(dirname($target), 0775, true)) throw new RuntimeException('Kann den Ordner data/ nicht beschreiben.');
+                $in = $zip->getStream($n);
+                if (!$in) throw new RuntimeException('Konnte ' . $rel . ' nicht lesen.');
+                $out = fopen($target, 'wb');
+                stream_copy_to_stream($in, $out);
+                fclose($out); fclose($in);
+                $files[] = $rel;
+            }
+            $zip->close();
+            if ($bad = self::lint($stage)) throw new RuntimeException('PHP-Fehler in der neuen Weiche, nichts geändert: ' . implode('; ', $bad));
+
+            // Sichern
+            $bk = $base . '/data/weiche-backup/' . $old . '-' . date('Ymd-His');
+            if (!@mkdir($bk, 0775, true)) throw new RuntimeException('Kann keine Sicherung in data/weiche-backup/ anlegen.');
+            $loose = array_values(array_filter($files, fn($r) => !str_starts_with($r, 'weiche/')));
+            foreach ($loose as $rel) {
+                if (!is_file("$base/$rel")) continue;
+                @mkdir(dirname("$bk/$rel"), 0775, true);
+                if (!@copy("$base/$rel", "$bk/$rel")) throw new RuntimeException("Sicherung von $rel fehlgeschlagen, nichts geändert.");
+            }
+            // Tauschen: weiche/ in einem Schritt, die übrigen Dateien einzeln (erst schreiben, dann umbenennen)
+            if (!@rename("$base/weiche", "$bk/weiche")) throw new RuntimeException('Kann den Ordner weiche/ nicht verschieben (Rechte?). Nichts geändert.');
+            if (!@rename("$stage/weiche", "$base/weiche")) { @rename("$bk/weiche", "$base/weiche"); throw new RuntimeException('Neue Weiche ließ sich nicht einsetzen, alte bleibt.'); }
+            foreach ($loose as $rel) {
+                @mkdir(dirname("$base/$rel"), 0775, true);
+                if (!@rename("$stage/$rel", "$base/$rel")) {
+                    self::weicheRestore($bk, $loose);
+                    throw new RuntimeException("$rel ließ sich nicht ersetzen, alte Weiche wiederhergestellt.");
+                }
+            }
+        } finally {
+            self::rrmdir($stage);
+        }
+        if (function_exists('opcache_reset')) @opcache_reset();
+
+        // Selbsttest über HTTP: lädt die neue Weiche überhaupt?
+        $test = self::weicheSelfTest();
+        if ($test['status'] === 'fail') {
+            self::weicheRestore($bk, $loose);
+            if (function_exists('opcache_reset')) @opcache_reset();
+            self::history(['action' => 'weiche', 'to' => $new, 'note' => 'Selbsttest rot, Weiche ' . $old . ' wiederhergestellt: ' . $test['msg']]);
+            throw new RuntimeException("Weiche $new antwortet nicht richtig ({$test['msg']}). Weiche $old ist wiederhergestellt.");
+        }
+        self::pruneBackups($base . '/data/weiche-backup', 3);
+        self::history(['action' => 'weiche', 'from' => $old, 'to' => $new, 'note' => count($files) . ' Dateien, SHA-256 ' . substr($hash, 0, 16) . '…, Sicherung data/weiche-backup/' . basename($bk)]);
+        return ['from' => $old, 'to' => $new, 'files' => count($files), 'skipped' => $skipped, 'sha256' => $hash, 'backup' => 'data/weiche-backup/' . basename($bk), 'selftest' => $test];
+    }
+
+    /** Holt die gesicherte Weiche zurück (weiche/ und die einzelnen Dateien). */
+    private static function weicheRestore(string $bk, array $loose): void
+    {
+        $base = Weiche::base();
+        if (is_dir("$bk/weiche")) {
+            $broken = "$bk/weiche-neu-defekt";
+            if (is_dir("$base/weiche")) @rename("$base/weiche", $broken);
+            @rename("$bk/weiche", "$base/weiche");
+            self::rrmdir($broken);
+        }
+        foreach ($loose as $rel) if (is_file("$bk/$rel")) @copy("$bk/$rel", "$base/$rel");
+    }
+
+    /** @return array{status:string,msg:string} ok | warn (nicht prüfbar) | fail */
+    private static function weicheSelfTest(): array
+    {
+        if (!function_exists('curl_init')) return ['status' => 'warn', 'msg' => 'cURL fehlt, Selbsttest übersprungen'];
+        $o = self::$ctx['origin'];
+        $r = Abnahme::http('GET', $o . self::url('/app.css'));
+        if ($r['status'] === 0) return ['status' => 'warn', 'msg' => 'Server erreicht sich selbst nicht (' . $r['err'] . '), bitte /control neu laden und prüfen'];
+        if ($r['status'] !== 200 || !str_contains($r['body'], '{')) return ['status' => 'fail', 'msg' => '/control antwortet mit HTTP ' . $r['status']];
+        $h = Abnahme::http('GET', $o . (self::$ctx['root_dir'] ?? self::$ctx['dir']) . '/');
+        if ($h['status'] >= 500 || $h['status'] === 0) return ['status' => 'fail', 'msg' => 'Startseite antwortet mit HTTP ' . $h['status']];
+        return ['status' => 'ok', 'msg' => '/control und Startseite antworten (' . ($r['ms'] + $h['ms']) . ' ms)'];
+    }
+
+    private static function pruneBackups(string $dir, int $keep): void
+    {
+        $all = glob($dir . '/*', GLOB_ONLYDIR) ?: [];
+        usort($all, fn($a, $b) => filemtime($b) <=> filemtime($a));
+        foreach (array_slice($all, $keep) as $d) self::rrmdir($d);
+    }
+
+    /** Gesicherte Weichen für die Anzeige (neueste zuerst). */
+    private static function weicheBackups(): array
+    {
+        $all = glob(Weiche::base() . '/data/weiche-backup/*', GLOB_ONLYDIR) ?: [];
+        usort($all, fn($a, $b) => filemtime($b) <=> filemtime($a));
+        return array_map('basename', $all);
     }
 
     private static function rrmdir(string $d): void

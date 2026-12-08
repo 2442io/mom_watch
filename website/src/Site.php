@@ -34,6 +34,7 @@ final class Site
         $s = $d['site'];
         switch ($path) {
             case '/':
+            case '/start':
                 self::page('home', ['d' => $d, 's' => $s, 'title' => self::t('Mom Watch – Check-in für Familie und Freunde')]);
                 return;
             case '/impressum':
@@ -119,6 +120,13 @@ final class Site
     }
 
     public static function url(string $p): string { return self::e(self::base() . $p); }
+
+    /** Link zur Startseite. Läuft die Seite an der Wurzel des Servers, zeigt '/' Angemeldeten den Server – dann /start. */
+    public static function home(string $anchor = ''): string
+    {
+        $atRoot = defined('MWW_ASSET_BASE') && rtrim((string) MWW_ASSET_BASE, '/') !== self::base();
+        return self::url(($atRoot ? '/start' : '/') . $anchor);
+    }
 
     /** Dateien (CSS, Bilder): hinter der Weiche ggf. unter /web, auch wenn die Seite selbst an der Wurzel läuft. */
     public static function asset(string $p): string
