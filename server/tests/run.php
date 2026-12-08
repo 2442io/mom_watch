@@ -233,6 +233,38 @@ if (!is_file($apk)) {
     check('APK-Build und Prüfsumme für die App', ($info['build'] ?? 0) === 18 && $info['sha256'] === hash('sha256', 'APK') && str_ends_with($info['url'], '/mom-watch.apk'));
 }
 
+echo "App von GitHub\n";
+use MomWatch\AppRelease;
+$ghCalls = [];
+$ghBody = str_repeat('A', 1_100_000);
+$ghRel = ['tag_name' => 'build-9001', 'name' => 'Mom Watch 9.0.0 (v9001)', 'assets' => [['name' => 'mom-watch.apk', 'url' => 'https://api.github.com/repos/x/y/releases/assets/7', 'digest' => 'sha256:' . hash('sha256', $ghBody)]]];
+AppRelease::$fake = static function (string $m, string $p) use (&$ghCalls, &$ghRel, $ghBody): array {
+    $ghCalls[] = "$m $p";
+    if ($m === 'DL') return ['status' => 200, 'body' => $ghBody];
+    if (str_ends_with($p, '/releases/latest')) return ['status' => 200, 'body' => json_encode($ghRel)];
+    return ['status' => 200, 'body' => '{}'];
+};
+check('GitHub: ohne Token nichts', str_contains(AppRelease::check(), 'Kein GitHub-Token') && $ghCalls === []);
+check('GitHub: falscher Token abgelehnt', AppRelease::saveToken('passwort123') !== null);
+check('GitHub: Token gespeichert, nicht ausgegeben', AppRelease::saveToken('github_pat_' . str_repeat('x', 40)) === null && AppRelease::info()['token'] === true && !str_contains(json_encode(AppRelease::info()), 'github_pat_'));
+check('GitHub: Token-Datei nur für den Server lesbar', (fileperms(\MomWatch\Paths::data('github-token.txt')) & 0077) === 0);
+$msg = AppRelease::check();
+$ai = \MomWatch\App::apkInfo();
+check('GitHub: neue App geholt und angeboten', str_contains($msg, '9.0.0 (v9001)') && ($ai['build'] ?? 0) === 9001 && $ai['sha256'] === hash('sha256', $ghBody) && $ai['size'] === strlen($ghBody), $msg);
+check('GitHub: Download-Datei wird ausgeliefert', \MomWatch\App::apkFile() === \MomWatch\Paths::data('app/mom-watch-v9001.apk'));
+$n = count($ghCalls);
+check('GitHub: gleicher Build wird nicht nochmal geladen', str_contains(AppRelease::check(), 'aktuell') && count(array_filter(array_slice($ghCalls, $n), static fn($c) => str_starts_with($c, 'DL'))) === 0);
+$n = count($ghCalls);
+AppRelease::maybeCheck();
+check('GitHub: höchstens stündlich', count($ghCalls) === $n);
+$ghRel['tag_name'] = 'build-9002'; $ghRel['assets'][0]['digest'] = 'sha256:' . str_repeat('0', 64);
+check('GitHub: falsche Prüfsumme wird verworfen', str_contains(AppRelease::check(), 'Prüfsumme') && \MomWatch\App::apkInfo()['build'] === 9001 && glob(\MomWatch\Paths::data('app/.dl-*')) === []);
+foreach ([9002, 9003, 9004] as $b) { $ghRel['tag_name'] = "build-$b"; $ghRel['assets'][0]['digest'] = 'sha256:' . hash('sha256', $ghBody); AppRelease::check(); }
+check('GitHub: nur die letzten zwei behalten', count(glob(\MomWatch\Paths::data('app/*.apk'))) === 2 && \MomWatch\App::apkInfo()['build'] === 9004);
+check('GitHub: Token entfernen', AppRelease::saveToken('') === null && AppRelease::info()['token'] === false);
+exec('rm -rf ' . escapeshellarg(\MomWatch\Paths::data('app')));
+AppRelease::$fake = null;
+
 echo "Chat und Anmelden aus der App\n";
 use MomWatch\Chat;
 $sent = []; $fcmSent = [];

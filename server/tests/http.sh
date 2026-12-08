@@ -117,6 +117,8 @@ t "App: Mama darf nicht verwalten" '[[ $(curl -s -o /dev/null -w "%{http_code}" 
 # App: Verwaltung (Admin) und eigenes Profil
 r=$(curl "${A[@]}" $B/api/admin)
 t "App-Admin: Status" '[[ "$r" == *"\"status\""* && "$r" == *"Firebase-Werte für die App"* ]]'
+t "App-Admin: GitHub-Status ohne Token" '[[ "$r" == *"\"github\":{"*"mom_watch"*"\"token\":false"* ]]'
+t "App-Admin: falscher GitHub-Token abgelehnt" '[[ "$(curl "${A[@]}" -X POST -H "Content-Type: application/json" -d "{\"token\":\"abc\"}" $B/api/admin/github)" == *"nicht wie ein GitHub-Token"* ]]'
 t "App-Admin: Mama hat keinen Zugriff" '[[ $(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $tok" $B/api/admin) == 403 ]]'
 gs='{"project_info":{"project_id":"mw-test","project_number":"123456"},"client":[{"client_info":{"mobilesdk_app_id":"1:123456:android:abc","android_client_info":{"package_name":"at.momwatch.mom_watch"}},"api_key":[{"current_key":"AIzaTest"}]}]}'
 r=$(curl "${A[@]}" -X POST --data-binary "$(php -r 'echo json_encode(["json" => $argv[1]]);' "$gs")" $B/api/admin/fcm-client)

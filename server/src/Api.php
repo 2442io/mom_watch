@@ -181,6 +181,8 @@ final class Api
                 '/admin/fcm-client' => Fcm::saveClientJson($json) ?? 'App-Werte gespeichert.',
                 '/admin/fcm-discover' => Fcm::discoverClient(true) ? 'App-Werte aus Firebase geholt.' : (Kv::get('fcm_client_error') ?: 'Hat nicht geklappt.'),
                 '/admin/site' => Site::save($in) ?? 'Webseite gespeichert.',
+                '/admin/github' => AppRelease::saveToken((string) ($in['token'] ?? '')) ?? (trim((string) ($in['token'] ?? '')) === '' ? 'GitHub-Token entfernt.' : 'GitHub-Token gespeichert und geprüft. Tippe „Jetzt prüfen“ oder warte bis zur nächsten vollen Stunde.'),
+                '/admin/app-check' => AppRelease::check(),
                 '/admin/probe' => (static fn($p) => $p['ok'] ? 'Verbindung zu ntfy ok.' : 'ntfy nicht erreichbar: ' . $p['detail'])(Notify::probe()),
                 default => null,
             };
@@ -196,6 +198,7 @@ final class Api
             'cron_cli' => defined('MW_CRON_CLI') ? (string) MW_CRON_CLI : 'php ' . MW_ROOT . '/cron.php',
             'cron_url' => Config::get('CRON_KEY') !== '' ? Config::appUrl() . '/cron/' . Config::get('CRON_KEY') : null,
             'version' => MW_RELEASE . ' (' . MW_VERSION . ')',
+            'github' => AppRelease::info() + ['app' => App::apkInfo()],
             'site' => Site::settings(),
             'site_fields' => array_map(static fn($k, $f) => ['key' => $k, 'label' => $f[0], 'type' => $f[1]], array_keys(Site::FIELDS), Site::FIELDS),
             'log' => array_map(static fn($l) => ['ok' => (bool) $l['ok'], 'type' => $l['type'], 'name' => $l['name'] ?? '?', 'at' => (int) $l['at'], 'detail' => $l['detail']],

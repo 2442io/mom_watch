@@ -62,6 +62,7 @@ final class App
                 if ($key === '' || !hash_equals($key, $given)) { View::json(['error' => 'forbidden'], 403); return; }
                 $n = Checkins::tick();
                 Checkins::markCron('web');
+                AppRelease::maybeCheck();
                 View::json(['ok' => true, 'changed' => $n]);
                 return;
             }
@@ -110,22 +111,36 @@ final class App
         header_remove('X-Powered-By');
     }
 
-    /** Die Android-App (liegt im Paket unter public/). */
-    /** Infos zur mitgelieferten APK (von CI geschrieben): build, sha256. Für das Update aus der App. */
+    /**
+     * Die Android-App, die der Server anbietet: die neueste von GitHub geholte (AppRelease) oder die im Server-Paket
+     * mitgelieferte (public/mom-watch.apk + mom-watch.json von CI), je nachdem welche den höheren Build hat.
+     * @return array{file:string, build:int, release:string, sha256:?string}|null
+     */
+    public static function apk(): ?array
+    {
+        $best = null;
+        $f = MW_ROOT . '/public/mom-watch.apk';
+        $j = is_file($f) ? json_decode((string) @file_get_contents(MW_ROOT . '/public/mom-watch.json'), true) : null;
+        if (is_file($f)) $best = ['file' => $f, 'build' => is_array($j) ? (int) ($j['build'] ?? 0) : 0, 'release' => is_array($j) ? (string) ($j['release'] ?? '') : '', 'sha256' => is_array($j) ? (string) ($j['sha256'] ?? '') : ''];
+        $gh = AppRelease::latest();
+        if ($gh && (!$best || $gh['build'] > $best['build'])) $best = $gh;
+        if (!$best) return null;
+        $best['release'] = preg_replace('/[^0-9A-Za-z.+-]/', '', $best['release']);
+        $best['sha256'] = preg_match('/^[a-f0-9]{64}$/', (string) $best['sha256']) ? $best['sha256'] : null;
+        return $best;
+    }
+
+    /** Infos zur angebotenen APK: build, sha256. Für das Update aus der App. */
     public static function apkInfo(): ?array
     {
-        $f = MW_ROOT . '/public/mom-watch.json';
-        if (!self::apkFile() || !is_file($f)) return null;
-        $j = json_decode((string) file_get_contents($f), true);
-        if (!is_array($j) || (int) ($j['build'] ?? 0) <= 0) return null;
-        return ['build' => (int) $j['build'], 'release' => preg_replace('/[^0-9A-Za-z.+-]/', '', (string) ($j['release'] ?? '')), 'sha256' => preg_match('/^[a-f0-9]{64}$/', (string) ($j['sha256'] ?? '')) ? $j['sha256'] : null,
-            'size' => (int) filesize((string) self::apkFile()), 'url' => Config::appUrl() . '/mom-watch.apk'];
+        $a = self::apk();
+        if (!$a || $a['build'] <= 0) return null;
+        return ['build' => $a['build'], 'release' => $a['release'], 'sha256' => $a['sha256'], 'size' => (int) filesize($a['file']), 'url' => Config::appUrl() . '/mom-watch.apk'];
     }
 
     public static function apkFile(): ?string
     {
-        $f = MW_ROOT . '/public/mom-watch.apk';
-        return is_file($f) ? $f : null;
+        return self::apk()['file'] ?? null;
     }
 
     private static function servePublic(string $path): bool
@@ -135,7 +150,7 @@ final class App
             return true;
         }
         if (!preg_match('#^/(assets/[a-z0-9._-]+|manifest\.webmanifest|mom-watch\.apk)$#', $path)) return false;
-        $file = MW_ROOT . '/public' . $path;
+        $file = $path === '/mom-watch.apk' ? (string) self::apkFile() : MW_ROOT . '/public' . $path;
         if (!is_file($file)) return false;
         $types = ['css' => 'text/css; charset=utf-8', 'js' => 'application/javascript; charset=utf-8', 'js' => 'application/javascript', 'svg' => 'image/svg+xml', 'png' => 'image/png',
             'webmanifest' => 'application/manifest+json', 'apk' => 'application/vnd.android.package-archive'];

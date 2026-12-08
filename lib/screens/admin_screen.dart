@@ -45,10 +45,11 @@ class _AdminScreenState extends State<AdminScreen> {
   }
 
   /// JSON einfügen: Text aus der Zwischenablage wird vorgeschlagen.
-  Future<void> _paste(String title, String hint, String action) async {
-    final clip = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
+  Future<void> _paste(String title, String hint, String action,
+      {String key = 'json', bool Function(String)? looksRight, String placeholder = '{ … }', int lines = 6}) async {
+    final clip = ((await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '').trim();
     if (!mounted) return;
-    final c = TextEditingController(text: clip.trim().startsWith('{') ? clip.trim() : '');
+    final c = TextEditingController(text: (looksRight ?? (t) => t.startsWith('{'))(clip) ? clip : '');
     final json = await showDialog<String>(
       context: context,
       builder: (d) => AlertDialog(
@@ -58,9 +59,9 @@ class _AdminScreenState extends State<AdminScreen> {
           const SizedBox(height: 8),
           TextField(
             controller: c,
-            maxLines: 6,
+            maxLines: lines,
             style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-            decoration: const InputDecoration(border: OutlineInputBorder(), hintText: '{ … }'),
+            decoration: InputDecoration(border: const OutlineInputBorder(), hintText: placeholder),
           ),
         ]),
         actions: [
@@ -69,7 +70,7 @@ class _AdminScreenState extends State<AdminScreen> {
         ],
       ),
     );
-    if (json != null && json.isNotEmpty) await _run(action, {'json': json});
+    if (json != null && json.isNotEmpty) await _run(action, {key: json});
   }
 
   /// Texte der öffentlichen Webseite (eigenes Paket in der Weiche, holt sie sich vom Server).
@@ -181,6 +182,55 @@ class _AdminScreenState extends State<AdminScreen> {
                   ]),
                 ),
               ),
+              _section(tr('App-Updates von GitHub')),
+              Builder(builder: (context) {
+                final g = (d['github'] as Map?) ?? const {};
+                final app = g['app'] as Map?;
+                final checked = g['checked'] is int
+                    ? DateFormat('d.M. HH:mm').format(DateTime.fromMillisecondsSinceEpoch((g['checked'] as int) * 1000))
+                    : null;
+                return Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Text(g['token'] == true
+                          ? tr('Der Server holt neue App-Versionen jede Stunde selbst von GitHub ({repo}). Du lädst nur noch bei Server-Änderungen etwas hoch.', {'repo': g['repo'] ?? ''})
+                          : tr('Noch kein GitHub-Token. Bis dahin bietet der Server nur die App aus dem Server-Paket an.')),
+                      const SizedBox(height: 6),
+                      Text(app != null
+                          ? tr('Angeboten: {r} (v{b})', {'r': app['release'] ?? '', 'b': app['build']})
+                          : tr('Noch keine App auf dem Server.')),
+                      if (g['status'] != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                              checked != null ? '${g['status']} · $checked' : '${g['status']}',
+                              style: TextStyle(color: g['ok'] == true ? Colors.green.shade800 : Colors.orange.shade800)),
+                        ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        icon: const Icon(Icons.key_rounded),
+                        label: Text(g['token'] == true ? tr('Token ersetzen') : tr('Token einfügen')),
+                        onPressed: _busy
+                            ? null
+                            : () => _paste(tr('GitHub-Token'),
+                                tr('github.com › Settings › Developer settings › Fine-grained tokens › Generate new token. Nur das Repository {repo}, Berechtigung „Contents: Read-only“. Token kopieren und hier einfügen. Bleibt nur auf deinem Server.', {'repo': g['repo'] ?? ''}),
+                                'github',
+                                key: 'token',
+                                looksRight: (t) => t.startsWith('github_pat_') || t.startsWith('ghp_'),
+                                placeholder: 'github_pat_…',
+                                lines: 3),
+                      ),
+                      if (g['token'] == true)
+                        FilledButton.tonalIcon(
+                          icon: const Icon(Icons.system_update_rounded),
+                          label: Text(tr('Jetzt prüfen')),
+                          onPressed: _busy ? null : () => _run('app-check'),
+                        ),
+                    ]),
+                  ),
+                );
+              }),
               _section(tr('Webseite')),
               Card(
                 child: Padding(

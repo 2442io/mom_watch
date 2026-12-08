@@ -59,7 +59,7 @@ class Api {
   static Future<Map<String, dynamic>> Function(String method, String path, Map<String, dynamic>? body)? mock;
 
   Future<Map<String, dynamic>> _call(String method, String path,
-      [Map<String, dynamic>? body]) async {
+      [Map<String, dynamic>? body, Duration wait = const Duration(seconds: 20)]) async {
     if (mock != null) return mock!(method, path, body);
     final headers = {
       'Content-Type': 'application/json',
@@ -70,10 +70,10 @@ class Api {
     final http.Response r;
     try {
       r = method == 'GET'
-          ? await http.get(_u(path), headers: headers).timeout(const Duration(seconds: 20))
+          ? await http.get(_u(path), headers: headers).timeout(wait)
           : await http
               .post(_u(path), headers: headers, body: jsonEncode(body ?? {}))
-              .timeout(const Duration(seconds: 20));
+              .timeout(wait);
     } catch (e) {
       throw ApiException(tr('Keine Verbindung zum Server.'), 0);
     }
@@ -250,7 +250,9 @@ class Api {
       (await _call('POST', '/me/test', {'alarm': alarm}))['msg'] as String? ?? '';
 
   Future<Map<String, dynamic>> admin([String action = '', Map<String, dynamic>? body]) async =>
-      action.isEmpty ? _call('GET', '/admin') : _call('POST', '/admin/$action', body ?? {});
+      action.isEmpty ? _call('GET', '/admin') : _call('POST', '/admin/$action', body ?? {},
+          // „Jetzt prüfen“ lädt die neue App (~40 MB) auf den Server, das dauert
+          Duration(seconds: action == 'app-check' ? 300 : 20));
 
   Future<void> pushToken(String t) async =>
       _call('POST', '/push-token', {'token': t, 'platform': 'android'});

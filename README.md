@@ -64,6 +64,16 @@ lib/             Android-App (Flutter)
 
 Das Repo ist privat. Die Links funktionieren deshalb nur, wenn du bei GitHub angemeldet bist. Für Mamas Handy nimmst du den Link, den dir später deine eigene Seite anzeigt (`https://mom.2442.io/app`, ohne Anmeldung).
 
+### App-Updates direkt von GitHub (ab 0.15.0)
+
+Damit du für ein neues App-Build nicht jedes Mal den Server neu hochladen musst, holt sich der Server die App selbst:
+
+1. github.com › Settings › Developer settings › **Fine-grained tokens** › „Generate new token“.
+2. Repository access: **nur `2442io/mom_watch`**. Permissions › Repository › **Contents: Read-only**. Sonst nichts.
+3. Token kopieren und in der App unter **System › App-Updates von GitHub › Token einfügen** speichern (oder im Web unter System). Er bleibt nur auf deinem Server (Datenordner, Datei nur für den Server lesbar) und wird nie wieder angezeigt.
+
+Danach schaut der Timer höchstens einmal pro Stunde nach dem neuesten Release (`build-N`), lädt `mom-watch.apk`, prüft die SHA-256-Prüfsumme von GitHub und bietet die App den Handys an. „Jetzt prüfen“ macht das sofort. Ein Server-ZIP brauchst du nur noch für Änderungen am Server. Die APK im Server-ZIP bleibt als Rückfall; angeboten wird immer die mit der höheren Build-Nummer. Ein anderes Repo stellst du mit `GITHUB_REPO=besitzer/repo` in der env-Datei ein.
+
 ### 1. Server mit Weiche (easyname)
 
 Wie beim SSO: Konfiguration, SSO-Kopplung, Firebase-Schlüssel und Datenbank gehören dem **Kanal** (T, Q, Prod), nicht der Version. Neue Versionen kommen nur noch als ZIP über `/control`.

@@ -58,6 +58,33 @@ $missing = count(array_filter($status, static fn($s) => !$s[1]));
   </details>
 </section>
 
+<h3>App-Updates von GitHub</h3>
+<section class="card">
+  <?php $gh = \MomWatch\AppRelease::info(); $ai = \MomWatch\App::apkInfo(); ?>
+  <?php if ($gh['token']): ?>
+    <p style="margin-top:0"><span class="tag ok">aktiv</span> Der Server holt neue App-Versionen jede Stunde selbst von GitHub (<span class="mono" style="display:inline"><?= V::e($gh['repo']) ?></span>). Du lädst nur noch bei Server-Änderungen etwas hoch.</p>
+  <?php else: ?>
+    <p style="margin-top:0">Noch kein GitHub-Token. Bis dahin bietet der Server nur die App aus dem Server-Paket an.</p>
+  <?php endif; ?>
+  <p class="small">Angeboten: <?= $ai ? V::e($ai['release'] . ' (v' . $ai['build'] . ')') : 'noch keine App' ?></p>
+  <?php if ($gh['status']): ?><p class="small" style="color:var(<?= $gh['ok'] ? '--ok' : '--warn' ?>)"><?= V::e($gh['status']) ?><?= $gh['checked'] ? ' · ' . date('d.m. H:i', $gh['checked']) : '' ?></p><?php endif; ?>
+  <?php if ($gh['token']): ?><?= V::form('/system', $me) ?><input type="hidden" name="do" value="app_check"><button class="btn quiet sm">Jetzt prüfen</button></form><?php endif; ?>
+  <details class="more"<?= $gh['token'] ? '' : ' open' ?>>
+    <summary><?= $gh['token'] ? 'Token ersetzen' : 'Token einfügen' ?></summary>
+    <ol class="small">
+      <li>github.com › Settings › Developer settings › Fine-grained tokens › „Generate new token“.</li>
+      <li>Repository access: nur <b><?= V::e($gh['repo']) ?></b>. Permissions › Contents: <b>Read-only</b>.</li>
+      <li>Token kopieren und hier einfügen.</li>
+    </ol>
+    <?= V::form('/system', $me) ?>
+      <input type="hidden" name="do" value="github">
+      <label>GitHub-Token <span class="hint">Bleibt nur auf deinem Server. Leer speichern entfernt ihn.</span>
+        <input name="token" autocomplete="off" placeholder="github_pat_…"></label>
+      <div class="form-actions"><button class="btn sm">Speichern</button></div>
+    </form>
+  </details>
+</section>
+
 <h3>Webseite</h3>
 <section class="card">
   <p style="margin-top:0">Die öffentliche Webseite ist ein eigenes Paket in der Weiche (Bereich „Webseite“, mit eigenem T/Q/Prod). Ihre Texte, das Impressum und den App-Download holt sie sich von hier.</p>

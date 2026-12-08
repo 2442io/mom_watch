@@ -328,6 +328,13 @@ final class Web
             case 'fcm_discover':
                 if (!$me['is_admin']) return null;
                 return Fcm::discoverClient(true) ? 'App-Werte aus Firebase geholt.' : (Kv::get('fcm_client_error') ?: 'Hat nicht geklappt.');
+            case 'github':
+                if (!$me['is_admin']) return null;
+                $t = (string) ($_POST['token'] ?? '');
+                return AppRelease::saveToken($t) ?? (trim($t) === '' ? 'GitHub-Token entfernt.' : 'GitHub-Token gespeichert und geprüft.');
+            case 'app_check':
+                if (!$me['is_admin']) return null;
+                return AppRelease::check();
         }
         return null;
     }

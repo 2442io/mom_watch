@@ -4,6 +4,10 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.15.0
+- App-Updates ohne Server-Upload: Der Server holt neue App-Versionen selbst von GitHub (höchstens stündlich über den Timer, oder „Jetzt prüfen“), prüft die SHA-256-Prüfsumme und bietet sie den Handys an. Dafür einmal ein GitHub-Token mit nur Lesezugriff unter System › App-Updates von GitHub einfügen (App oder Web). Der Token wird nie angezeigt und nur an GitHub geschickt.
+- Ein Server-ZIP ist nur noch für Server-Änderungen nötig. Die APK im ZIP bleibt als Rückfall, angeboten wird immer die neuere.
+
 ## 0.14.0
 - Neues App-Design: Schrift Inter, frischeres Grün mit Verläufen, Karten ohne Rahmen mit weichen Schatten, runde Knöpfe.
 - Übersicht: Begrüßung mit Datum, große Statuskarte (ruhig, unterwegs oder Alarm, mit Pulsieren), eigene Meldung mit Restzeit-Ring, Karten der anderen mit Avatar, Status und schnellen Knöpfen (Anrufen, Tour, Karte), Verlauf als Liste mit Häkchen. „Ich bin unterwegs“ schwebt unten.
