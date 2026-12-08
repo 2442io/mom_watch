@@ -107,6 +107,12 @@ t "App: Nachricht ans Netzwerk" '[[ "$r" == *"Hallo zusammen"* && "$r" == *"\"mi
 t "App: fremder Chat → 404" '[[ $(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $ktok" $B/api/chats/n-0123456789abcdef) == 404 ]]'
 t "App: Mama hat keinen Chat" '[[ $(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $tok" $B/api/chats) == 404 ]]'
 t "Web: Chat" '[[ "$(curl -s $B/nachrichten/n-$net)" == *"Hallo zusammen"* ]]'
+mid=$(echo "$r" | php -r '$j=json_decode(stream_get_contents(STDIN),true); echo end($j["messages"])["id"];')
+r=$(curl "${A[@]}" -X POST -d "{\"id\":\"$mid\",\"emoji\":\"👍\"}" $B/api/chats/n-$net/react)
+t "App: Reaktion" '[[ "$r" == *"\"$mid\""* && "$r" == *"\"mine\":true"* ]]' || echo "$r"
+t "App: Reaktionen beim Nachladen" '[[ "$(curl "${A[@]}" "$B/api/chats/n-$net?after=99999999999")" == *"\"reactions\":{\"$mid\""* ]]'
+curl -s -o /dev/null -X POST -d "csrf=$csrf&react=$mid" --data-urlencode "emoji=❤️" $B/nachrichten/n-$net
+t "Web: Reaktion an der Nachricht" '[[ "$(curl -s $B/nachrichten/n-$net)" == *"class=\"react"*"❤️"* ]]'
 pngb64=iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==
 r=$(curl "${A[@]}" -X POST -d "{\"text\":\"\",\"file\":{\"name\":\"berg.png\",\"data\":\"$pngb64\"}}" $B/api/chats/n-$net)
 fid=$(echo "$r" | php -r '$j=json_decode(stream_get_contents(STDIN),true); foreach($j["messages"] as $g) if($g["file"]) echo $g["id"];')

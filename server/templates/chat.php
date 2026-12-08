@@ -6,7 +6,7 @@
 <?php $day = ''; foreach ($messages as $g): $d = date('d.m.Y', $g['at']); if ($d !== $day): $day = $d; ?>
   <p class="muted small" style="text-align:center;margin:8px 0 0"><?= V::e($d) ?></p>
 <?php endif; ?>
-  <div style="max-width:82%;align-self:<?= $g['mine'] ? 'flex-end' : 'flex-start' ?>;background:<?= $g['mine'] ? 'var(--brand)' : 'var(--surface)' ?>;color:<?= $g['mine'] ? '#fff' : 'inherit' ?>;border:1px solid var(--line);border-radius:16px;padding:8px 12px">
+  <div id="m-<?= V::e($g['id']) ?>" class="bubble<?= $g['mine'] ? ' mine' : '' ?>">
     <?php if (!$g['mine'] && $chat['kind'] === 'n'): ?><b class="small" style="display:block"><?= V::e($g['from']) ?></b><?php endif; ?>
     <?php if (!empty($g['e2e'])): ?>
       <div data-e2e="<?= V::e($g['e2e']) ?>"<?= $g['file'] ? ' data-file-url="' . V::url('/nachrichten/' . $chat['key'] . '/datei/' . $g['file']['id']) . '"' : '' ?>><div class="e2e-file"></div><span class="e2e-text" style="white-space:pre-wrap;overflow-wrap:anywhere">🔒 …</span></div>
@@ -18,6 +18,17 @@
     <?php if ($g['text'] !== ''): $big = preg_match('/^(?:\p{Extended_Pictographic}|\x{FE0F}|\x{200D}|\p{Emoji_Modifier}|\s){1,8}$/u', $g['text']); ?><span style="white-space:pre-wrap;overflow-wrap:anywhere<?= $big ? ';font-size:2.2em;line-height:1.2' : '' ?>"><?= V::e($g['text']) ?></span><?php endif; ?>
     <?php endif; ?>
     <small style="display:block;opacity:.7;text-align:right"><?= date('H:i', $g['at']) ?></small>
+  </div>
+  <?php /* Reaktionen: direkt an der Nachricht, antippen = eigene setzen/entfernen */ ?>
+  <div class="reacts" style="align-self:<?= $g['mine'] ? 'flex-end' : 'flex-start' ?>">
+    <?php foreach ($g['reactions'] ?? [] as $r): ?>
+      <?= V::form('/nachrichten/' . $chat['key'], $me, ' class="react-f"') ?><input type="hidden" name="react" value="<?= V::e($g['id']) ?>"><input type="hidden" name="emoji" value="<?= V::e($r['emoji']) ?>">
+        <button class="react<?= $r['mine'] ? ' mine' : '' ?>" title="<?= V::e(implode(', ', $r['names'])) ?>"><?= V::e($r['emoji']) ?><?= $r['count'] > 1 ? ' <small>' . (int) $r['count'] . '</small>' : '' ?></button></form>
+    <?php endforeach; ?>
+    <details class="react-add"><summary title="Reagieren">☺︎+</summary>
+      <?= V::form('/nachrichten/' . $chat['key'], $me, ' class="react-pick"') ?><input type="hidden" name="react" value="<?= V::e($g['id']) ?>">
+        <?php foreach (\MomWatch\Chat::REACTIONS as $e): ?><button name="emoji" value="<?= V::e($e) ?>"><?= $e ?></button><?php endforeach; ?></form>
+    </details>
   </div>
 <?php endforeach; ?>
 <?php if (!$messages): ?><p class="muted">Noch keine Nachrichten. Schreib die erste.</p><?php endif; ?>

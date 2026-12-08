@@ -338,6 +338,23 @@ check('alte Nachrichten werden nachträglich verschlüsselt', Chat::sealLegacy()
 check('Schlüssel nur für den Server lesbar', (fileperms(\MomWatch\Paths::data('vault.key')) & 0077) === 0);
 check('Vorschau für Foto und Datei', Chat::preview(['body' => '', 'file_id' => 'x', 'file_mime' => 'image/png', 'file_name' => 'a.png']) === '📷 Foto'
     && Chat::preview(['body' => '', 'file_id' => 'x', 'file_mime' => 'application/pdf', 'file_name' => 'Plan.pdf']) === '📎 Plan.pdf');
+// Reaktionen
+$chMsg = Chat::messages(Chat::resolve('n-' . $hikers['id'], $friend), $friend)[0];
+check('Reaktion setzen', Chat::react(Chat::resolve('n-' . $hikers['id'], $friend), $friend, $chMsg['id'], '👍') === null);
+check('…zweite Person, anderer Smiley', Chat::react(Chat::resolve('n-' . $hikers['id'], $chris), $chris, $chMsg['id'], '❤️') === null);
+$rx = array_column(Chat::reactions([$chMsg['id']], $chris)[$chMsg['id']] ?? [], null, 'emoji');
+check('…gruppiert, mit „meine“ und Namen', count($rx) === 2 && ($rx['👍']['names'] ?? []) === ['Anna'] && !$rx['👍']['mine'] && $rx['❤️']['mine']);
+check('…hängt an der Nachricht', count(Chat::messages(Chat::resolve('n-' . $hikers['id'], $chris), $chris)[0]['reactions'] ?? []) === 2);
+Chat::react(Chat::resolve('n-' . $hikers['id'], $chris), $chris, $chMsg['id'], '👍');
+$rx = Chat::reactions([$chMsg['id']], $chris)[$chMsg['id']] ?? [];
+check('…ändern statt zweite Reaktion', count($rx) === 1 && $rx[0]['count'] === 2 && $rx[0]['mine']);
+Chat::react(Chat::resolve('n-' . $hikers['id'], $chris), $chris, $chMsg['id'], '👍');
+check('…gleicher Smiley noch einmal entfernt', (Chat::reactions([$chMsg['id']], $chris)[$chMsg['id']][0]['count'] ?? 0) === 1);
+check('…nur Smileys', Chat::react(Chat::resolve('n-' . $hikers['id'], $chris), $chris, $chMsg['id'], '<b>') !== null
+    && Chat::react(Chat::resolve('n-' . $hikers['id'], $chris), $chris, $chMsg['id'], 'ok') !== null);
+check('…nicht über fremden Chat', Chat::react(Chat::resolve('p-' . $friend['id'], $chris), $chris, $chMsg['id'], '👍') !== null);
+check('…recentIds enthält die Nachricht', in_array($chMsg['id'], Chat::recentIds(Chat::resolve('n-' . $hikers['id'], $chris), $chris), true));
+
 $nonce = bin2hex(random_bytes(16));
 check('App-Login: wartet vor der Anmeldung', \MomWatch\Auth::loginPoll($nonce, 'Pixel') === null);
 \MomWatch\Auth::approveAppLogin($nonce, $friend);
@@ -475,6 +492,14 @@ $ck = Checkins::openFor($mama['id']);
 check('Rot → Notruf wie Hilfe-Knopf (Alarm, Standort)', $ck && $ck['status'] === 'sos' && str_contains((string) $ck['sos_reason'], 'gestürzt') && $r['slot']['checkin_id'] === $ck['id']
     && (bool) array_filter($fcmSent, fn($m) => $m['token'] === 'tok-chris' && $m['data']['type'] === 'sos' && $m['data']['alarm'] === '1'));
 Checkins::finish($ck);
+$nine2 = $d0 + 86400 + 9 * 3600;
+$mi = Daily::mine($mama, $nine2 + 20);
+check('Wecker läutet, Cron war noch nicht da: App sieht den Termin trotzdem offen', ($mi['open']['due_at'] ?? 0) === $nine2, json_encode($mi));
+$sent = []; $fcmSent = [];
+$r = Daily::answer($mama, 'ok', '', null, null, $nine2 + 40);
+Daily::tick($nine2 + 300);
+check('…Antwort zählt für diesen Termin, danach kein Wecker', ($r['slot']['due_at'] ?? 0) === $nine2 && ($r['slot']['status'] ?? '') === 'ok'
+    && !array_filter($fcmSent, fn($m) => $m['data']['type'] === 'daily_due'));
 check('Pausieren schließt offene Termine', Daily::save($chris, $mama['id'], ['times' => ['09:00'], 'paused_until' => $d0 + 5 * 86400], $d0 + 2 * 86400) === null
     && Daily::nextDue(Daily::plan($mama['id']), $d0 + 2 * 86400) === $d0 + 5 * 86400 + 9 * 3600);
 $fcmSent = [];

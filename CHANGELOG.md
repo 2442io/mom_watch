@@ -4,6 +4,20 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.22.1
+- Behoben: **Update auf alten Handys bricht ab** („Connection reset by peer“). Der Server legt die APK jetzt zusätzlich als normale Datei ab (`dl/mom-watch-<build>-….apk`), die der Webserver direkt ausliefert – stabiler als der Weg über PHP. Das klappt automatisch, sobald der Server prüft, dass die Datei erreichbar ist; sonst bleibt alles wie bisher. Die App versucht einen abgebrochenen Download jetzt bis zu 3-mal selbst neu und schlägt sonst „Im Browser laden“ vor (der Browser setzt abgebrochene Downloads fort).
+- Webseite für Google verbessert: `sitemap.xml` (Deutsch + Englisch), `robots.txt` mit Sitemap, eindeutige Adresse (canonical) und Sprachverweise pro Seite, besserer Titel und Beschreibung, Vorschaubild für geteilte Links, App-Beschreibung für Suchmaschinen. Die Server-Seiten mit Anmeldung bleiben für Suchmaschinen gesperrt.
+- Weiche-Profil der Webseite: `/robots.txt` und `/sitemap.xml` werden auch an der Wurzel der Domain von der Webseite beantwortet (Profil in `/control` aktualisieren).
+- **Täglicher Check-in direkt aus der Erinnerung:** Antippen der Erinnerung öffnet sofort den Bildschirm „Wie geht es dir?“ mit dem Slider. Das gilt auch, wenn die App beim Antippen geschlossen war oder du die App öffnest, während die Erinnerung läutet. Bisher kam der Bildschirm oft erst nach bis zu 5 Minuten, weil der Server den Termin erst beim nächsten Cron-Lauf „offen“ gesetzt hat. Jetzt ist er sofort offen, sobald die App fragt. Meldungen über die anderen (z. B. „noch nicht gemeldet“) öffnen den Reiter **Check-in**.
+- Behoben: **Chat im Web schlecht lesbar.** Im dunklen Modus stand die eigene Nachricht weiß auf Hellgrün, jetzt dunkel auf Hellgrün. Das Eingabefeld zeigt normale, große Schrift statt kleiner Schreibmaschinenschrift (auch bei „Frage stellen“). Reaktions-Zahlen sind im dunklen Modus lesbar.
+- Server- **und** Webseiten-Upload nötig. Keine Datenbankänderung.
+
+## 0.22.0
+- Neu: **Reaktionen im Chat.** Nachricht lange drücken → Smiley-Leiste (👍 ❤️ 😂 😮 😢 🙏, mit ➕ jeder andere Smiley) und „Text kopieren“. Doppeltippen = ❤️. Die Reaktion hängt direkt unter der Nachricht und springt animiert auf; mehrere gleiche werden gezählt, eigene sind hervorgehoben, nochmal antippen entfernt sie, lange drücken zeigt, wer reagiert hat. Eine Reaktion pro Person und Nachricht (eine neue ersetzt die alte). Im Web (`/nachrichten`) genauso über „☺︎+“.
+- Reaktionen sind Smileys ohne Text und werden nicht Ende-zu-Ende verschlüsselt (der Server sieht, wer mit welchem Smiley reagiert hat, nicht den Nachrichtentext).
+- Webseite: neuer Abschnitt **Täglicher Check-in**, Live-Standort, eigene Aktivitäten, Dauer frei wählen und Reaktionen beschrieben; Frage „Sieht mein Netzwerk, wo ich gerade bin?“ an den Live-Standort angepasst, zwei neue Fragen. App-Bilder (Unterwegs, Chat) erneuert. Alles auch auf Englisch.
+- Datenbank: Migration `013_reactions` (Tabelle `message_reactions`). Server- **und** Webseiten-Upload nötig.
+
 ## 0.21.0
 - Neu: **„Was?“ selbst definieren.** Unter „Ich bin unterwegs“ gibt es die Kachel **Eigenes …**: Name (z. B. Ruhe, Auszeit, Schlafen) und Symbol wählen. Die eigene Aktivität wird gemerkt und steht beim nächsten Mal neben Garten, Wandern usw. (bis zu 12, zuletzt benutzte zuerst; lange drücken zum Entfernen). Das Netzwerk sieht Name und Symbol in App, Push, ntfy und Web. Im Web genauso unter `/unterwegs`.
 - Neu: **Dauer selbst einstellen.** Neben +1 / +3 / +6 Std gibt es den Knopf **Dauer** (Stunden und Minuten in 5-Minuten-Schritten). Bei Mama: „Andere Dauer …“ unter den festen Zeiten (bis 24 Std.). Im Web: Feld „Oder Dauer selbst einstellen“.

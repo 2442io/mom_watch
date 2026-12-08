@@ -51,6 +51,23 @@ final class App
                 header('Location: ' . (self::websiteUrl() ?? Config::appUrl() . '/'), true, 302);
                 return;
             }
+            // Suchmaschinen: nur die öffentlichen Seiten (Webseite an der Wurzel und unter /web), nicht die App.
+            // Neuere Weiche-Profile geben /robots.txt und /sitemap.xml direkt der Webseite; das hier ist der Rückfall.
+            if ($path === '/robots.txt' || $path === '/sitemap.xml') {
+                $web = self::websiteUrl();
+                if ($path === '/sitemap.xml') {
+                    if (!$web) { http_response_code(404); return; }
+                    header('Location: ' . $web . 'sitemap.xml', true, 301);
+                    return;
+                }
+                $b = rtrim((string) parse_url(Config::appUrl(), PHP_URL_PATH), '/');
+                header('Content-Type: text/plain; charset=utf-8');
+                echo "User-agent: *\n"
+                    . ($web ? "Allow: $b/$\nAllow: $b/start\nAllow: $b/impressum\nAllow: $b/datenschutz\nAllow: " . (string) parse_url($web, PHP_URL_PATH) . "\n" : '')
+                    . "Disallow: $b/\n"
+                    . ($web ? "\nSitemap: " . $web . "sitemap.xml\n" : '');
+                return;
+            }
             if ($path === '/app') {
                 View::page('app', ['title' => 'Mom Watch', 'apk' => self::apkFile() !== null]);
                 return;
@@ -136,7 +153,74 @@ final class App
     {
         $a = self::apk();
         if (!$a || $a['build'] <= 0) return null;
-        return ['build' => $a['build'], 'release' => $a['release'], 'sha256' => $a['sha256'], 'size' => (int) filesize($a['file']), 'url' => Config::appUrl() . '/mom-watch.apk'];
+        return ['build' => $a['build'], 'release' => $a['release'], 'sha256' => $a['sha256'], 'size' => (int) filesize($a['file']),
+            'url' => self::staticApkUrl($a) ?? Config::appUrl() . '/mom-watch.apk'];
+    }
+
+    /**
+     * Die APK zusätzlich als echte Datei neben der Weiche (Ordner dl/), damit der Webserver sie direkt ausliefert –
+     * ohne PHP. Über PHP brach der ~40-MB-Download auf langsamen Handys beim Hoster ab („Connection reset by peer“),
+     * und ältere Apps (vor 0.13.1) können einen Download nicht fortsetzen. Nur wenn ein Probe-Abruf von außen klappt,
+     * sonst bleibt es beim Weg über PHP.
+     */
+    private static function staticApkUrl(array $a): ?string
+    {
+        if (PHP_SAPI === 'cli' || !class_exists('Weiche', false) || empty($a['sha256'])) return null;
+        $sso = Paths::weicheConst('SSO_URL');
+        $ctl = Paths::weicheConst('CONTROL_URL');
+        if (!$sso || !$ctl || !preg_match('#^(https?://[^/]+)#', $sso, $o) || ($i = strpos($ctl, '/control')) === false) return null;
+        $root = str_starts_with($ctl, 'http') ? substr($ctl, 0, $i) : $o[1] . substr($ctl, 0, $i);
+        $name = 'mom-watch-' . (int) $a['build'] . '-' . substr((string) $a['sha256'], 0, 12) . '.apk';
+        $url = $root . '/dl/' . $name;
+        $dir = \Weiche::base() . '/dl';
+        $state = Paths::data('apk-static.json');
+        $st = json_decode((string) @file_get_contents($state), true);
+        if (is_array($st) && ($st['name'] ?? '') === $name && ($st['url'] ?? '') === $url) {
+            if (!empty($st['ok']) && is_file($dir . '/' . $name)) return $url;
+            if (empty($st['ok']) && time() - (int) ($st['at'] ?? 0) < 3600) return null;   // höchstens stündlich neu probieren
+        }
+        $ok = self::placeStaticApk($a['file'], $dir, $name) && self::probeApk($url, (int) filesize($a['file']));
+        if (Paths::ensureDataDir()) @file_put_contents($state, json_encode(['name' => $name, 'url' => $url, 'ok' => $ok, 'at' => time()]), LOCK_EX);
+        return $ok ? $url : null;
+    }
+
+    private static function placeStaticApk(string $src, string $dir, string $name): bool
+    {
+        if (!is_dir($dir) && !@mkdir($dir, 0755, true)) return false;
+        $ht = "# Mom Watch: App zum Herunterladen, vom Webserver direkt ausgeliefert (ohne PHP)\n"
+            . "Options -Indexes\n"
+            . "AddType application/vnd.android.package-archive .apk\n"
+            . "<FilesMatch \"\\.(?!apk$)[^.]*$\">\n  Require all denied\n</FilesMatch>\n"
+            . "<IfModule mod_headers.c>\n  Header set Content-Disposition \"attachment; filename=mom-watch.apk\"\n  Header set Cache-Control \"public, max-age=31536000, immutable\"\n</IfModule>\n"
+            . "<IfModule mod_deflate.c>\n  SetEnv no-gzip 1\n</IfModule>\n";
+        if (@file_get_contents($dir . '/.htaccess') !== $ht) @file_put_contents($dir . '/.htaccess', $ht);
+        $dst = $dir . '/' . $name;
+        if (!is_file($dst) || filesize($dst) !== filesize($src)) {
+            $tmp = $dst . '.part';
+            if (!@copy($src, $tmp) || !@rename($tmp, $dst)) { @unlink($tmp); return false; }
+            @chmod($dst, 0644);
+        }
+        // Ältere Fassungen aufräumen (die letzten 3 bleiben: T, Q und Prod können verschiedene anbieten)
+        $all = glob($dir . '/mom-watch-*.apk') ?: [];
+        usort($all, static fn($x, $y) => filemtime($y) <=> filemtime($x));
+        foreach (array_slice($all, 3) as $old) if ($old !== $dst) @unlink($old);
+        return true;
+    }
+
+    /** Liefert der Webserver die Datei wirklich aus (richtige Größe, ZIP-Anfang „PK“)? */
+    private static function probeApk(string $url, int $size): bool
+    {
+        if (!function_exists('curl_init')) return false;
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_RANGE => '0-1', CURLOPT_TIMEOUT => 8,
+            CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_FOLLOWLOCATION => false, CURLOPT_USERAGENT => 'MomWatch-Server']);
+        $r = (string) curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        $hs = (int) curl_getinfo($ch, CURLINFO_HEADER_SIZE);
+        curl_close($ch);
+        $body = substr($r, $hs);
+        if ($code === 206) return str_starts_with($body, 'PK') && preg_match('#content-range:\s*bytes 0-1/' . $size . '\b#i', $r) === 1;
+        return $code === 200 && str_starts_with($body, 'PK');
     }
 
     public static function apkFile(): ?string

@@ -54,4 +54,23 @@ void main() {
     expect(st.dailyBoard.single.needsAttention, isTrue);
     expect(st.dailyBoard.single.week.single.$2, ['ok', 'problem']);
   });
+
+  test('Reaktionen: lesen und eigene umschalten', () {
+    final m = ChatMessage.fromJson({
+      'id': 'a', 'from': 'Anna', 'mine': false, 'text': 'Hallo', 'at': 1,
+      'reactions': [
+        {'emoji': '👍', 'count': 2, 'mine': false, 'names': ['Anna', 'Bert']},
+      ],
+    });
+    expect(m.reactions.single.count, 2);
+    var r = Reaction.toggle(m.reactions, '👍', 'Christoph');
+    expect(r.single.count, 3);
+    expect(r.single.mine, isTrue);
+    r = Reaction.toggle(r, '❤️', 'Christoph'); // ändern: 👍 wieder 2, ❤️ neu
+    expect(r.map((x) => '${x.emoji}${x.count}${x.mine}').toList(), ['👍2false', '❤️1true']);
+    r = Reaction.toggle(r, '❤️', 'Christoph'); // gleicher noch einmal: weg
+    expect(r.map((x) => x.emoji).toList(), ['👍']);
+    expect(Reaction.map({'a': [{'emoji': '😂', 'count': 1, 'mine': true}]})['a']!.single.mine, isTrue);
+    expect(Reaction.map([]), isEmpty); // PHP liefert leere Liste statt {}
+  });
 }

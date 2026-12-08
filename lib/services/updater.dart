@@ -47,27 +47,42 @@ Future<void> installUpdate(BuildContext context, AppUpdate u) async {
       ],
     ),
   );
-  try {
-    OtaUpdate()
-        .execute(u.url, destinationFilename: 'mom-watch.apk', sha256checksum: u.sha256)
-        .listen((e) {
-      switch (e.status) {
-        case OtaStatus.DOWNLOADING:
-          progress.value = tr('Wird geladen … {p} %', {'p': e.value ?? 0});
-        case OtaStatus.INSTALLING:
-        case OtaStatus.INSTALLATION_DONE:
-          progress.value = tr('Bitte jetzt „Aktualisieren“ bzw. „Installieren“ tippen.');
-        case OtaStatus.PERMISSION_NOT_GRANTED_ERROR:
-          progress.value = tr('Bitte erlauben: Einstellungen › Apps › Mom Watch › „Unbekannte Apps installieren“. Dann noch einmal versuchen.');
-        case OtaStatus.CHECKSUM_ERROR:
-          progress.value = tr('Die Datei war beschädigt. Bitte noch einmal versuchen.');
-        default:
-          progress.value = tr('Hat nicht geklappt ({e}). Bitte später noch einmal.', {'e': e.value ?? e.status.name});
-      }
-    }, onError: (Object err) => progress.value = tr('Hat nicht geklappt: {e}', {'e': err}));
-  } catch (err) {
-    progress.value = tr('Hat nicht geklappt: {e}', {'e': err});
+  // Bricht der Download ab (schlechtes Netz, Server trennt), bis zu 3-mal selbst neu versuchen
+  var attempt = 1;
+  const attempts = 3;
+  void run() {
+    try {
+      OtaUpdate()
+          .execute(u.url, destinationFilename: 'mom-watch.apk', sha256checksum: u.sha256)
+          .listen((e) {
+        switch (e.status) {
+          case OtaStatus.DOWNLOADING:
+            progress.value = attempt > 1
+                ? tr('Neuer Versuch {n} von {m} … {p} %', {'n': attempt, 'm': attempts, 'p': e.value ?? 0})
+                : tr('Wird geladen … {p} %', {'p': e.value ?? 0});
+          case OtaStatus.INSTALLING:
+          case OtaStatus.INSTALLATION_DONE:
+            progress.value = tr('Bitte jetzt „Aktualisieren“ bzw. „Installieren“ tippen.');
+          case OtaStatus.PERMISSION_NOT_GRANTED_ERROR:
+            progress.value = tr('Bitte erlauben: Einstellungen › Apps › Mom Watch › „Unbekannte Apps installieren“. Dann noch einmal versuchen.');
+          case OtaStatus.CHECKSUM_ERROR:
+            progress.value = tr('Die Datei war beschädigt. Bitte noch einmal versuchen.');
+          default:
+            if (attempt < attempts) {
+              attempt++;
+              progress.value = tr('Verbindung unterbrochen, neuer Versuch {n} von {m} …', {'n': attempt, 'm': attempts});
+              Future.delayed(Duration(seconds: 2 * attempt), run);
+            } else {
+              progress.value = tr('Hat nicht geklappt ({e}). Tipp: „Im Browser laden“ setzt abgebrochene Downloads fort.', {'e': e.value ?? e.status.name});
+            }
+        }
+      }, onError: (Object err) => progress.value = tr('Hat nicht geklappt: {e}', {'e': err}));
+    } catch (err) {
+      progress.value = tr('Hat nicht geklappt: {e}', {'e': err});
+    }
   }
+
+  run();
 }
 
 /// Hinweis oben in der App, wenn eine neue Version bereitliegt.

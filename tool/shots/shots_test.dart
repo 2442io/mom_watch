@@ -82,7 +82,12 @@ Future<Map<String, dynamic>> mock(String m, String path, Map<String, dynamic>? b
         {'id': '4', 'from': 'Mama', 'mine': false, 'text': 'Bin gut angekommen 😊', 'at': now - 300},
         {'id': '5', 'from': 'Anna', 'mine': false, 'text': 'Hier die Route für Samstag', 'at': now - 200, 'file': {'id': '5', 'name': 'Hochschwab-Route.pdf', 'mime': 'application/pdf', 'size': 1450000, 'image': false}},
         {'id': '6', 'from': 'Christoph', 'mine': true, 'text': '👍🥾', 'at': now - 100},
-      ]
+      ],
+      'reactions': {
+        '2': [{'emoji': '❤️', 'count': 2, 'mine': false, 'names': ['Mama', 'Anna']}],
+        '4': [{'emoji': '🙏', 'count': 1, 'mine': true, 'names': ['Christoph']}, {'emoji': '😊', 'count': 1, 'mine': false, 'names': ['Bruder']}],
+        '5': [{'emoji': '👍', 'count': 3, 'mine': true, 'names': ['Christoph', 'Bruder', 'Mama']}],
+      },
     };
   }
   if (path == '/networks') return {'networks': []};

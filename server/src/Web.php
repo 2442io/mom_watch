@@ -135,6 +135,10 @@ final class Web
         if (preg_match('#^/nachrichten/([np]-[a-z0-9]{16})$#', $path, $m)) {
             $chat = Chat::resolve($m[1], $me);
             if (!$chat) { self::notFound($me); return; }
+            if ($method === 'POST' && isset($_POST['react'])) {
+                $err = Chat::react($chat, $me, (string) $_POST['react'], (string) ($_POST['emoji'] ?? ''));
+                self::back('/nachrichten/' . $chat['key'] . ($err ? '?ok=' . rawurlencode($err) : '') . '#m-' . rawurlencode((string) $_POST['react']));
+            }
             if ($method === 'POST') {
                 $up = $_FILES['file'] ?? null;
                 $file = null; $err = null;

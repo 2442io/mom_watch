@@ -12,7 +12,9 @@ $faq = [
     [V::t('Funktioniert das auch am iPhone?'), V::t('Ja. iPhones bekommen Erinnerungen und Alarme über die kostenlose App ntfy. Die eigentliche Mom-Watch-App gibt es derzeit für Android.')],
     [V::t('Braucht Mama ein Konto?'), V::t('Nein. Du fügst sie im Netzwerk hinzu und tippst den sechsstelligen Code in ihr Handy. Sie sieht dann nur zwei große Knöpfe: „Ich gehe weg“ und „Bin zurück“.')],
     [V::t('Was passiert, wenn ich kein Netz habe?'), V::t('Dann meldest du dich zurück, sobald du wieder Empfang hast. Reicht die Zeit nicht, verlängerst du kurz vorher. Der Alarm kommt erst nach dem Countdown, wenn wirklich keine Rückmeldung da ist.')],
-    [V::t('Sieht mein Netzwerk, wo ich gerade bin?'), V::t('Nein. Mom Watch verfolgt dich nicht. Dein Netzwerk sieht nur, was du selbst angibst, zum Beispiel einen Link zur Wandertour.')],
+    [V::t('Sieht mein Netzwerk, wo ich gerade bin?'), V::t('Nur solange du unterwegs gemeldet bist. Dann sieht dein Netzwerk deinen aktuellen Standort, Ende-zu-Ende verschlüsselt. Sobald du zurück bist, endet das. Im Alltag verfolgt dich Mom Watch nicht.')],
+    [V::t('Was ist der tägliche Check-in?'), V::t('Zu festen Zeiten, zum Beispiel um 9 und 20 Uhr, schiebt man einen Regler auf Grün, Gelb oder Rot. Bleibt die Meldung aus, erfährt es das Netzwerk, und später kommt ein Alarm. Gut für alle, die allein leben.')],
+    [V::t('Kann ich eigene Aktivitäten anlegen?'), V::t('Ja. Neben Wandern, Garten und Co. legst du mit „Eigenes …“ zum Beispiel „Auszeit“ oder „Schlafen“ mit eigenem Symbol an. Die App merkt sie sich.')],
     [V::t('Ist der Chat sicher?'), V::t('Ja, Ende-zu-Ende verschlüsselt: Nachrichten, Fotos, Dateien, Tour-Links und Standorte können nur die Handys und Browser im Netzwerk lesen, nicht der Server. Die Benachrichtigung am Handy zeigt keinen Inhalt.')],
     [V::t('Wie kommen neue Versionen aufs Handy?'), V::t('Die App sucht selbst nach Updates und installiert sie mit einem Tipp. Der Server holt sich neue App-Versionen automatisch.')],
     [V::t('Kann ich in mehreren Netzwerken sein?'), V::t('Ja, zum Beispiel Familie, Freunde und die Wandergruppe. Bei jeder Meldung wählst du, wer Bescheid bekommt.')],
@@ -69,8 +71,9 @@ $faq = [
     <p class="eyebrow"><?= V::e(V::t('Unterwegs melden')) ?></p>
     <h2><?= V::e(V::t('Zwei Klicks, und alle wissen, wo du bist.')) ?></h2>
     <ul class="bul">
-      <li><?= V::e(V::t('Aktivität wählen: Wandern, Rad, Laufen, Einkaufen, Reise und mehr.')) ?></li>
-      <li><?= V::e(V::t('Zeitfenster festlegen, jetzt oder später, mit +1, +3 oder +6 Stunden.')) ?></li>
+      <li><?= V::e(V::t('Aktivität wählen: Wandern, Rad, Garten, Einkaufen, Reise oder eine eigene wie „Auszeit“.')) ?></li>
+      <li><?= V::e(V::t('Zeitfenster festlegen, jetzt oder später, mit +1, +3, +6 Stunden oder einer eigenen Dauer.')) ?></li>
+      <li><?= V::e(V::t('Live-Standort, solange du unterwegs bist, verschlüsselt und nur für dein Netzwerk.')) ?></li>
       <li><?= V::e(V::t('Link zur Tour dazu, zum Beispiel von Komoot oder Bergfex.')) ?></li>
       <li><?= V::e(V::t('Wählen, welches Netzwerk Bescheid bekommt.')) ?></li>
     </ul>
@@ -78,9 +81,9 @@ $faq = [
   <div class="f-art" aria-hidden="true">
     <div class="mock">
       <p class="m-label"><?= V::e(V::t('Was hast du vor?')) ?></p>
-      <div class="chips"><span class="on"><?= V::icon('map', 16) ?> <?= V::e(V::t('Wandern')) ?></span><span><?= V::icon('run', 16) ?> <?= V::e(V::t('Laufen')) ?></span><span><?= V::e(V::t('Rad')) ?></span><span><?= V::e(V::t('Einkaufen')) ?></span></div>
+      <div class="chips"><span class="on"><?= V::icon('map', 16) ?> <?= V::e(V::t('Wandern')) ?></span><span><?= V::e(V::t('Rad')) ?></span><span><?= V::e(V::t('Einkaufen')) ?></span><span>🧘 <?= V::e(V::t('Auszeit')) ?></span><span>＋ <?= V::e(V::t('Eigenes')) ?></span></div>
       <p class="m-label"><?= V::e(V::t('Zurück bis')) ?></p>
-      <div class="chips"><span>+1 h</span><span class="on">+3 h</span><span>+6 h</span></div>
+      <div class="chips"><span>+1 h</span><span class="on">+3 h</span><span>+6 h</span><span>⏱ <?= V::e(V::t('Dauer')) ?></span></div>
       <p class="m-label"><?= V::e(V::t('Wer bekommt Bescheid?')) ?></p>
       <div class="m-check on"><?= V::icon('check', 14) ?> <?= V::e(V::t('Familie')) ?> <small><?= V::e(V::t('4 Personen')) ?></small></div>
       <div class="m-check"><i></i> <?= V::e(V::t('Wandergruppe')) ?> <small><?= V::e(V::t('7 Personen')) ?></small></div>
@@ -88,7 +91,30 @@ $faq = [
   </div>
 </section>
 
-<section class="wrap feature flip">
+<section class="wrap feature flip" id="check-in">
+  <div class="f-copy">
+    <p class="eyebrow"><?= V::e(V::t('Täglicher Check-in')) ?></p>
+    <h2><?= V::e(V::t('Jeden Tag kurz Grün, Gelb oder Rot.')) ?></h2>
+    <ul class="bul">
+      <li><?= V::e(V::t('Zu festen Zeiten, zum Beispiel 9 und 20 Uhr, erinnert die App, bis eine Antwort kommt.')) ?></li>
+      <li><?= V::e(V::t('Grün heißt alles gut. Gelb: „Bitte ruft mich an“. Rot: Alarm an alle mit Standort.')) ?></li>
+      <li><?= V::e(V::t('Bleibt die Meldung aus, erfährt es das Netzwerk, später kommt ein Alarm.')) ?></li>
+      <li><?= V::e(V::t('Im Reiter Check-in sehen alle, wie es heute allen geht.')) ?></li>
+    </ul>
+  </div>
+  <div class="f-art" aria-hidden="true">
+    <div class="mock daily">
+      <p class="m-label"><?= V::e(V::t('Check-in heute')) ?></p>
+      <div class="m-person"><span class="dot g"></span><b><?= V::e(V::t('Mama')) ?></b><small><?= V::e(V::t('9:02 · alles gut')) ?></small></div>
+      <div class="m-person"><span class="dot y"></span><b>Paul</b><small><?= V::e(V::t('„Bitte ruft mich an“')) ?></small></div>
+      <div class="m-person"><span class="dot o"></span><b>Anna</b><small><?= V::e(V::t('fällig um 20:00')) ?></small></div>
+      <div class="m-slider"><i class="n"></i><i class="g"></i><i class="y"></i><i class="r"></i><span class="knob">👉</span></div>
+      <p class="m-sub center"><?= V::e(V::t('Nach rechts schieben: Grün, Gelb oder Rot')) ?></p>
+    </div>
+  </div>
+</section>
+
+<section class="wrap feature">
   <div class="f-copy">
     <p class="eyebrow"><?= V::e(V::t('Erinnerung und Alarm')) ?></p>
     <h2><?= V::e(V::t('Erst eine leise Erinnerung, dann ein lauter Alarm.')) ?></h2>
@@ -109,7 +135,7 @@ $faq = [
   </div>
 </section>
 
-<section class="wrap feature">
+<section class="wrap feature flip">
   <div class="f-copy">
     <p class="eyebrow"><?= V::e(V::t('Netzwerke')) ?></p>
     <h2><?= V::e(V::t('Familie, Freunde, Wandergruppe. Jede Runde für sich.')) ?></h2>
@@ -132,7 +158,7 @@ $faq = [
   </div>
 </section>
 
-<section class="wrap feature flip">
+<section class="wrap feature">
   <div class="f-copy">
     <p class="eyebrow"><?= V::e(V::t('Statistik')) ?></p>
     <h2><?= V::e(V::t('Sehen, wie oft alles gut gegangen ist.')) ?></h2>
@@ -170,6 +196,7 @@ $faq = [
       <li><?= V::e(V::t('Ein Chat pro Netzwerk und direkte Nachrichten an einzelne Personen.')) ?></li>
       <li><?= V::e(V::t('Fotos aufnehmen oder aus der Galerie, Dateien wie die Tourenbeschreibung als PDF.')) ?></li>
       <li><?= V::e(V::t('Smileys mit einem Tipp, nur Smileys werden groß gezeigt.')) ?></li>
+      <li><?= V::e(V::t('Auf Nachrichten reagieren: lange drücken und einen Smiley wählen, er hängt dann direkt an der Nachricht.')) ?></li>
       <li><?= V::e(V::t('Ende-zu-Ende verschlüsselt, Benachrichtigungen ohne Inhalt.')) ?></li>
     </ul>
   </div>
@@ -177,12 +204,14 @@ $faq = [
     <div class="mock chat">
       <div class="b in"><b>Anna</b><?= V::e(V::t('Hier die Route für Samstag')) ?><span class="file"><?= V::icon('download', 16) ?> Hochschwab.pdf</span></div>
       <div class="b out"><?= V::e(V::t('Super, ich bin dabei!')) ?></div>
+      <div class="rx"><span>❤️ 2</span><span class="mine">👍</span></div>
       <div class="b out emoji">👍🥾</div>
     </div>
   </div>
 </section>
 
 <section class="wrap minis" aria-label="<?= V::e(V::t('Mehr Sicherheit')) ?>">
+  <div class="mini"><span class="mi">📍</span><b><?= V::e(V::t('Live-Standort')) ?></b><p><?= V::e(V::t('Während einer Tour sieht dein Netzwerk, wo du gerade bist, auch bei geschlossener App.')) ?></p></div>
   <div class="mini"><span class="mi">🔋</span><b><?= V::e(V::t('Akku-Warnung')) ?></b><p><?= V::e(V::t('Fällt ein Handy auf 15 %, wissen alle im Netzwerk Bescheid.')) ?></p></div>
   <div class="mini"><span class="mi">🏡</span><b><?= V::e(V::t('Alles auf einen Blick')) ?></b><p><?= V::e(V::t('Kleine Animationen zeigen, ob alle zu Hause sind oder wer wandert, radelt oder reist.')) ?></p></div>
   <div class="mini"><span class="mi">💬</span><b><?= V::e(V::t('Hilfe in der App')) ?></b><p><?= V::e(V::t('Häufige Fragen nachlesen oder eine eigene Frage an die Verwalter schicken.')) ?></p></div>

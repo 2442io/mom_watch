@@ -224,18 +224,30 @@ final class Daily
             $who = Members::get($r['member_id']);
             if (!$p || !$who) continue;
             if (!self::running($p, $now)) continue;
-            // Fällige Termine anlegen (nicht rückwirkend vor dem Einrichten oder vor der Pause)
-            $from = max((int) $p['created_at'], (int) ($p['paused_until'] ?? 0), $now - self::GIVE_UP_H * 3600);
-            foreach (self::dueTimes($p, $from, $now) as $ts) {
-                if (Db::one('SELECT 1 FROM {daily_slots} WHERE member_id = ? AND due_at = ?', [$who['id'], $ts])) continue;
-                // Ein neuer Termin schließt ältere offene ab (die Meldungen dazu sind schon raus)
-                Db::run("UPDATE {daily_slots} SET status = 'missed' WHERE member_id = ? AND status = 'open' AND due_at < ?", [$who['id'], $ts]);
-                Db::insert('daily_slots', ['id' => Db::id(), 'member_id' => $who['id'], 'due_at' => $ts, 'planned' => 1, 'status' => 'open', 'created_at' => $now]);
-                $n++;
-            }
+            $n += self::materialize($p, $who['id'], $now);
             foreach (Db::all("SELECT * FROM {daily_slots} WHERE member_id = ? AND status = 'open' ORDER BY due_at", [$who['id']]) as $s) {
                 $n += self::tickSlot($p, $who, $s, $now) ? 1 : 0;
             }
+        }
+        return $n;
+    }
+
+    /**
+     * Fällige Termine anlegen (nicht rückwirkend vor dem Einrichten oder vor der Pause).
+     * Läuft im Cron und sofort, wenn die App fragt – sonst wäre der Termin bis zum nächsten
+     * Cron-Lauf (bis 5 Min.) noch nicht „offen“, obwohl der Wecker am Handy schon läutet.
+     */
+    private static function materialize(array $p, string $memberId, int $now): int
+    {
+        if (!self::running($p, $now)) return 0;
+        $n = 0;
+        $from = max((int) $p['created_at'], (int) ($p['paused_until'] ?? 0), $now - self::GIVE_UP_H * 3600);
+        foreach (self::dueTimes($p, $from, $now) as $ts) {
+            if (Db::one('SELECT 1 FROM {daily_slots} WHERE member_id = ? AND due_at = ?', [$memberId, $ts])) continue;
+            // Ein neuer Termin schließt ältere offene ab (die Meldungen dazu sind schon raus)
+            Db::run("UPDATE {daily_slots} SET status = 'missed' WHERE member_id = ? AND status = 'open' AND due_at < ?", [$memberId, $ts]);
+            Db::insert('daily_slots', ['id' => Db::id(), 'member_id' => $memberId, 'due_at' => $ts, 'planned' => 1, 'status' => 'open', 'created_at' => $now]);
+            $n++;
         }
         return $n;
     }
@@ -299,6 +311,7 @@ final class Daily
         $note = trim(preg_replace('/\s+/u', ' ', $note) ?? '');
         $note = $note === '' ? null : mb_substr($note, 0, 200);
         $p = self::plan($me['id']);
+        if ($p) self::materialize($p, $me['id'], $now);
         $s = self::openSlot($me['id']);
         if (!$s) {
             // Früh dran (bis 60 Min.) → zählt für den nächsten Termin; sonst eine Meldung zwischendurch
@@ -386,6 +399,7 @@ final class Daily
     {
         $now ??= time();
         $p = self::plan($me['id']);
+        if ($p) self::materialize($p, $me['id'], $now);
         $open = self::openSlot($me['id']);
         if (!$p && !$open) return null;
         $last = Db::one("SELECT * FROM {daily_slots} WHERE member_id = ? AND status <> 'open' ORDER BY due_at DESC LIMIT 1", [$me['id']]);

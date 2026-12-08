@@ -35,7 +35,7 @@ final class Site
         switch ($path) {
             case '/':
             case '/start':
-                self::page('home', ['d' => $d, 's' => $s, 'title' => self::t('Mom Watch – Check-in für Familie und Freunde')]);
+                self::page('home', ['d' => $d, 's' => $s, 'title' => self::t('Mom Watch – kostenlose Check-in- und Sicherheits-App für Familie und Freunde')]);
                 return;
             case '/impressum':
                 self::page('legal', ['d' => $d, 's' => $s, 'title' => self::t('Impressum') . ' · Mom Watch', 'body' => $s['impressum'] !== '' ? $s['impressum'] : null], $s['impressum'] !== '' ? 200 : 404);
@@ -45,7 +45,13 @@ final class Site
                 return;
             case '/robots.txt':
                 header('Content-Type: text/plain; charset=utf-8');
-                echo "User-agent: *\nAllow: /\n";
+                echo "User-agent: *\nAllow: /\n\nSitemap: " . self::abs('/sitemap.xml') . "\n";
+                return;
+            case '/sitemap.xml':
+                // Für Google & Co.: die öffentlichen Seiten, je mit deutscher und englischer Fassung
+                header('Content-Type: application/xml; charset=utf-8');
+                header('Cache-Control: public, max-age=3600');
+                echo self::sitemap($s);
                 return;
             case '/anmelden':
                 header('Location: ' . $d['backend'] . '/anmelden', true, 302);
@@ -120,6 +126,41 @@ final class Site
     }
 
     public static function url(string $p): string { return self::e(self::base() . $p); }
+
+    /**
+     * Volle Adresse einer Seite, so wie Suchmaschinen sie sehen sollen (kanonisch): läuft die Webseite auch an der
+     * Wurzel der Server-Domain, ohne /web; Startseite immer „/“ (nicht /start). Nicht escaped.
+     */
+    public static function abs(string $p): string
+    {
+        $root = defined('MWW_ASSET_BASE') && rtrim((string) MWW_ASSET_BASE, '/') !== self::base();
+        $p = $p === '/start' ? '/' : $p;
+        return self::origin() . ($root ? '' : self::base()) . $p;
+    }
+
+    /** Aktuelle Seite (kanonisch) – ohne ?lang=. */
+    public static function canonical(): string
+    {
+        return self::abs(self::path());
+    }
+
+    private static function sitemap(array $s): string
+    {
+        $pages = ['/' => '1.0', '/datenschutz' => '0.3'];
+        if (trim((string) ($s['impressum'] ?? '')) !== '') $pages['/impressum'] = '0.3';
+        $x = '<?xml version="1.0" encoding="UTF-8"?>' . "\n"
+            . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">' . "\n";
+        foreach ($pages as $p => $prio) {
+            $u = self::abs($p);
+            foreach (['' => $u, '?lang=en' => $u . '?lang=en'] as $loc) {
+                $x .= '  <url><loc>' . self::e($loc) . '</loc><priority>' . $prio . '</priority>'
+                    . '<xhtml:link rel="alternate" hreflang="de" href="' . self::e($u) . '"/>'
+                    . '<xhtml:link rel="alternate" hreflang="en" href="' . self::e($u . '?lang=en') . '"/>'
+                    . '<xhtml:link rel="alternate" hreflang="x-default" href="' . self::e($u) . '"/></url>' . "\n";
+            }
+        }
+        return $x . '</urlset>' . "\n";
+    }
 
     /** Link zur Startseite. Läuft die Seite an der Wurzel des Servers, zeigt '/' Angemeldeten den Server – dann /start. */
     public static function home(string $anchor = ''): string

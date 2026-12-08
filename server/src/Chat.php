@@ -78,11 +78,13 @@ final class Chat
                 WHERE ((g.from_member = ? AND g.to_member = ?) OR (g.from_member = ? AND g.to_member = ?)) AND g.created_at >= ?
                 ORDER BY g.created_at DESC, g.id DESC LIMIT ' . $limit, [$me['id'], $chat['id'], $chat['id'], $me['id'], $after]);
         self::markRead($chat['key'], $me);
+        $reacts = self::reactions(array_column($rows, 'id'), $me);
         return array_map(static fn($r) => ['id' => $r['id'], 'from' => (string) ($r['from_name'] ?? '?'), 'from_id' => $r['from_member'],
             'mine' => $r['from_member'] === $me['id'], 'text' => str_starts_with((string) $r['body'], E2e::PREFIX) ? '' : Vault::open((string) $r['body']), 'at' => (int) $r['created_at'],
             'e2e' => str_starts_with((string) $r['body'], E2e::PREFIX) ? substr((string) $r['body'], strlen(E2e::PREFIX)) : null,
             'file' => !empty($r['file_id']) ? ['id' => $r['id'], 'name' => Vault::open((string) $r['file_name']), 'mime' => (string) $r['file_mime'], 'size' => (int) $r['file_size'],
-                'image' => in_array((string) $r['file_mime'], ['e2e/image'], true) || str_starts_with((string) $r['file_mime'], 'image/')] : null], array_reverse($rows));
+                'image' => in_array((string) $r['file_mime'], ['e2e/image'], true) || str_starts_with((string) $r['file_mime'], 'image/')] : null,
+            'reactions' => $reacts[$r['id']] ?? []], array_reverse($rows));
     }
 
     public static function markRead(string $key, array $me): void
@@ -240,5 +242,63 @@ final class Chat
         header('Content-Disposition: ' . ($img ? 'inline' : 'attachment') . "; filename*=UTF-8''" . rawurlencode($e2e ? 'verschluesselt.bin' : Vault::open((string) $r['file_name'])));
         header('Content-Length: ' . strlen($data));
         echo $data;
+    }
+
+    // ─────────────── Reaktionen ───────────────
+
+    /** Angebotene Smileys (die App zeigt sie in dieser Reihenfolge; jeder andere einzelne Smiley geht auch). */
+    public const REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+
+    /** Reaktion setzen, ändern oder (gleicher Smiley noch einmal / leer) entfernen. Fehlertext oder null. */
+    public static function react(array $chat, array $me, string $msgId, string $emoji): ?string
+    {
+        $msg = Db::one('SELECT id, network_id, to_member, from_member FROM {messages} WHERE id = ?', [$msgId]);
+        if (!$msg || !self::inChat($msg, $chat, $me)) return 'Diese Nachricht gibt es nicht.';
+        $emoji = trim($emoji);
+        $old = Db::one('SELECT emoji FROM {message_reactions} WHERE message_id = ? AND member_id = ?', [$msgId, $me['id']]);
+        Db::run('DELETE FROM {message_reactions} WHERE message_id = ? AND member_id = ?', [$msgId, $me['id']]);
+        if ($emoji === '' || ($old && $old['emoji'] === $emoji)) return null;
+        if (strlen($emoji) > 16 || mb_strlen($emoji) > 8 || preg_match('/[\p{L}\p{N}<>&"\'\s]/u', $emoji)
+            || !preg_match('/\p{Extended_Pictographic}/u', $emoji)) return 'Bitte einen Smiley wählen.';
+        Db::insert('message_reactions', ['message_id' => $msgId, 'member_id' => $me['id'], 'emoji' => $emoji, 'created_at' => time()]);
+        return null;
+    }
+
+    private static function inChat(array $msg, array $chat, array $me): bool
+    {
+        if ($chat['kind'] === 'n') return $msg['network_id'] === $chat['id'];
+        return ($msg['from_member'] === $me['id'] && $msg['to_member'] === $chat['id'])
+            || ($msg['from_member'] === $chat['id'] && $msg['to_member'] === $me['id']);
+    }
+
+    /**
+     * Reaktionen zu Nachrichten, gruppiert: [msgId => [[emoji, count, mine, names], …]].
+     * @param list<string> $ids
+     */
+    public static function reactions(array $ids, array $me): array
+    {
+        if (!$ids) return [];
+        $rows = Db::all('SELECT r.message_id, r.member_id, r.emoji, m.name FROM {message_reactions} r LEFT JOIN {members} m ON m.id = r.member_id
+            WHERE r.message_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ') ORDER BY r.created_at, r.member_id', $ids);
+        $out = [];
+        foreach ($rows as $r) {
+            $g = &$out[$r['message_id']][$r['emoji']];
+            $g ??= ['emoji' => $r['emoji'], 'count' => 0, 'mine' => false, 'names' => []];
+            $g['count']++;
+            if ($r['member_id'] === $me['id']) $g['mine'] = true;
+            $g['names'][] = (string) ($r['name'] ?? '?');
+            unset($g);
+        }
+        return array_map('array_values', $out);
+    }
+
+    /** IDs der letzten Nachrichten eines Chats (für Reaktionen beim Nachladen). */
+    public static function recentIds(array $chat, array $me, int $limit = 200): array
+    {
+        $rows = $chat['kind'] === 'n'
+            ? Db::all('SELECT id FROM {messages} WHERE network_id = ? ORDER BY created_at DESC, id DESC LIMIT ' . $limit, [$chat['id']])
+            : Db::all('SELECT id FROM {messages} WHERE (from_member = ? AND to_member = ?) OR (from_member = ? AND to_member = ?)
+                ORDER BY created_at DESC, id DESC LIMIT ' . $limit, [$me['id'], $chat['id'], $chat['id'], $me['id']]);
+        return array_column($rows, 'id');
     }
 }
