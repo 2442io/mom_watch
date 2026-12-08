@@ -2,6 +2,7 @@
 //   flutter test tool/shots/daily_shots_test.dart   → build/shots/daily-*.png
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mom_watch/screens/daily_board.dart';
 import 'package:mom_watch/screens/daily_checkin_screen.dart';
 import 'package:mom_watch/screens/daily_settings_screen.dart';
 import 'package:mom_watch/screens/traveler_home.dart';
@@ -110,6 +111,16 @@ void main() {
     await base.shot(t, 'daily-3-rot', const DailyAlarmCountdown());
     Api.instance.last = null;
     await base.shot(t, 'daily-4-uebersicht', base.HomeShellForShots());
+    homeTab.value = 1;
+    await base.shot(t, 'daily-5-reiter', base.HomeShellForShots());
+    homeTab.value = 0;
+    Api.mock = (m, p, b) async => p == '/state' ? {...board(), 'daily': null, 'daily_board': []} : {};
+    appState.value = null;
+    await base.shot(t, 'daily-9-uebersicht-leer', base.HomeShellForShots());
+    homeTab.value = 1;
+    await base.shot(t, 'daily-10-reiter-leer', base.HomeShellForShots());
+    homeTab.value = 0;
+    Api.mock = (m, p, b) async => p == '/state' ? board() : (p == '/daily/plans' ? people : {});
     await base.shot(t, 'daily-6-einstellungen', DailyPlanEditor(person: (people['people'] as List)[1] as Map<String, dynamic>, repeats: const [1, 2, 3, 5, 10], graces: const [10, 15, 20, 30, 45, 60, 90, 120]));
     await base.shot(t, 'daily-7-wer', const DailySettingsScreen());
     Api.mock = (m, p, b) async => p == '/state' ? mamaState() : {};

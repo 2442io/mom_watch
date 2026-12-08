@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../services/models.dart';
 import '../services/i18n.dart';
+import 'help_screen.dart';
 
 Future<void> callNumber(String number) async {
   final clean = number.replaceAll(RegExp(r'[^0-9+]'), '');
@@ -56,7 +57,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
   Widget build(BuildContext context) {
     final kids = widget.family.where((f) => f.phone.isNotEmpty).toList();
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Notruf'))),
+      appBar: AppBar(title: Text(tr('Notruf')), actions: const [HelpButton()]),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(16),

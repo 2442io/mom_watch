@@ -8,6 +8,12 @@ import 'ui.dart';
 
 /// Häufige Fragen (zum Aufklappen). Texte auf Deutsch, Englisch über tr().
 const helpFaq = <(String, String)>[
+  ('Was ist der tägliche Check-in?',
+      'Zu festen Zeiten (z. B. 9:00 und 20:00) meldet eine Person per Slider Grün (alles gut), Gelb (Problem) oder Rot (Alarm). Die Erinnerung läutet, bis ein Code kommt. Meldet sich jemand nicht, bekommt das Netzwerk nach der eingestellten Frist eine Meldung, nach der doppelten Frist einen Alarm.'),
+  ('Wie richte ich den Check-in für Mama ein?',
+      'Unten auf „Check-in“ tippen, dann „Einrichten“ und Mama auswählen. Zeiten, Tage und wer informiert wird einstellen und speichern. Das können Gründer und Moderatoren des Netzwerks. Mama bekommt eine Nachricht und ab dann die Erinnerung.'),
+  ('Was passiert bei Gelb oder Rot?',
+      'Gelb: Du kannst kurz sagen, was los ist (z. B. „Bitte ruft mich an“). Dein Netzwerk bekommt eine Meldung, einer tippt „Ich kümmere mich“. Rot: Nach 5 Sekunden zum Abbrechen bekommen alle einen Alarm mit deinem Standort, wie beim Notruf.'),
   ('Wie sage ich Bescheid, dass ich unterwegs bin?',
       'Auf der Übersicht unten „Ich bin unterwegs“ antippen, Aktivität und Rückkehrzeit wählen, Netzwerke auswählen und melden. 15 Minuten vor Ablauf erinnert dich die App. Zurück? „Bin zurück“ antippen.'),
   ('Was passiert, wenn ich mich nicht zurückmelde?',
@@ -29,6 +35,19 @@ const helpFaq = <(String, String)>[
   ('Geht das auch auf dem iPhone?',
       'Ja, über die kostenlose App ntfy für die Meldungen und die Webseite deines Servers für Chat und Melden. Eine eigene iPhone-App gibt es noch nicht.'),
 ];
+
+/// Fragezeichen oben rechts auf jeder Seite: öffnet die Hilfe.
+class HelpButton extends StatelessWidget {
+  final Color? color;
+  const HelpButton({super.key, this.color});
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+        tooltip: tr('Hilfe'),
+        icon: Icon(Icons.help_outline_rounded, color: color),
+        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpScreen())),
+      );
+}
 
 class HelpScreen extends StatefulWidget {
   const HelpScreen({super.key});

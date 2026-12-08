@@ -5,6 +5,7 @@ import '../services/api.dart';
 import '../services/i18n.dart';
 import 'palette.dart';
 import 'ui.dart';
+import 'help_screen.dart';
 
 /// Täglicher Check-in einrichten: für mich selbst und (als Gründer/Moderator) für andere, z. B. Mama.
 class DailySettingsScreen extends StatefulWidget {
@@ -81,7 +82,7 @@ class _DailySettingsScreenState extends State<DailySettingsScreen> {
     final p = Pal.of(context);
     final people = _people;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Täglicher Check-in'))),
+      appBar: AppBar(title: Text(tr('Täglicher Check-in')), actions: const [HelpButton()]),
       body: people == null
           ? Center(child: _error != null ? Padding(padding: const EdgeInsets.all(24), child: Text(_error!)) : const CircularProgressIndicator())
           : RefreshIndicator(

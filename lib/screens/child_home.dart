@@ -15,6 +15,8 @@ import 'scenes.dart';
 import 'palette.dart';
 import 'ui.dart';
 import 'daily_board.dart';
+import 'help_screen.dart';
+import 'stats_screen.dart';
 import '../services/updater.dart';
 import '../services/notification_service.dart';
 import '../services/i18n.dart';
@@ -205,7 +207,7 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
                         ]),
                       ),
                     ),
-                  FadeSlideIn(index: i++, child: DailyBoardSection(state: s, run: _do)),
+                  FadeSlideIn(index: i++, child: DailyStrip(state: s, run: _do)),
                   for (final inv in s.invites)
                     FadeSlideIn(index: i++, child: _InviteCard(invite: inv, onAnswer: (ok) => _answerInvite(inv, ok))),
                   if (s.networks.isEmpty && s.invites.isEmpty)
@@ -254,7 +256,11 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
                       ),
                     ),
                   if (s.recent.isNotEmpty) ...[
-                    SectionTitle(tr('Verlauf')),
+                    SectionTitle(tr('Verlauf'),
+                        trailing: TextButton(
+                          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StatsScreen())),
+                          child: Text(tr('Statistik')),
+                        )),
                     FadeSlideIn(
                       index: i++,
                       child: SoftCard(
@@ -297,6 +303,8 @@ class _Header extends StatelessWidget {
                 style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: -1, height: 1.15)),
           ]),
         ),
+        const HelpButton(),
+        const SizedBox(width: 4),
         Avatar(name.isEmpty ? '?' : name, size: 46),
       ]),
     );

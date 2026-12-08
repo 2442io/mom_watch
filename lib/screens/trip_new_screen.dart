@@ -8,6 +8,7 @@ import '../services/i18n.dart';
 import 'motion.dart';
 import 'palette.dart';
 import 'ui.dart';
+import 'help_screen.dart';
 
 /// „Ich bin unterwegs“: Aktivität, Tour-Link, Zeitfenster, Netzwerke.
 class TripNewScreen extends StatefulWidget {
@@ -103,7 +104,7 @@ class _TripNewScreenState extends State<TripNewScreen> {
             : tr('{h} Std. {m} Min.', {'h': dur.inHours, 'm': dur.inMinutes % 60}).replaceAll(' 0 Min.', '');
     var i = 0;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Ich bin unterwegs'))),
+      appBar: AppBar(title: Text(tr('Ich bin unterwegs')), actions: const [HelpButton()]),
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),

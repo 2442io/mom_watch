@@ -141,6 +141,7 @@ r=$(curl "${A[@]}" $B/api/state)
 t "App: Übersicht zeigt Mamas Gelb" '[[ "$r" == *"\"daily_board\":[{"*"Bitte ruft mich an"* ]]' || echo "$r"
 t "Mama-App: darf nichts einrichten" '[[ $(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $tok" $B/api/daily/plans) == 404 ]]'
 t "App: falscher Code → 400" '[[ $(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $ktok" -H "Content-Type: application/json" -X POST -d "{\"code\":\"blau\"}" $B/api/daily/answer) == 400 ]]'
+t "Web: Hilfe mit Check-in-Fragen" '[[ "$(curl -s $B/hilfe)" == *"Was ist der tägliche Check-in?"* && "$(curl -s $B/)" == *"/hilfe"* && "$(curl -s $B/)" == *"/taeglich"* ]]'
 t "Web: Seite täglicher Check-in" '[[ "$(curl -s $B/taeglich)" == *"Bitte ruft mich an"* ]]'
 # App: Verwaltung (Admin) und eigenes Profil
 r=$(curl "${A[@]}" $B/api/admin)

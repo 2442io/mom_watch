@@ -7,6 +7,7 @@ import '../services/updater.dart';
 import 'admin_screen.dart';
 import 'help_screen.dart';
 import 'daily_settings_screen.dart';
+import 'stats_screen.dart';
 import '../services/i18n.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -65,7 +66,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final api = Api.instance;
     final mama = api.role == 'mama';
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Einstellungen'))),
+      appBar: AppBar(title: Text(tr('Einstellungen')), actions: const [HelpButton()]),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -78,6 +79,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpScreen())),
             ),
           ),
+          if (!mama)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.insights_rounded),
+                title: Text(tr('Statistik')),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StatsScreen())),
+              ),
+            ),
           if (!mama)
             Card(
               child: ListTile(

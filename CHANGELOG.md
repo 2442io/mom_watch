@@ -4,8 +4,12 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
-## 0.19.1
-- Übersicht: Solange niemand einen täglichen Check-in hat, zeigt eine Karte „Neu: Täglicher Check-in“ mit dem Knopf zum Einrichten (ausblendbar). Nur App, der Server muss nicht neu hochgeladen werden.
+## 0.20.0
+- Täglicher Check-in als Hauptfunktion: eigener Reiter **Check-in** unten (zweite Stelle, mit Zahl, wenn jemand Hilfe braucht oder dein Check-in fällig ist). Dort: dein Slider zum Melden (jederzeit), wer Hilfe braucht, alle von heute, die letzten 7 Tage und „Einrichten“.
+- Übersicht: Karte „Täglicher Check-in“ ist immer da, mit einem farbigen Punkt pro Person und „Jetzt melden“. Ohne Einrichtung mit dem Knopf „Täglichen Check-in einrichten“. Gelb, Rot und verpasste Check-ins stehen ganz oben.
+- Hilfe überall: Fragezeichen oben rechts auf jeder Seite der App (auch bei Mama), neue Fragen zum Check-in. Im Web ein Fragezeichen oben, Seite `/hilfe` mit häufigen Fragen und „Frage stellen“.
+- Statistik ist jetzt über die Übersicht („Verlauf › Statistik“) und die Einstellungen erreichbar, im Web unten in der Fußzeile. Im Web ersetzt der Reiter „Check-in“ die Statistik.
+- Server-Upload nötig (Web-Hilfe und Reiter), keine Datenbank-Änderung.
 
 ## 0.19.0
 - Neu: **Täglicher Check-in**. Zu festen Zeiten (z. B. 9:00 und 20:00, Tage wählbar) meldet eine Person per Slider **Grün** (alles gut), **Gelb** (Problem) oder **Rot** (Alarm).
