@@ -148,6 +148,7 @@ final class Api
             'family' => $family,
             'push' => Fcm::enabled(),
             'app' => App::apkInfo(),
+            'server' => ['release' => MW_RELEASE, 'version' => MW_VERSION],
             'checkin' => $mine ? self::checkin($mine) : null,
             'networks' => array_map(static fn($n) => ['id' => $n['id'], 'name' => $n['name'], 'role' => $n['role'], 'size' => (int) $n['size']],
                 Networks::of($me['id'])),

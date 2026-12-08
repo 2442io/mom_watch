@@ -77,7 +77,7 @@ jobs:
       - run: flutter test
 
       - name: Build Android APK
-        run: flutter build apk --release --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }} --dart-define=SERVER_URL=$SERVER_URL $PUSH_DEFINE
+        run: flutter build apk --release --build-name=$(cat VERSION) --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }} --dart-define=VERSION=$(cat VERSION) --dart-define=SERVER_URL=$SERVER_URL $PUSH_DEFINE
 
       - uses: actions/upload-artifact@v7
         with:
@@ -102,8 +102,10 @@ jobs:
           rm -rf dist/$V/tests
           cp apk/app-release.apk dist/$V/public/mom-watch.apk
           # Für das Update aus der App: Build-Nummer und Prüfsumme der APK
-          printf '{"build":%s,"sha256":"%s"}\n' "${{ github.run_number }}" "$(sha256sum apk/app-release.apk | cut -d' ' -f1)" > dist/$V/public/mom-watch.json
-          sed -i "s/const MW_RELEASE = '\([^']*\)';/const MW_RELEASE = '\1 ($V)';/" dist/$V/src/bootstrap.php
+          REL=$(cat VERSION)
+          printf '{"build":%s,"release":"%s","sha256":"%s"}\n' "${{ github.run_number }}" "$REL" "$(sha256sum apk/app-release.apk | cut -d' ' -f1)" > dist/$V/public/mom-watch.json
+          sed -i "s/const MW_RELEASE = '[^']*';/const MW_RELEASE = '$REL';/" dist/$V/src/bootstrap.php
+          grep -q "const MW_RELEASE = '$REL';" dist/$V/src/bootstrap.php
           sed -i "s/define('MW_VERSION', 'v0')/define('MW_VERSION', '$V')/" dist/$V/src/bootstrap.php
           grep -q "define('MW_VERSION', '$V')" dist/$V/src/bootstrap.php
           (cd dist && zip -qr ../momwatch-$V.zip $V)
@@ -136,17 +138,28 @@ jobs:
         with:
           name: momwatch-server
           path: zip
+      - uses: actions/checkout@v7
+        with:
+          path: src
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           N=${{ github.run_number }}
+          REL=$(cat src/VERSION)
+          TAG="$REL-v$N"
+          # Feste Namen (für die Links) und Namen mit Version (zum Erkennen)
           cp apk/app-release.apk mom-watch.apk
           cp zip/momwatch-v*.zip momwatch-server.zip
           cp zip/momwatch-weiche.zip momwatch-weiche.zip
+          cp mom-watch.apk "mom-watch-$TAG.apk"
+          cp momwatch-server.zip "momwatch-server-$TAG.zip"
           PUSH="ohne Push (Firebase-Variablen fehlen)"
           [ -n "${{ vars.FIREBASE_APP_ID }}" ] && PUSH="mit Push"
-          gh release create "build-$N" mom-watch.apk momwatch-server.zip momwatch-weiche.zip \
+          # Änderungen dieser Version aus CHANGELOG.md
+          CHANGES=$(awk -v v="## $REL" '$0==v{f=1;next} /^## /{f=0} f' src/CHANGELOG.md)
+          printf '**Mom Watch %s (v%s)** – Server und App aus demselben Build.\n\n%s\n\n- `momwatch-server-%s.zip`: in der Weiche unter /control hochladen, erscheint dort als **v%s**.\n- `mom-watch-%s.apk`: Android-App %s (Version %s, Build %s). Die App bietet das Update auch selbst an.\n- `momwatch-weiche.zip`: Weiche-Grundpaket, nur einmal nötig.\n\nCommit %s\n' \
+            "$REL" "$N" "$CHANGES" "$TAG" "$N" "$TAG" "$PUSH" "$REL" "$N" "${{ github.sha }}" > notes.md
+          gh release create "build-$N" mom-watch.apk momwatch-server.zip momwatch-weiche.zip "mom-watch-$TAG.apk" "momwatch-server-$TAG.zip" \
             --repo "${{ github.repository }}" --target "${{ github.sha }}" --latest \
-            --title "Mom Watch Build $N" \
-            --notes "Android-App ($PUSH), Server-Version v$N (momwatch-server.zip, in /control der Weiche hochladen) und Weiche-Grundpaket (momwatch-weiche.zip, nur einmal). Commit ${{ github.sha }}"
+            --title "Mom Watch $REL (v$N)" --notes-file notes.md

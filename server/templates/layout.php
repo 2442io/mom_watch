@@ -30,6 +30,7 @@ $tab ??= '';
 <main>
   <?php if (!empty($ok)): ?><div class="toast" role="status"><?= V::icon('check-circle') ?><span><?= V::e($ok) ?></span></div><?php endif; ?>
   <?= $content ?>
+  <p class="muted small" style="text-align:center;margin:28px 0 8px;opacity:.7">Mom Watch <?= V::e(MW_RELEASE) ?> · <?= V::e(MW_VERSION) ?></p>
 </main>
 <?php if ($tabs): ?>
 <script>

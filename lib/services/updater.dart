@@ -6,6 +6,15 @@ import 'models.dart';
 /// Build-Nummer dieser App (setzt GitHub Actions beim Bauen).
 const int kBuild = int.fromEnvironment('BUILD');
 
+/// Versionsnummer dieser App (aus der Datei VERSION im Repo).
+const String kVersion = String.fromEnvironment('VERSION', defaultValue: '0.0.0');
+
+/// So steht die Version überall: „0.5.0 (v21)“ – v21 ist auch der Name in der Weiche.
+String versionLabel(String release, int build) =>
+    build > 0 ? '${release.isEmpty ? '?' : release} (v$build)' : 'Entwicklungs-Build';
+
+String get appVersionLabel => versionLabel(kVersion, kBuild);
+
 /// Gibt es am Server eine neuere App?
 bool updateAvailable(AppUpdate? u) => u != null && kBuild > 0 && u.build > kBuild;
 
@@ -17,7 +26,7 @@ Future<void> installUpdate(BuildContext context, AppUpdate u) async {
     context: context,
     barrierDismissible: false,
     builder: (d) => AlertDialog(
-      title: Text('Update auf Build ${u.build}'),
+      title: Text('Update auf ${versionLabel(u.release, u.build)}'),
       content: ValueListenableBuilder<String>(
         valueListenable: progress,
         builder: (_, v, __) => Column(mainAxisSize: MainAxisSize.min, children: [
@@ -67,7 +76,7 @@ class UpdateBanner extends StatelessWidget {
       child: ListTile(
         leading: const Icon(Icons.system_update, size: 32),
         title: const Text('Neue Version verfügbar'),
-        subtitle: Text('Build ${u!.build} · du hast Build $kBuild'),
+        subtitle: Text('${versionLabel(u!.release, u.build)} · du hast $appVersionLabel'),
         trailing: FilledButton(onPressed: () => installUpdate(context, u), child: const Text('Installieren')),
       ),
     );

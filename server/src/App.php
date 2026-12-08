@@ -90,7 +90,7 @@ final class App
         if (!self::apkFile() || !is_file($f)) return null;
         $j = json_decode((string) file_get_contents($f), true);
         if (!is_array($j) || (int) ($j['build'] ?? 0) <= 0) return null;
-        return ['build' => (int) $j['build'], 'sha256' => preg_match('/^[a-f0-9]{64}$/', (string) ($j['sha256'] ?? '')) ? $j['sha256'] : null,
+        return ['build' => (int) $j['build'], 'release' => preg_replace('/[^0-9A-Za-z.+-]/', '', (string) ($j['release'] ?? '')), 'sha256' => preg_match('/^[a-f0-9]{64}$/', (string) ($j['sha256'] ?? '')) ? $j['sha256'] : null,
             'size' => (int) filesize((string) self::apkFile()), 'url' => Config::appUrl() . '/mom-watch.apk'];
     }
 

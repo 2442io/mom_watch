@@ -31,8 +31,9 @@ class SettingsScreen extends StatelessWidget {
                     : 'am Server noch nicht eingerichtet'),
           ),
           ListTile(
-            title: const Text('App-Version'),
-            subtitle: Text(kBuild > 0 ? 'Build $kBuild' : 'Entwicklungs-Build'),
+            title: const Text('Version'),
+            subtitle: Text('App $appVersionLabel'
+                '${(api.last?.serverVersion ?? '').isNotEmpty ? '\nServer ${api.last!.serverVersion}' : ''}'),
           ),
           _UpdateButton(onUnpair: onUnpair),
           const Divider(),
@@ -117,7 +118,7 @@ class _UpdateButtonState extends State<_UpdateButton> {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text(u == null
                 ? 'Am Server liegt keine App zum Aktualisieren.'
-                : 'Du hast die neueste Version (Build $kBuild).')));
+                : 'Du hast die neueste Version ($appVersionLabel).')));
       }
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));

@@ -1,0 +1,22 @@
+# Änderungen
+
+Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v21**).
+Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
+Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
+
+## 0.5.0
+- Netzwerke direkt in der App: anlegen, Personen per Link einladen (Teilen), Moderatoren ernennen, Mama/Oma mit Code dazunehmen, Einladung annehmen.
+- Einheitliche Versionsnummer für Server und App (Dateinamen, App, Webseite).
+
+## 0.4.1
+- Update aus der App: Die App erkennt eine neuere Version am eigenen Server und installiert sie.
+
+## 0.4.0
+- Jede Person kann „unterwegs“ melden: Tour-Link, Zeitfenster, Netzwerke.
+- Erinnerung 15 Minuten vor Ende, verlängern oder abbrechen mit Grund.
+- Ein „Gesehen“ reicht; 5 Minuten Countdown bis zum Alarm.
+- Netzwerke mit Gründer, Moderatoren und Einladungs-Links.
+
+## 0.3.0
+- Neue Web-Oberfläche mit geführter Einrichtung.
+- Server hinter der Weiche (T/Q/Prod).

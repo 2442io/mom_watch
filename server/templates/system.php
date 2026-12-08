@@ -64,4 +64,3 @@ $missing = count(array_filter($status, static fn($s) => !$s[1]));
     <p class="muted small">Noch keine Meldungen verschickt.</p>
   <?php endif; ?>
 </section>
-<p class="muted small" style="text-align:center;margin-top:24px">Mom Watch <?= V::e(MW_VERSION) ?> · <?= V::e(MW_RELEASE) ?></p>

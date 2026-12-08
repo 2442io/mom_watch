@@ -54,6 +54,8 @@ lib/             Android-App (Flutter)
 ## Einrichtung
 
 ### Downloads (immer die neueste Version)
+
+**Versionen:** Server und App kommen immer aus demselben Build und tragen dieselbe Nummer, z. B. **0.5.0 (v21)**. „v21“ ist auch der Name der Version in der Weiche (`/control`). Du siehst die Nummer im Dateinamen (`momwatch-server-0.5.0-v21.zip`, `mom-watch-0.5.0-v21.apk`), unten auf jeder Webseite und in der App unter Einstellungen › Version. Was sich geändert hat, steht in [CHANGELOG.md](CHANGELOG.md) und in den Release-Notizen.
 - **Android-App:** https://github.com/2442io/mom_watch/releases/latest/download/mom-watch.apk
 - **Server-Version (für /control):** https://github.com/2442io/mom_watch/releases/latest/download/momwatch-server.zip
 - **Weiche-Grundpaket (nur einmal):** https://github.com/2442io/mom_watch/releases/latest/download/momwatch-weiche.zip

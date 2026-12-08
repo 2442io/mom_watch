@@ -189,6 +189,8 @@ Checkins::finish($c2);
 check('Rate-Limit greift', (function () { $ok = true; for ($i = 0; $i < 11; $i++) $ok = \MomWatch\RateLimit::hit('x', 10, 900); return $ok === false; })());
 
 echo "App-Update\n";
+$verFile = dirname(MW_ROOT) . '/VERSION';
+if (is_file($verFile)) check('VERSION und MW_RELEASE gleich', trim((string) file_get_contents($verFile)) === MW_RELEASE, trim((string) file_get_contents($verFile)) . ' / ' . MW_RELEASE);
 $apk = MW_ROOT . '/public/mom-watch.apk'; $meta = MW_ROOT . '/public/mom-watch.json';
 check('ohne APK kein Update-Angebot', \MomWatch\App::apkInfo() === null || is_file($apk));
 if (!is_file($apk)) {

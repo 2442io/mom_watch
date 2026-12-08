@@ -102,16 +102,17 @@ const roleLabels = {'founder': 'Gründer', 'moderator': 'Moderator', 'member': '
 /// Neue App am eigenen Server (aus dem Server-ZIP).
 class AppUpdate {
   final int build;
+  final String release;
   final String url;
   final String? sha256;
-  AppUpdate(this.build, this.url, this.sha256);
+  AppUpdate(this.build, this.release, this.url, this.sha256);
 
   static AppUpdate? fromJson(dynamic j) {
     if (j is! Map) return null;
     final b = (j['build'] as num?)?.toInt() ?? 0;
     final u = j['url'] as String? ?? '';
     if (b <= 0 || u.isEmpty) return null;
-    return AppUpdate(b, u, j['sha256'] as String?);
+    return AppUpdate(b, j['release'] as String? ?? '', u, j['sha256'] as String?);
   }
 }
 
@@ -223,6 +224,7 @@ class AppState {
   final List<Checkin> recent; // Kinder: Verlauf
   final bool push;
   final AppUpdate? update;
+  final String serverVersion; // z. B. „0.5.0 (v21)“
 
   AppState({
     required this.myId,
@@ -235,6 +237,7 @@ class AppState {
     this.recent = const [],
     this.push = false,
     this.update,
+    this.serverVersion = '',
   });
 
   bool get isMama => role == 'mama';
@@ -261,6 +264,12 @@ class AppState {
       recent: list(j['recent']),
       push: j['push'] == true,
       update: AppUpdate.fromJson(j['app']),
+      serverVersion: () {
+        final sv = j['server'];
+        if (sv is! Map) return '';
+        final v = '${sv['version'] ?? ''}';
+        return '${sv['release'] ?? ''} (${v.isEmpty ? '?' : v})';
+      }(),
     );
   }
 }
