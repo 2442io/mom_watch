@@ -15,6 +15,8 @@ final class Help
         ['Wer richtet den Check-in ein?', 'In der Android-App unter „Check-in“ › „Einrichten“. Für sich selbst jede Person, für andere (z. B. Mama) die Gründer und Moderatoren des Netzwerks.'],
         ['Wie sage ich Bescheid, dass ich unterwegs bin?', 'Auf der Übersicht „Ich bin unterwegs“ antippen, Aktivität und Rückkehrzeit wählen, Netzwerke auswählen und melden. Zurück? „Bin zurück“ antippen.'],
         ['Was passiert, wenn ich mich nicht zurückmelde?', 'Ist die Zeit um, bekommst du zuerst selbst eine Erinnerung. Meldest du dich 5 Minuten lang nicht, bekommen alle in den gewählten Netzwerken einen Alarm. Wer sich kümmert, tippt „Ich kümmere mich“.'],
+        ['Wie reagiere ich auf eine Nachricht?', 'Im Chat unter der Nachricht auf „☺︎+“ tippen und einen Smiley wählen. Nochmal antippen nimmt die Reaktion zurück.'],
+        ['Kann ich eine eigene Aktivität oder Dauer wählen?', 'Ja. Unter „Unterwegs“ bei „Was?“ „Eigenes …“ wählen und einen Namen eingeben, oder die Dauer selbst einstellen (bis 24 Stunden).'],
         ['Warum bekomme ich keine Meldungen?', 'Prüfe unter „Handy“, ob ntfy eingerichtet ist, und schick dir eine Test-Meldung. In den iPhone-Einstellungen muss ntfy Mitteilungen senden dürfen.'],
         ['Wie lade ich jemanden ein?', 'Netzwerke › Netzwerk öffnen › Einladen: per E-Mail oder als Link.'],
     ];

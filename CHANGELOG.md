@@ -4,6 +4,10 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.22.2
+- **Hilfe mit den neuen Funktionen:** In der App erklären neue Fragen den schnellen Check-in aus der Erinnerung, eigene Aktivitäten und Dauer, den Live-Standort, Reaktionen im Chat und was zu tun ist, wenn das Update nicht fertig lädt (alles auch auf Englisch). Im Web (`/hilfe`) zwei neue Fragen zu Reaktionen und eigenen Aktivitäten.
+- Server-Upload genügt, die Webseite ist unverändert. Keine Datenbankänderung.
+
 ## 0.22.1
 - Behoben: **Update auf alten Handys bricht ab** („Connection reset by peer“). Der Server legt die APK jetzt zusätzlich als normale Datei ab (`dl/mom-watch-<build>-….apk`), die der Webserver direkt ausliefert – stabiler als der Weg über PHP. Das klappt automatisch, sobald der Server prüft, dass die Datei erreichbar ist; sonst bleibt alles wie bisher. Die App versucht einen abgebrochenen Download jetzt bis zu 3-mal selbst neu und schlägt sonst „Im Browser laden“ vor (der Browser setzt abgebrochene Downloads fort).
 - Webseite für Google verbessert: `sitemap.xml` (Deutsch + Englisch), `robots.txt` mit Sitemap, eindeutige Adresse (canonical) und Sprachverweise pro Seite, besserer Titel und Beschreibung, Vorschaubild für geteilte Links, App-Beschreibung für Suchmaschinen. Die Server-Seiten mit Anmeldung bleiben für Suchmaschinen gesperrt.
