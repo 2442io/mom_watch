@@ -9,6 +9,7 @@ Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 - Webseite für Google verbessert: `sitemap.xml` (Deutsch + Englisch), `robots.txt` mit Sitemap, eindeutige Adresse (canonical) und Sprachverweise pro Seite, besserer Titel und Beschreibung, Vorschaubild für geteilte Links, App-Beschreibung für Suchmaschinen. Die Server-Seiten mit Anmeldung bleiben für Suchmaschinen gesperrt.
 - Weiche-Profil der Webseite: `/robots.txt` und `/sitemap.xml` werden auch an der Wurzel der Domain von der Webseite beantwortet (Profil in `/control` aktualisieren).
 - **Täglicher Check-in direkt aus der Erinnerung:** Antippen der Erinnerung öffnet sofort den Bildschirm „Wie geht es dir?“ mit dem Slider. Das gilt auch, wenn die App beim Antippen geschlossen war oder du die App öffnest, während die Erinnerung läutet. Bisher kam der Bildschirm oft erst nach bis zu 5 Minuten, weil der Server den Termin erst beim nächsten Cron-Lauf „offen“ gesetzt hat. Jetzt ist er sofort offen, sobald die App fragt. Meldungen über die anderen (z. B. „noch nicht gemeldet“) öffnen den Reiter **Check-in**.
+- Behoben: **Chat im Web schlecht lesbar.** Im dunklen Modus stand die eigene Nachricht weiß auf Hellgrün, jetzt dunkel auf Hellgrün. Das Eingabefeld zeigt normale, große Schrift statt kleiner Schreibmaschinenschrift (auch bei „Frage stellen“). Reaktions-Zahlen sind im dunklen Modus lesbar.
 - Server- **und** Webseiten-Upload nötig. Keine Datenbankänderung.
 
 ## 0.22.0

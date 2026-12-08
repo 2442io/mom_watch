@@ -31,7 +31,7 @@ $missing = count(array_filter($status, static fn($s) => !$s[1]));
     <?= V::form('/system', $me) ?>
       <input type="hidden" name="do" value="fcm">
       <label>Inhalt der JSON-Datei <span class="hint">Bleibt nur auf deinem Server. Nirgends sonst einfügen.</span>
-        <textarea name="json" rows="5" required placeholder='{"type": "service_account", …}'></textarea></label>
+        <textarea class="code" name="json" rows="5" required placeholder='{"type": "service_account", …}'></textarea></label>
       <div class="form-actions"><button class="btn sm">Speichern</button></div>
     </form>
   </details>
@@ -52,7 +52,7 @@ $missing = count(array_filter($status, static fn($s) => !$s[1]));
     <summary>google-services.json einfügen</summary>
     <?= V::form('/system', $me) ?>
       <input type="hidden" name="do" value="fcm_client">
-      <label>Inhalt der Datei <span class="hint">Enthält keine Geheimnisse.</span><textarea name="json" rows="5" required></textarea></label>
+      <label>Inhalt der Datei <span class="hint">Enthält keine Geheimnisse.</span><textarea class="code" name="json" rows="5" required></textarea></label>
       <div class="form-actions"><button class="btn sm">Speichern</button></div>
     </form>
   </details>
