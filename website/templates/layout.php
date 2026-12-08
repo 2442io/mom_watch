@@ -12,16 +12,16 @@ $desc = 'Mom Watch: kurz Bescheid sagen, wenn du unterwegs bist. Meldest du dich
 <meta name="description" content="<?= V::e($desc) ?>">
 <meta property="og:title" content="Mom Watch">
 <meta property="og:description" content="<?= V::e($desc) ?>">
-<meta property="og:image" content="<?= V::url('/assets/icon-512.png') ?>">
-<link rel="icon" href="<?= V::url('/assets/icon.svg') ?>" type="image/svg+xml">
-<link rel="apple-touch-icon" href="<?= V::url('/assets/icon-192.png') ?>">
-<link rel="stylesheet" href="<?= V::url('/assets/site.css') ?>?v=<?= V::e(MWW_VERSION . MWW_RELEASE) ?>">
-<script src="<?= V::url('/assets/site.js') ?>?v=<?= V::e(MWW_VERSION . MWW_RELEASE) ?>" defer></script>
+<meta property="og:image" content="<?= V::asset('/icon-512.png') ?>">
+<link rel="icon" href="<?= V::asset('/icon.svg') ?>" type="image/svg+xml">
+<link rel="apple-touch-icon" href="<?= V::asset('/icon-192.png') ?>">
+<link rel="stylesheet" href="<?= V::asset('/site.css') ?>?v=<?= V::e(MWW_VERSION . MWW_RELEASE) ?>">
+<script src="<?= V::asset('/site.js') ?>?v=<?= V::e(MWW_VERSION . MWW_RELEASE) ?>" defer></script>
 </head>
 <body>
 <header class="nav">
   <div class="wrap nav-in">
-    <a class="brand" href="<?= V::url('/') ?>"><img src="<?= V::url('/assets/icon.svg') ?>" alt="" width="32" height="32"><span>Mom Watch</span></a>
+    <a class="brand" href="<?= V::url('/') ?>"><img src="<?= V::asset('/icon.svg') ?>" alt="" width="32" height="32"><span>Mom Watch</span></a>
     <nav class="links" aria-label="Seite">
       <a href="<?= V::url('/') ?>#funktionen">Funktionen</a>
       <a href="<?= V::url('/') ?>#so-gehts">So geht's</a>

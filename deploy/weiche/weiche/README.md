@@ -8,6 +8,9 @@
   (`data/app.php`, `versions/`, `env/`, `shared/`). Ohne `areas/` verhält sich die Weiche genau wie 1.4.2.
 - Erreichbar über eine eigene Domain (unter `/control/@<name>` › Domains eintragen) oder auf jeder Domain unter
   dem Pfad aus dem Profil (`'mount' => '/web'`, Standard `/<name>`), z. B. `/web/`, `/web/q/`.
+- Einzelne Seiten an der Wurzel der Hauptdomain können einem Bereich gehören (`'root_paths' => ['/', '/impressum']`),
+  mit `'root_visitors_only' => true` die Startseite nur für Besucher, die beim SSO des Hauptbereichs nicht angemeldet sind.
+  Dateien kommen dann über `/<mount>/assets/` (Konstante `<P>_ASSET_BASE`).
 - Verwaltung: oben Umschalter zwischen den Bereichen; `/control/@main` ist der Hauptbereich.
 - Cron eines Bereichs: `php cron.php prod <name>` (nur nötig, wenn die Version eine `cron.php` hat).
 - Neue Konstante `<P>_AREA` (leer im Hauptbereich).

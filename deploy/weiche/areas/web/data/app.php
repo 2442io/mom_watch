@@ -5,7 +5,9 @@
  *
  * Erreichbar:
  *  - über eine eigene Domain: in /control › Webseite › Domains eintragen (z. B. momwatch.at → prod, q.momwatch.at → q)
- *  - oder auf jeder Domain der Weiche unter /web/ (T: /web/t/, Q: /web/q/)
+ *  - auf der Domain des Servers an der Wurzel: Startseite, Impressum und Datenschutz (siehe root_paths);
+ *    die Startseite nur für Besucher, wer beim Server angemeldet ist, sieht dort seine Übersicht
+ *  - und immer unter /web/ (T: /web/t/, Q: /web/q/)
  */
 return [
     'name'          => 'momwatch-web',
@@ -13,6 +15,8 @@ return [
     'domain'        => 'mom.2442.io',
     'prefix'        => 'MWW',                   // Konstanten MWW_CHANNEL, MWW_BASE, MWW_ENV_FILE …
     'mount'         => '/web',
+    'root_paths'    => ['/', '/impressum', '/datenschutz'],
+    'root_visitors_only' => true,
     'health_path'   => '/health',
     'assets_dir'    => 'public/assets',
     'path_style'    => 'plain',

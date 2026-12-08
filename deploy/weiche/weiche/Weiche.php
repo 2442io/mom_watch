@@ -262,8 +262,37 @@ final class Weiche
             $base = $dir . '/' . $m[1] . $m[2];
             $path = $m[3] === '' ? '/' : $m[3];
         }
-        return ['channel' => $ch, 'host' => $host, 'origin' => (self::https() ? 'https' : 'http') . '://' . $hostPort, 'dir' => $dir, 'base' => $base, 'path' => $path,
-            'area' => $area, 'host_area' => $hostArea, 'root_dir' => $rootDir];
+        $ctx = ['channel' => $ch, 'host' => $host, 'origin' => (self::https() ? 'https' : 'http') . '://' . $hostPort, 'dir' => $dir, 'base' => $base, 'path' => $path,
+            'area' => $area, 'host_area' => $hostArea, 'root_dir' => $rootDir, 'asset_base' => $base];
+        // Ab 1.5.0: einzelne Seiten an der Wurzel gehören einem anderen Bereich (Profil 'root_paths'), z. B. die
+        // Startseite der Webseite. '/' nur für Besucher, die beim Hauptbereich nicht angemeldet sind ('root_visitors_only').
+        if ($area === '' && $hostArea === '') {
+            foreach (self::areaNames() as $a) {
+                self::$area = $a;
+                $prof = self::app();
+                $acfg = self::config();
+                $aver = $acfg['channels'][$ch]['version'] ?? null;
+                self::$area = '';
+                if (!in_array($path, (array)($prof['root_paths'] ?? []), true) || !$aver || !is_file(self::base() . "/areas/$a/versions/$aver/index.php")) continue;
+                if ($path === '/' && !empty($prof['root_visitors_only']) && self::signedIn($ctx)) continue;
+                self::$area = $a;
+                $ctx['area'] = $a;
+                $ctx['asset_base'] = $rootDir . self::areaMount($a) . substr($base, strlen($dir));
+                break;
+            }
+        }
+        return $ctx;
+    }
+
+    /** Ist jemand beim SSO des Hauptbereichs angemeldet (Cookie gültig)? Leitet nie weiter. */
+    private static function signedIn(array $ctx): bool
+    {
+        try {
+            self::useSso($ctx);
+            return Sso::user() !== null;
+        } catch (Throwable $e) {
+            return false;
+        }
     }
 
     public static function channelDirs(string $ch): array
@@ -297,6 +326,7 @@ final class Weiche
         define($P . '_STORAGE', $d['storage']);
         define($P . '_ENV_FILE', $d['env']);
         define($P . '_BASE', $ctx['base']);
+        define($P . '_ASSET_BASE', $ctx['asset_base'] ?? $ctx['base']);   // ab 1.5.0: Seite an der Wurzel, Dateien unter /<mount>
         define($P . '_SSO_FILE', __DIR__ . '/sso-client.php');
         define($P . '_SSO_STATE', $d['sso']);
         define($P . '_SSO_URL', $ctx['origin'] . $ctx['base'] . '/sso.php');

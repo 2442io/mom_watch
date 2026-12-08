@@ -20,7 +20,7 @@ final class Site
         self::headers();
         $path = self::path();
         $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-        if (self::asset($path)) return;
+        if (self::serveAsset($path)) return;
         if ($path === '/health') {
             require_once MWW_ROOT . '/health.php';
             $h = \Health::check(false, false);
@@ -78,6 +78,13 @@ final class Site
     }
 
     public static function url(string $p): string { return self::e(self::base() . $p); }
+
+    /** Dateien (CSS, Bilder): hinter der Weiche ggf. unter /web, auch wenn die Seite selbst an der Wurzel läuft. */
+    public static function asset(string $p): string
+    {
+        $b = defined('MWW_ASSET_BASE') ? rtrim((string) MWW_ASSET_BASE, '/') : self::base();
+        return self::e($b . '/assets' . $p);
+    }
 
     public static function channel(): string { return defined('MWW_CHANNEL') ? (string) MWW_CHANNEL : 'prod'; }
 
@@ -176,7 +183,7 @@ final class Site
     }
 
     /** Ohne Weiche: Dateien aus public/assets selbst ausliefern (hinter der Weiche macht das die Weiche). */
-    private static function asset(string $path): bool
+    private static function serveAsset(string $path): bool
     {
         if (!preg_match('#^/assets/([a-z0-9._-]+)$#', $path, $m)) return false;
         $f = MWW_ROOT . '/public/assets/' . $m[1];

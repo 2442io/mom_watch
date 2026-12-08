@@ -4,6 +4,10 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.9.1
+- Die Adresse des Servers (z. B. `/mom/`) zeigt Besuchern jetzt die Webseite, ebenso `/impressum` und `/datenschutz`. Erst „Anmelden“ führt in den Server. Wer angemeldet ist, sieht dort wie bisher seine Übersicht.
+- Die Webseite ist zusätzlich immer unter `/web/` erreichbar.
+
 ## 0.9.0
 - Öffentliche Webseite als eigenes Paket (`momwatch-website.zip`): Startseite mit App-Download, Funktionen, „In drei Schritten startklar“, Fragen, Datenschutz und Impressum.
 - Weiche 1.5.0 mit Bereichen: Server und Webseite in einer Weiche, getrennt hochladbar, je mit eigenem T/Q/Prod, eigenen Domains und eigener SSO-Kopplung. Umschalter oben in /control.

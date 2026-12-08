@@ -35,7 +35,7 @@ $faq = [
     <div class="hero-art" aria-hidden="true">
       <div class="phone">
         <div class="screen">
-          <div class="p-top"><img src="<?= V::url('/assets/icon.svg') ?>" alt="" width="22" height="22"><b>Hallo Anna</b></div>
+          <div class="p-top"><img src="<?= V::asset('/icon.svg') ?>" alt="" width="22" height="22"><b>Hallo Anna</b></div>
           <div class="p-card mine">
             <div class="p-row"><span class="p-ic"><?= V::icon('map', 18) ?></span><div><b>Wandern · Schneeberg</b><small>bis 17:30 zurück</small></div></div>
             <div class="p-bar"><i></i></div>

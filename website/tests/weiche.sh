@@ -48,6 +48,11 @@ h=$(check web prod $WV)
 t "Webseite: Health wie vor dem Umschalten" '[[ "$h" == *"\"ok\":true"* && "$h" == *"\"version\":\"$WV\""* ]]'
 t "Webseite: findet den Server auf derselben Weiche" '[[ "$h" == *"\"backend_ok\":true"* ]]' || echo "$h"
 
+root=$(curl -s $B/)
+t "Wurzel zeigt Besuchern die Webseite" '[[ "$root" == *"Kurz Bescheid sagen."* ]]'
+t "…mit Dateien aus /web/assets" '[[ "$root" == *"/web/assets/site.css"* && $(code $B/web/assets/site.css) == 200 ]]'
+t "…und Links an der Wurzel" '[[ "$root" == *"href=\"/datenschutz\""* && "$(curl -s $B/datenschutz)" == *"Was gespeichert wird"* ]]'
+t "Anmelden bleibt beim Server" '[[ "$(curl -s -o /dev/null -w "%{redirect_url}" $B/anmelden)" != *"/web"* && $(code $B/anmelden) != 404 ]]'
 home=$(curl -s -D "$TMP/h.txt" $B/web/)
 t "Webseite unter /web/" '[[ "$home" == *"Kurz Bescheid sagen."* && "$home" == *"In drei Schritten startklar"* ]]'
 t "Anmelden führt zum Server" '[[ "$home" == *"href=\"$B/anmelden\""* ]]'
