@@ -56,8 +56,18 @@ final class Api
                 Chat::serveFile($f);
                 return;
             }
+            // Schlüssel aller, die diesen Chat lesen dürfen (für Ende-zu-Ende)
+            if (count($parts) === 2 && $parts[1] === 'keys' && $method === 'GET') {
+                View::json(E2e::keysFor(E2e::chatMembers($chat, $me)));
+                return;
+            }
             if (count($parts) !== 1) { View::json(['error' => 'Nicht gefunden'], 404); return; }
-            if ($method === 'POST') {
+            if ($method === 'POST' && is_array($in['e2e'] ?? null)) {
+                $blob = isset($in['e2e']['blob']) ? base64_decode((string) $in['e2e']['blob'], true) : null;
+                if ($blob === false) { View::json(['error' => 'Die Datei ist beschädigt angekommen.'], 400); return; }
+                $err = Chat::send($chat, $me, '', null, ['env' => $in['e2e']['env'] ?? null, 'kind' => $in['e2e']['kind'] ?? 'text', 'blob' => $blob]);
+                if ($err !== null) { View::json(['error' => $err], 400); return; }
+            } elseif ($method === 'POST') {
                 $file = null;
                 if (is_array($in['file'] ?? null)) {
                     $data = base64_decode((string) ($in['file']['data'] ?? ''), true);
@@ -93,6 +103,24 @@ final class Api
         if (str_starts_with($path, '/admin')) {
             if (!$me['is_admin']) { View::json(['error' => 'Nur für Verwalter'], 403); return; }
             self::admin($method, $path, $in);
+            return;
+        }
+        // Ende-zu-Ende: eigenen öffentlichen Schlüssel melden; Schlüssel der Empfänger einer Meldung holen
+        if ($method === 'POST' && $path === '/e2e/key') {
+            $err = E2e::saveKey($me, (string) ($in['pub'] ?? ''), 'app', (string) ($in['label'] ?? ''));
+            if ($err !== null) { View::json(['error' => $err], 400); return; }
+            View::json(['ok' => true]);
+            return;
+        }
+        if ($method === 'GET' && $path === '/e2e/keys') {
+            if (isset($_GET['checkin'])) {
+                $c = Checkins::load((string) $_GET['checkin']);
+                if (!$c || $c['member_id'] !== $me['id']) { View::json(['error' => 'Nicht gefunden'], 404); return; }
+                $nets = array_column($c['networks'] ?? [], 'id');
+            } else {
+                $nets = isset($_GET['networks']) && $_GET['networks'] !== '' ? explode(',', (string) $_GET['networks']) : Networks::ids($me['id']);
+            }
+            View::json(E2e::keysFor(E2e::networkMembers($me, $nets)));
             return;
         }
         // Hilfe: Fragen an die Verwalter
@@ -138,12 +166,13 @@ final class Api
                 'title' => $in['title'] ?? null, 'link' => $in['link'] ?? null, 'note' => $in['note'] ?? null,
                 'starts_at' => $in['starts_at'] ?? null, 'until' => $in['until'] ?? null,
                 'networks' => isset($in['networks']) && is_array($in['networks']) ? $in['networks'] : null,
+                'secret' => $in['secret'] ?? null, 'secret_loc' => !empty($in['secret_loc']),
             ]);
             self::state($me);
             return;
         }
         if ($method === 'POST' && $path === '/sos') {
-            Checkins::sos($me, (string) ($in['reason'] ?? 'Hilfe-Knopf'), $loc);
+            Checkins::sos($me, (string) ($in['reason'] ?? 'Hilfe-Knopf'), $loc, isset($in['secret']) ? (string) $in['secret'] : null);
             self::state($me);
             return;
         }
@@ -154,7 +183,7 @@ final class Api
                 'extend' => Checkins::extend($c, (int) ($in['minutes'] ?? 15), (string) ($in['reason'] ?? ''), $me),
                 'finish' => Checkins::finish($c),
                 'cancel' => Checkins::cancel($c, (string) ($in['reason'] ?? ''), $me),
-                'location' => $loc ? Checkins::location($c, $loc) : $c,
+                'location' => isset($in['secret']) ? Checkins::location($c, [], (string) $in['secret']) : ($loc ? Checkins::location($c, $loc) : $c),
             };
             self::state($me);
             return;
@@ -304,6 +333,7 @@ final class Api
             'loc_at' => $c['loc_at'] !== null ? (int) $c['loc_at'] : null,
             'title' => Logic::label($c),
             'link' => $c['link'] ?? null,
+            'secret' => $c['secret'] ?? null,
             'note' => $c['note'] ?? null,
             'mine' => false,
             'traveler_id' => $c['member_id'],

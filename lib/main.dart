@@ -186,6 +186,7 @@ class _RootState extends State<Root> {
     if (Api.instance.paired) {
       initPush();
       initBatteryWatch();
+      Api.instance.e2eRegister();
     }
   }
 

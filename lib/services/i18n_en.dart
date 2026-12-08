@@ -389,9 +389,12 @@ const en = <String, String>{
   'Was bedeutet die Akku-Warnung?': 'What is the battery warning?',
   'Fällt ein Android-Handy auf 15 % und lädt nicht, bekommen die Person selbst und alle aus ihren Netzwerken einmal eine Meldung. So weiß man, warum jemand vielleicht nicht erreichbar ist.': 'When an Android phone drops to 15 % and isn\'t charging, the person and everyone in their networks get one notification. That way you know why someone might be unreachable.',
   'Ist der Chat verschlüsselt?': 'Is the chat encrypted?',
-  'Die Verbindung ist verschlüsselt (HTTPS), und Nachrichten und Dateien liegen verschlüsselt auf eurem eigenen Server. Die Meldung am Handy zeigt keinen Inhalt, nur „Neue Nachricht von …“.': 'The connection is encrypted (HTTPS), and messages and files are stored encrypted on your own server. The phone notification shows no content, only "New message from …".',
+  'Ja, Ende-zu-Ende: Nachrichten, Fotos und Dateien, der Tour-Link und dein Standort werden auf deinem Handy verschlüsselt. Nur die Handys und Browser im Netzwerk können sie lesen, nicht der Server. Ein neues Handy kann ältere Nachrichten nicht lesen.': 'Yes, end-to-end: messages, photos and files, the tour link and your location are encrypted on your phone. Only the phones and browsers in the network can read them, not the server. A new phone cannot read older messages.',
   'Wie bekomme ich die neueste App?': 'How do I get the latest app?',
   'Die App sucht selbst nach Updates und zeigt oben einen Hinweis. Unter Einstellungen › Version kannst du auch selbst nachsehen.': 'The app checks for updates itself and shows a notice at the top. You can also check under Settings › Version.',
   'Geht das auch auf dem iPhone?': 'Does it work on iPhone?',
   'Ja, über die kostenlose App ntfy für die Meldungen und die Webseite deines Servers für Chat und Melden. Eine eigene iPhone-App gibt es noch nicht.': 'Yes, with the free ntfy app for notifications and your server\'s website for chat and check-ins. There is no dedicated iPhone app yet.',
+  '🔒 Auf diesem Handy nicht lesbar': '🔒 Not readable on this phone',
+  '🔒 Ende-zu-Ende verschlüsselt · alle im Netzwerk lesen mit': '🔒 End-to-end encrypted · everyone in the network can read',
+  '🔒 Ende-zu-Ende verschlüsselt': '🔒 End-to-end encrypted',
 };

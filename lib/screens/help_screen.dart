@@ -23,7 +23,7 @@ const helpFaq = <(String, String)>[
   ('Was bedeutet die Akku-Warnung?',
       'Fällt ein Android-Handy auf 15 % und lädt nicht, bekommen die Person selbst und alle aus ihren Netzwerken einmal eine Meldung. So weiß man, warum jemand vielleicht nicht erreichbar ist.'),
   ('Ist der Chat verschlüsselt?',
-      'Die Verbindung ist verschlüsselt (HTTPS), und Nachrichten und Dateien liegen verschlüsselt auf eurem eigenen Server. Die Meldung am Handy zeigt keinen Inhalt, nur „Neue Nachricht von …“.'),
+      'Ja, Ende-zu-Ende: Nachrichten, Fotos und Dateien, der Tour-Link und dein Standort werden auf deinem Handy verschlüsselt. Nur die Handys und Browser im Netzwerk können sie lesen, nicht der Server. Ein neues Handy kann ältere Nachrichten nicht lesen.'),
   ('Wie bekomme ich die neueste App?',
       'Die App sucht selbst nach Updates und zeigt oben einen Hinweis. Unter Einstellungen › Version kannst du auch selbst nachsehen.'),
   ('Geht das auch auf dem iPhone?',

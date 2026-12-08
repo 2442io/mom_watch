@@ -28,6 +28,23 @@ final class Web
             if ($n) self::back('/einrichtung?ok=' . rawurlencode('Willkommen in „' . $n['name'] . '“!'));
             self::back('/?ok=' . rawurlencode($n === null ? 'Diese Einladung gibt es nicht mehr.' : 'Einladung abgelehnt.'));
         }
+        // Ende-zu-Ende im Browser: Schlüssel melden und Schlüssel der Empfänger holen
+        if ($method === 'POST' && $path === '/e2e/key') {
+            $err = E2e::saveKey($me, (string) ($_POST['pub'] ?? ''), 'web', mb_substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? 'Browser'), 0, 80));
+            View::json($err === null ? ['ok' => true] : ['error' => $err], $err === null ? 200 : 400);
+            return;
+        }
+        if ($method === 'GET' && $path === '/e2e/keys') {
+            if (isset($_GET['chat'])) {
+                $chat = Chat::resolve((string) $_GET['chat'], $me);
+                if (!$chat) { View::json(['error' => 'Nicht gefunden'], 404); return; }
+                View::json(E2e::keysFor(E2e::chatMembers($chat, $me)));
+                return;
+            }
+            $ids = isset($_GET['networks']) && $_GET['networks'] !== '' ? explode(',', (string) $_GET['networks']) : Networks::ids($me['id']);
+            View::json(E2e::keysFor(E2e::networkMembers($me, $ids)));
+            return;
+        }
         // Neu über das SSO, aber noch in keinem Netzwerk: offene Einladungen oder Hinweis (und das eigene Handy)
         $nets = Networks::of($me['id']);
         $pending = Networks::pendingFor($me);
@@ -92,6 +109,13 @@ final class Web
             if ($method === 'POST') {
                 $up = $_FILES['file'] ?? null;
                 $file = null; $err = null;
+                if (isset($_POST['e2e_env'])) {
+                    // Ende-zu-Ende aus dem Browser: Umschlag und (optional) verschlüsselte Datei
+                    $b = $_FILES['blob'] ?? null;
+                    $blob = is_array($b) && ($b['error'] ?? 1) === UPLOAD_ERR_OK && is_uploaded_file($b['tmp_name']) ? (string) file_get_contents($b['tmp_name']) : null;
+                    $err = Chat::send($chat, $me, '', null, ['env' => (string) $_POST['e2e_env'], 'kind' => (string) ($_POST['e2e_kind'] ?? 'text'), 'blob' => $blob]);
+                    self::back('/nachrichten/' . $chat['key'] . ($err ? '?ok=' . rawurlencode($err) : '') . '#ende');
+                }
                 if (is_array($up) && ($up['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
                     if ($up['error'] === UPLOAD_ERR_OK && is_uploaded_file($up['tmp_name'])) $file = ['name' => (string) $up['name'], 'data' => (string) file_get_contents($up['tmp_name'])];
                     else $err = 'Die Datei ist zu groß oder kam nicht vollständig an (höchstens 10 MB).';
@@ -167,6 +191,7 @@ final class Web
         $c = Checkins::start($me, (string) ($_POST['activity'] ?? 'sonstiges'), 0, null, [
             'title' => $_POST['title'] ?? null, 'link' => $_POST['link'] ?? null, 'note' => $_POST['note'] ?? null,
             'starts_at' => $start, 'until' => $until, 'networks' => $chosen ?: array_column($nets, 'id'),
+            'secret' => ($_POST['secret'] ?? '') !== '' ? (string) $_POST['secret'] : null,
         ]);
         self::back('/m/' . $c['id'] . '?ok=' . rawurlencode('Gemeldet. Dein Netzwerk ist informiert.'));
     }

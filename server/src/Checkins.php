@@ -91,11 +91,13 @@ final class Checkins
         $nets = array_values(array_intersect($mine, array_map('strval', (array) ($opt['networks'] ?? $mine))));
         if (!$nets) $nets = $mine;
         $id = Db::id();
-        Db::insert('checkins', [
+        $row = [
             'id' => $id, 'member_id' => $member['id'], 'activity' => $activity, 'duration_min' => intdiv($until - $start, 60),
             'status' => 'active', 'started_at' => $start, 'deadline' => $until, 'updated_at' => $now, 'created_at' => $now,
             'title' => self::text($opt['title'] ?? null, 80), 'link' => self::url($opt['link'] ?? null), 'note' => self::text($opt['note'] ?? null, 300),
-        ] + self::locFields($loc));
+        ] + self::locFields($loc);
+        // Ende-zu-Ende ersetzt Klartext-Link und -Standort
+        Db::insert('checkins', array_merge($row, self::secretFields($opt['secret'] ?? null, !empty($opt['secret_loc']))));
         foreach ($nets as $n) Db::insert('checkin_networks', ['checkin_id' => $id, 'network_id' => $n]);
         self::event($id, $member['id'], 'start');
         $after = self::load($id);
@@ -129,28 +131,32 @@ final class Checkins
         return self::change($c, ['status' => 'done', 'ended_at' => time(), 'end_kind' => 'cancel', 'end_reason' => $reason], null, $reason);
     }
 
-    public static function location(array $c, array $loc): array
+    public static function location(array $c, array $loc, ?string $secret = null): array
     {
-        $f = self::locFields($loc);
+        $f = $secret !== null ? self::secretFields($secret, true) : self::locFields($loc);
         if (!$f) return $c;
         Db::update('checkins', $f + ['updated_at' => time()], 'id = ?', [$c['id']]);
         return self::load($c['id']);
     }
 
-    public static function sos(array $member, string $reason, ?array $loc = null): array
+    public static function sos(array $member, string $reason, ?array $loc = null, ?string $secret = null): array
     {
         $reason = mb_substr(trim($reason) ?: 'Hilfe-Knopf', 0, 80);
         $open = self::openFor($member['id']);
+        $where = $secret !== null && E2e::valid($secret, 4096) ? self::secretFields($secret, true) : self::locFields($loc);
         if ($open) {
-            if ($open['status'] === 'sos') return self::location($open, $loc ?? []);
-            return self::change($open, ['status' => 'sos', 'sos_at' => time(), 'sos_reason' => $reason, 'reescalated' => 0] + self::locFields($loc));
+            if ($open['status'] === 'sos') {
+                if ($where) Db::update('checkins', $where + ['updated_at' => time()], 'id = ?', [$open['id']]);
+                return self::load($open['id']);
+            }
+            return self::change($open, ['status' => 'sos', 'sos_at' => time(), 'sos_reason' => $reason, 'reescalated' => 0] + $where);
         }
         $now = time();
         $id = Db::id();
         Db::insert('checkins', [
             'id' => $id, 'member_id' => $member['id'], 'activity' => 'sonstiges', 'duration_min' => 0, 'status' => 'sos',
             'started_at' => $now, 'deadline' => $now, 'sos_at' => $now, 'sos_reason' => $reason, 'updated_at' => $now, 'created_at' => $now,
-        ] + self::locFields($loc));
+        ] + $where);
         // Notruf geht an alle eigenen Netzwerke
         foreach (Networks::ids($member['id']) as $n) Db::insert('checkin_networks', ['checkin_id' => $id, 'network_id' => $n]);
         $after = self::load($id);
@@ -274,6 +280,16 @@ final class Checkins
             if ($msg['to'] === 'kidsUnacked' && in_array($kid['id'], $acked, true)) continue;
             Notify::send($kid, $msg, $c);
         }
+    }
+
+    /**
+     * Ende-zu-Ende: Tour-Link und Standort stecken verschlüsselt in „secret“. Klartext-Felder werden dann geleert.
+     * $hasLoc: der Umschlag enthält einen Standort (dann gilt loc_at = jetzt).
+     */
+    private static function secretFields(mixed $secret, bool $hasLoc): array
+    {
+        if (!is_string($secret) || !E2e::valid($secret, 4096)) return [];
+        return ['secret' => E2e::normalize($secret), 'link' => null, 'lat' => null, 'lng' => null, 'acc' => null] + ($hasLoc ? ['loc_at' => time()] : []);
     }
 
     private static function locFields(?array $loc): array

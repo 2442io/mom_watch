@@ -53,7 +53,7 @@ final class Db
     public static function t(string $sql): string
     {
         $px = self::prefix();
-        return (string) preg_replace_callback('/\{([a-z_]+)\}/', static fn($m) => '`' . $px . $m[1] . '`', $sql);
+        return (string) preg_replace_callback('/\{([a-z][a-z0-9_]*)\}/', static fn($m) => '`' . $px . $m[1] . '`', $sql);
     }
 
     public static function run(string $sql, array $params = []): PDOStatement

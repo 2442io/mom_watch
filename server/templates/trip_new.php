@@ -9,7 +9,7 @@ $round = (int) (ceil(time() / 900) * 900);
 <p class="lead">Dein Netzwerk bekommt eine Meldung und bestätigt. 15 Minuten vor Ende erinnern wir dich.</p>
 <?php if ($error): ?><div class="toast" style="background:var(--warn-soft);color:var(--warn)"><?= V::icon('alert') ?><span>Bitte eine Rückkehrzeit nach dem Start wählen.</span></div><?php endif; ?>
 
-<?= V::form('/unterwegs', $me) ?>
+<?= V::form('/unterwegs', $me, ' data-e2e-trip') ?><input type="hidden" name="secret" value="">
 <section class="card">
   <h2>Was?</h2>
   <div class="acts">
@@ -18,7 +18,7 @@ $round = (int) (ceil(time() / 900) * 900);
     <?php endforeach; ?>
   </div>
   <label>Titel <span class="hint">optional, z. B. „Hochschwab über die Häuselalm“</span><input name="title" maxlength="80"></label>
-  <label>Link zur Tour <span class="hint">optional, z. B. Komoot, Outdooractive, Google Maps</span><input name="link" type="url" inputmode="url" placeholder="https://…" maxlength="500"></label>
+  <label>Link zur Tour <span class="hint">optional, z. B. Komoot, Outdooractive, Google Maps · 🔒 nur dein Netzwerk kann ihn lesen</span><input name="link" type="url" inputmode="url" placeholder="https://…" maxlength="500"></label>
 </section>
 
 <section class="card">

@@ -1,0 +1,12 @@
+{
+    "seed": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=",
+    "pub": "E75P6uryBMf9M1j8nAByGIHRdCeBKCJ+xnTzf3\/pe20=",
+    "env": "{\"v\":1,\"n\":\"uDiDfuBiF\\\/HFp+OH\",\"c\":\"89iq5B3uQalakK9gQxojIBxyktTmDkxeaBPPelgtubhMYBcJ1Z1vKWMZ\",\"k\":[{\"p\":\"E75P6uryBMf9M1j8nAByGIHRdCeBKCJ+xnTzf3\\\/pe20=\",\"e\":\"Qh25cpgWuBvdtNcDMbjJbZXhvlfBbE9WcoyybeRoITE=\",\"n\":\"DemzB+zslrlwhFMN\",\"w\":\"uU5NPOMjBNjf5GFBiOaUTyqGuOKCfvMsRVTBvE5ouzIndJyuDG7I1qhZSDU9xuQt\"},{\"p\":\"eNQwCZEW5eF8pcWThYg6Z0HAKBSiULIO3TmZBr4+bnM=\",\"e\":\"BM+aU9\\\/OOLWGwqdWNnQwddgO3pDa3b4CTndqMVWxH0g=\",\"n\":\"UgQfgrrn6E6Z81Te\",\"w\":\"MqTeqXi7YI4ATFmTLMPGNm4c67zNbmDaR99TayIfNn3z9wV5rGpKJquTfwxsqvML\"}]}",
+    "file": {
+        "blob": "lf0JztnwxppXxL\/KMWha3\/DlhjE=",
+        "key": "zVAk6tJzs\/621YlJBdDo0SK9NYTfOECDx+YiNdDoyfI=",
+        "nonce": "sLJSoiVuahbqe\/lU"
+    },
+    "php_sk": "sr\/ykUmDYNB6kikxEmRnOM9gVy2DL+6c8pAc9upVtgQ=",
+    "php_pub": "eNQwCZEW5eF8pcWThYg6Z0HAKBSiULIO3TmZBr4+bnM="
+}

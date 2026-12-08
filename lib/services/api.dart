@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'battery_service.dart';
+import 'e2e.dart';
 import 'location_service.dart';
 import 'models.dart';
 import 'i18n.dart';
@@ -128,15 +129,68 @@ class Api {
     await _store(r);
   }
 
-  AppState _state(Map<String, dynamic> j) {
-    last = AppState.fromJson(j);
-    role = last!.role;
+  Future<AppState> _state(Map<String, dynamic> j) async {
+    final st = AppState.fromJson(j);
+    // Ende-zu-Ende: Link und Standort der Meldungen auf diesem Handy entschlüsseln
+    for (final c in [if (st.checkin != null) st.checkin!, ...st.open, ...st.recent]) {
+      if (c.secret != null && mock == null) c.applySecret(await E2e.openJson(c.secret));
+    }
+    last = st;
+    role = st.role;
     if (j['chat_unread'] is num) chatUnread.value = (j['chat_unread'] as num).toInt();
-    return last!;
+    return st;
+  }
+
+  // ── Ende-zu-Ende ──
+  bool _e2eRegistered = false;
+  final _keyCache = <String, (DateTime, List<String>)>{};
+
+  /// Eigenen öffentlichen Schlüssel beim Server melden (einmal pro Start).
+  Future<void> e2eRegister() async {
+    if (_e2eRegistered || mock != null || !paired) return;
+    try {
+      final pub = await E2e.ensure();
+      await _call('POST', '/e2e/key', {'pub': pub, 'label': 'Android'});
+      _e2eRegistered = true;
+    } catch (e) {
+      debugPrint('E2E-Schlüssel nicht gemeldet: $e');
+    }
+  }
+
+  /// Öffentliche Schlüssel der Empfänger (chat=…, networks=…, checkin=…). Null: Server kennt kein Ende-zu-Ende.
+  Future<List<String>?> e2eKeys(String query, {String? chat}) async {
+    final ck = chat ?? query;
+    final hit = _keyCache[ck];
+    if (hit != null && DateTime.now().difference(hit.$1).inMinutes < 2) return hit.$2;
+    await e2eRegister();
+    try {
+      final r = await _call('GET', chat != null ? '/chats/$chat/keys' : '/e2e/keys?$query');
+      final keys = [for (final k in (r['keys'] as List? ?? [])) '${(k as Map)['pub']}'];
+      final me = E2e.publicKey;
+      if (me != null && !keys.contains(me)) keys.add(me);
+      _keyCache[ck] = (DateTime.now(), keys);
+      return keys;
+    } on ApiException catch (e) {
+      if (e.status == 404) return null; // älterer Server
+      rethrow;
+    }
+  }
+
+  /// Link und/oder Standort als Umschlag für die Empfänger. Null: unverschlüsselt senden (älterer Server).
+  Future<Map<String, dynamic>?> _secret(String query, {String link = '', Map<String, dynamic> loc = const {}}) async {
+    if (link.isEmpty && loc.isEmpty) return {};
+    final keys = await e2eKeys(query);
+    if (keys == null) return null;
+    final normalized = link.isEmpty || RegExp(r'^https?://', caseSensitive: false).hasMatch(link) ? link : 'https://$link';
+    return {
+      'secret': await E2e.sealJson({if (normalized.isNotEmpty) 'link': normalized, ...loc}, keys),
+      'secret_loc': loc.isNotEmpty,
+    };
   }
 
   Future<AppState> state() async {
-    final s = _state(await _call('GET', '/state'));
+    e2eRegister();
+    final s = await _state(await _call('GET', '/state'));
     reportBattery(); // nebenbei, Fehler egal
     return s;
   }
@@ -158,13 +212,17 @@ class Api {
   }
 
   // ── Mama ──
-  Future<AppState> start(String activity, int minutes) async =>
-      _state(await _call('POST', '/checkins',
-          {'activity': activity, 'minutes': minutes, ...await _loc()}));
+  Future<AppState> start(String activity, int minutes) async {
+    final loc = await _loc();
+    final sec = await _secret('', loc: loc);
+    return _state(await _call('POST', '/checkins', {'activity': activity, 'minutes': minutes, ...(sec ?? loc)}));
+  }
 
-  Future<AppState> extend(String id, int minutes, [String reason = '']) async =>
-      _state(await _call('POST', '/checkins/$id/extend',
-          {'minutes': minutes, 'reason': reason, ...await _loc()}));
+  Future<AppState> extend(String id, int minutes, [String reason = '']) async {
+    final s = await _state(await _call('POST', '/checkins/$id/extend', {'minutes': minutes, 'reason': reason}));
+    sendLocation(id); // Standort verschlüsselt hinterher
+    return s;
+  }
 
   /// Unterwegs melden (alle): Tour-Link, Zeitfenster, Netzwerke.
   Future<AppState> startTrip({
@@ -175,18 +233,21 @@ class Api {
     String link = '',
     String note = '',
     List<String>? networks,
-  }) async =>
-      _state(await _call('POST', '/checkins', {
-        'activity': activity,
-        'until': until.millisecondsSinceEpoch ~/ 1000,
-        if (startsAt != null) 'starts_at': startsAt.millisecondsSinceEpoch ~/ 1000,
-        'minutes': until.difference(startsAt ?? DateTime.now()).inMinutes,
-        'title': title,
-        'link': link,
-        'note': note,
-        if (networks != null) 'networks': networks,
-        ...await _loc(),
-      }));
+  }) async {
+    final loc = await _loc();
+    final sec = await _secret(networks != null ? 'networks=${networks.join(',')}' : '', link: link.trim(), loc: loc);
+    return _state(await _call('POST', '/checkins', {
+      'activity': activity,
+      'until': until.millisecondsSinceEpoch ~/ 1000,
+      if (startsAt != null) 'starts_at': startsAt.millisecondsSinceEpoch ~/ 1000,
+      'minutes': until.difference(startsAt ?? DateTime.now()).inMinutes,
+      'title': title,
+      'note': note,
+      if (networks != null) 'networks': networks,
+      // Ende-zu-Ende: Link und Standort nur im Umschlag; älterer Server: wie bisher
+      ...(sec ?? {'link': link, ...loc}),
+    }));
+  }
 
   Future<AppState> cancel(String id, String reason) async =>
       _state(await _call('POST', '/checkins/$id/cancel', {'reason': reason}));
@@ -197,11 +258,19 @@ class Api {
   Future<void> sendLocation(String id) async {
     final l = await _loc();
     if (l.isEmpty) return;
-    await _call('POST', '/checkins/$id/location', l);
+    final sec = await _secret('checkin=$id', loc: l);
+    await _call('POST', '/checkins/$id/location', sec ?? l);
   }
 
-  Future<AppState> sos(String reason) async =>
-      _state(await _call('POST', '/sos', {'reason': reason, ...await _loc()}));
+  /// Notruf: Standort verschlüsselt; klappt das nicht (kein Netz zum Schlüsselholen), lieber unverschlüsselt als gar nicht.
+  Future<AppState> sos(String reason) async {
+    final loc = await _loc();
+    Map<String, dynamic>? sec;
+    try {
+      sec = await _secret('', loc: loc);
+    } catch (_) {}
+    return _state(await _call('POST', '/sos', {'reason': reason, ...(sec ?? loc)}));
+  }
 
   // ── Kinder ──
   Future<AppState> ack(String id) async =>
@@ -245,26 +314,87 @@ class Api {
     return list;
   }
 
-  Future<List<ChatMessage>> chat(String key, {int after = 0, String? send, String? fileName, List<int>? fileBytes}) async {
-    final r = send != null || fileBytes != null
-        ? await _call('POST', '/chats/$key', {
-            'text': send ?? '',
-            if (fileBytes != null) 'file': {'name': fileName ?? 'datei', 'data': base64Encode(fileBytes)},
-          }, Duration(seconds: fileBytes != null ? 120 : 20))
-        : await _call('GET', '/chats/$key?after=$after');
-    return ((r['messages'] as List?) ?? [])
-        .map((e) => ChatMessage.fromJson(e as Map<String, dynamic>))
-        .toList();
+  Future<List<ChatMessage>> chat(String key, {int after = 0, String? send, String? fileName, List<int>? fileBytes, String? mime}) async {
+    Map<String, dynamic> r;
+    if (send != null || fileBytes != null) {
+      final keys = mock == null ? await e2eKeys('', chat: key) : null;
+      if (keys != null) {
+        // Ende-zu-Ende: Text und Dateischlüssel im Umschlag, Datei als Geheimtext
+        final msg = <String, dynamic>{'text': send ?? ''};
+        String kind = 'text';
+        String? blob;
+        if (fileBytes != null) {
+          final f = await E2e.sealFile(fileBytes);
+          final m = mime ?? _mimeOf(fileName ?? '');
+          kind = m.startsWith('image/') ? 'image' : 'file';
+          msg['file'] = {'name': fileName ?? 'datei', 'mime': m, 'size': fileBytes.length, 'key': f.key, 'nonce': f.nonce};
+          blob = base64Encode(f.blob);
+        }
+        r = await _call('POST', '/chats/$key', {
+          'e2e': {'env': await E2e.sealJson(msg, keys), 'kind': kind, if (blob != null) 'blob': blob},
+        }, Duration(seconds: fileBytes != null ? 120 : 20));
+      } else {
+        r = await _call('POST', '/chats/$key', {
+          'text': send ?? '',
+          if (fileBytes != null) 'file': {'name': fileName ?? 'datei', 'data': base64Encode(fileBytes)},
+        }, Duration(seconds: fileBytes != null ? 120 : 20));
+      }
+    } else {
+      r = await _call('GET', '/chats/$key?after=$after');
+    }
+    final list = ((r['messages'] as List?) ?? []).map((e) => ChatMessage.fromJson(e as Map<String, dynamic>)).toList();
+    for (final m in list) {
+      if (m.e2e == null) continue;
+      final j = await E2e.openJson(m.e2e);
+      if (j == null) {
+        m.locked = true;
+        m.text = tr('🔒 Auf diesem Handy nicht lesbar');
+        continue;
+      }
+      m.text = '${j['text'] ?? ''}';
+      final f = j['file'];
+      if (f is Map && m.file != null) {
+        m.file!
+          ..name = '${f['name'] ?? 'datei'}'
+          ..mime = '${f['mime'] ?? 'application/octet-stream'}'
+          ..size = (f['size'] as num?)?.toInt() ?? m.file!.size
+          ..image = RegExp(r'^image/(jpeg|png|gif|webp)$').hasMatch('${f['mime']}')
+          ..key = '${f['key']}'
+          ..nonce = '${f['nonce']}';
+      }
+    }
+    return list;
+  }
+
+  static String _mimeOf(String name) {
+    final n = name.toLowerCase();
+    if (n.endsWith('.jpg') || n.endsWith('.jpeg')) return 'image/jpeg';
+    if (n.endsWith('.png')) return 'image/png';
+    if (n.endsWith('.webp')) return 'image/webp';
+    if (n.endsWith('.gif')) return 'image/gif';
+    if (n.endsWith('.pdf')) return 'application/pdf';
+    return 'application/octet-stream';
   }
 
   /// Bild/Datei einer Nachricht (mit Anmeldung, für Image.network und zum Herunterladen).
   Uri chatFileUrl(String key, String id) => _u('/chats/$key/file/$id');
   Map<String, String> get authHeaders => {if (token != null) 'Authorization': 'Bearer $token'};
 
-  Future<List<int>> chatFile(String key, String id) async {
+  final _fileCache = <String, List<int>>{};
+
+  /// Datei einer Nachricht laden (bei Ende-zu-Ende gleich entschlüsselt).
+  Future<List<int>> chatFile(String key, ChatFile f) async {
+    final hit = _fileCache[f.id];
+    if (hit != null) return hit;
     try {
-      final r = await http.get(chatFileUrl(key, id), headers: authHeaders).timeout(const Duration(seconds: 120));
-      if (r.statusCode == 200) return r.bodyBytes;
+      final r = await http.get(chatFileUrl(key, f.id), headers: authHeaders).timeout(const Duration(seconds: 120));
+      if (r.statusCode == 200) {
+        final data = f.key != null ? await E2e.openFile(r.bodyBytes, f.key!, f.nonce!) : r.bodyBytes;
+        if (data != null) {
+          if (data.length < 3 * 1024 * 1024) _fileCache[f.id] = data;
+          return data;
+        }
+      }
     } catch (_) {}
     throw ApiException(tr('Die Datei konnte nicht geladen werden.'), 0);
   }

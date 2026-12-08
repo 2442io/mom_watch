@@ -21,6 +21,10 @@ $tab ??= '';
 <link rel="icon" href="<?= V::url('/assets/icon.svg') ?>" type="image/svg+xml">
 <link rel="apple-touch-icon" href="<?= V::url('/assets/icon-192.png') ?>">
 <link rel="stylesheet" href="<?= V::url('/assets/app.css') ?>?v=<?= V::e(MW_VERSION . MW_RELEASE) ?>">
+<?php if (!empty($me['id']) && ($me['role'] ?? '') === 'kind'): ?>
+<meta name="mw-e2e" content="<?= V::e(json_encode(['base' => \MomWatch\Config::appUrl(), 'csrf' => \MomWatch\Auth::csrf($me), 'me' => $me['id']])) ?>">
+<script src="<?= V::url('/assets/e2e.js') ?>?v=<?= V::e(MW_VERSION . MW_RELEASE) ?>" defer></script>
+<?php endif; ?>
 </head>
 <body class="<?= $tabs ? 'has-tabs' : '' ?>">
 <header class="top">

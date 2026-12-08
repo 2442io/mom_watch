@@ -69,6 +69,8 @@ final class Notify
             $map = Logic::mapsUrl($checkin);
             if ($map) $actions[] = ['action' => 'view', 'label' => 'Karte', 'url' => $map];
             if (!empty($checkin['link'])) $actions[] = ['action' => 'view', 'label' => 'Tour', 'url' => $checkin['link']];
+            // Ende-zu-Ende: Standort und Tour nur auf der Seite der Meldung (dort entschlüsselt der Browser)
+            if (!$map && !empty($checkin['secret'])) $actions[] = ['action' => 'view', 'label' => '📍 Standort ansehen', 'url' => Config::appUrl() . '/m/' . $cid];
         }
         if (!empty($msg['chat'])) $actions[] = ['action' => 'view', 'label' => 'Antworten', 'url' => Config::appUrl() . '/nachrichten/' . $msg['chat']];
         if (count($actions) < 3) $actions[] = ['action' => 'view', 'label' => 'App öffnen', 'url' => Config::appUrl() . ($checkin ? '/m/' . $checkin['id'] : '/')];

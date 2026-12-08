@@ -76,7 +76,7 @@ Danach schaut der Timer höchstens einmal pro Stunde nach dem neuesten Release (
 
 ### Sicherung
 
-Chat-Nachrichten und -Dateien liegen verschlüsselt. Der Schlüssel ist `vault.key` im Datenordner des Kanals (hinter der Weiche `shared/<kanal>/storage/`). Sichere ihn zusammen mit der Datenbank, sonst sind die Nachrichten nach einer Wiederherstellung nicht mehr lesbar.
+Chat, Tour-Links und Standorte sind Ende-zu-Ende verschlüsselt (Schlüssel nur auf den Handys und in den Browsern, Tabelle `e2e_keys` enthält nur öffentliche Schlüssel). Ältere Chat-Nachrichten und -Dateien liegen zusätzlich verschlüsselt. Der Schlüssel ist `vault.key` im Datenordner des Kanals (hinter der Weiche `shared/<kanal>/storage/`). Sichere ihn zusammen mit der Datenbank, sonst sind die Nachrichten nach einer Wiederherstellung nicht mehr lesbar.
 
 ### 1. Server mit Weiche (easyname)
 

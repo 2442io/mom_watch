@@ -13,7 +13,7 @@ $faq = [
     [V::t('Braucht Mama ein Konto?'), V::t('Nein. Du fügst sie im Netzwerk hinzu und tippst den sechsstelligen Code in ihr Handy. Sie sieht dann nur zwei große Knöpfe: „Ich gehe weg“ und „Bin zurück“.')],
     [V::t('Was passiert, wenn ich kein Netz habe?'), V::t('Dann meldest du dich zurück, sobald du wieder Empfang hast. Reicht die Zeit nicht, verlängerst du kurz vorher. Der Alarm kommt erst nach dem Countdown, wenn wirklich keine Rückmeldung da ist.')],
     [V::t('Sieht mein Netzwerk, wo ich gerade bin?'), V::t('Nein. Mom Watch verfolgt dich nicht. Dein Netzwerk sieht nur, was du selbst angibst, zum Beispiel einen Link zur Wandertour.')],
-    [V::t('Ist der Chat sicher?'), V::t('Die Verbindung ist verschlüsselt, und Nachrichten, Fotos und Dateien liegen verschlüsselt auf dem eigenen Server. Die Benachrichtigung am Handy zeigt keinen Inhalt, nur von wem die Nachricht ist.')],
+    [V::t('Ist der Chat sicher?'), V::t('Ja, Ende-zu-Ende verschlüsselt: Nachrichten, Fotos, Dateien, Tour-Links und Standorte können nur die Handys und Browser im Netzwerk lesen, nicht der Server. Die Benachrichtigung am Handy zeigt keinen Inhalt.')],
     [V::t('Wie kommen neue Versionen aufs Handy?'), V::t('Die App sucht selbst nach Updates und installiert sie mit einem Tipp. Der Server holt sich neue App-Versionen automatisch.')],
     [V::t('Kann ich in mehreren Netzwerken sein?'), V::t('Ja, zum Beispiel Familie, Freunde und die Wandergruppe. Bei jeder Meldung wählst du, wer Bescheid bekommt.')],
 ];
@@ -170,7 +170,7 @@ $faq = [
       <li><?= V::e(V::t('Ein Chat pro Netzwerk und direkte Nachrichten an einzelne Personen.')) ?></li>
       <li><?= V::e(V::t('Fotos aufnehmen oder aus der Galerie, Dateien wie die Tourenbeschreibung als PDF.')) ?></li>
       <li><?= V::e(V::t('Smileys mit einem Tipp, nur Smileys werden groß gezeigt.')) ?></li>
-      <li><?= V::e(V::t('Verschlüsselt gespeichert, Benachrichtigungen ohne Inhalt.')) ?></li>
+      <li><?= V::e(V::t('Ende-zu-Ende verschlüsselt, Benachrichtigungen ohne Inhalt.')) ?></li>
     </ul>
   </div>
   <div class="f-art" aria-hidden="true">

@@ -1,7 +1,7 @@
 name: mom_watch
 description: "Check-in & Notfall-App für die Familie"
 publish_to: 'none'
-version: 0.17.0+1
+version: 0.18.0+1
 
 environment:
   sdk: ^3.8.0
@@ -24,6 +24,8 @@ dependencies:
   file_picker: ^13.5.0
   workmanager: ^0.10.10
   battery_plus: ^7.1.2
+  cryptography: ^2.9.0
+  flutter_secure_storage: ^11.2.0
 
 dev_dependencies:
   flutter_test:

@@ -236,7 +236,7 @@ class _ChatScreenState extends State<ChatScreen> {
     final m = ScaffoldMessenger.of(context);
     m.showSnackBar(SnackBar(content: Text(tr('Wird geladen …')), duration: const Duration(seconds: 1)));
     try {
-      final bytes = await Api.instance.chatFile(widget.chat.key, f.id);
+      final bytes = await Api.instance.chatFile(widget.chat.key, f);
       await SharePlus.instance.share(ShareParams(files: [XFile.fromData(Uint8List.fromList(bytes), name: f.name, mimeType: f.mime)], fileNameOverrides: [f.name]));
     } catch (e) {
       m.showSnackBar(SnackBar(content: Text('$e')));
@@ -254,15 +254,7 @@ class _ChatScreenState extends State<ChatScreen> {
             borderRadius: BorderRadius.circular(12),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxHeight: 280, minWidth: 120, minHeight: 80),
-              child: Image.network(
-                Api.instance.chatFileUrl(widget.chat.key, f.id).toString(),
-                headers: Api.instance.authHeaders,
-                fit: BoxFit.cover,
-                loadingBuilder: (c, child, p) => p == null
-                    ? child
-                    : const SizedBox(width: 200, height: 150, child: Center(child: CircularProgressIndicator(strokeWidth: 2))),
-                errorBuilder: (c, e, st) => SizedBox(width: 200, height: 80, child: Center(child: Icon(Icons.broken_image_outlined, color: cs.onSurfaceVariant))),
-              ),
+              child: _ChatImage(chat: widget.chat.key, file: f, fit: BoxFit.cover, error: cs.onSurfaceVariant),
             ),
           ),
         ),
@@ -328,7 +320,7 @@ class _ChatScreenState extends State<ChatScreen> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (!m.mine && widget.chat.isNetwork)
               Text(m.from, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: cs.primary)),
-            if (m.file != null) Padding(padding: const EdgeInsets.only(top: 2, bottom: 4), child: _fileView(m, cs)),
+            if (m.file != null && !m.locked) Padding(padding: const EdgeInsets.only(top: 2, bottom: 4), child: _fileView(m, cs)),
             if (m.text.isNotEmpty)
               SelectableText(m.text,
                   style: TextStyle(fontSize: m.bigEmoji ? 38 : 16, height: m.bigEmoji ? 1.2 : null, color: m.mine ? cs.onPrimary : cs.onSurface)),
@@ -345,7 +337,10 @@ class _ChatScreenState extends State<ChatScreen> {
       appBar: AppBar(
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(widget.chat.name),
-          if (widget.chat.isNetwork) Text(tr('Alle im Netzwerk lesen mit.'), style: const TextStyle(fontSize: 12)),
+          Text(
+            widget.chat.isNetwork ? tr('🔒 Ende-zu-Ende verschlüsselt · alle im Netzwerk lesen mit') : tr('🔒 Ende-zu-Ende verschlüsselt'),
+            style: const TextStyle(fontSize: 12),
+          ),
         ]),
       ),
       body: Column(children: [
@@ -429,7 +424,7 @@ class _ImageView extends StatelessWidget {
               tooltip: tr('Teilen oder speichern'),
               icon: const Icon(Icons.ios_share_rounded),
               onPressed: () async {
-                final bytes = await Api.instance.chatFile(chat, file.id);
+                final bytes = await Api.instance.chatFile(chat, file);
                 await SharePlus.instance.share(ShareParams(files: [XFile.fromData(Uint8List.fromList(bytes), name: file.name, mimeType: file.mime)], fileNameOverrides: [file.name]));
               },
             ),
@@ -440,9 +435,36 @@ class _ImageView extends StatelessWidget {
             maxScale: 5,
             child: Hero(
               tag: 'chatimg-${file.id}',
-              child: Image.network(Api.instance.chatFileUrl(chat, file.id).toString(), headers: Api.instance.authHeaders),
+              child: _ChatImage(chat: chat, file: file, error: Colors.white54),
             ),
           ),
         ),
+      );
+}
+
+/// Bild einer Nachricht: über die App geladen (bei Ende-zu-Ende entschlüsselt), im Speicher gehalten.
+class _ChatImage extends StatefulWidget {
+  final String chat;
+  final ChatFile file;
+  final BoxFit? fit;
+  final Color error;
+  const _ChatImage({required this.chat, required this.file, this.fit, required this.error});
+
+  @override
+  State<_ChatImage> createState() => _ChatImageState();
+}
+
+class _ChatImageState extends State<_ChatImage> {
+  late final Future<List<int>> _bytes = Api.instance.chatFile(widget.chat, widget.file);
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<int>>(
+        future: _bytes,
+        builder: (c, s) {
+          if (s.hasError) return SizedBox(width: 200, height: 80, child: Center(child: Icon(Icons.broken_image_outlined, color: widget.error)));
+          if (!s.hasData) return const SizedBox(width: 200, height: 150, child: Center(child: CircularProgressIndicator(strokeWidth: 2)));
+          return Image.memory(Uint8List.fromList(s.data!), fit: widget.fit, gaplessPlayback: true,
+              errorBuilder: (c, e, st) => SizedBox(width: 200, height: 80, child: Center(child: Icon(Icons.broken_image_outlined, color: widget.error))));
+        },
       );
 }

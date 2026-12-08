@@ -68,6 +68,9 @@ final class Logic
     public static function locationText(array $c): string
     {
         $url = self::mapsUrl($c);
+        if (!$url && !empty($c['secret']) && !empty($c['loc_at'])) {
+            return 'Standort von ' . self::hhmm((int) $c['loc_at']) . ' ist verschlüsselt: in der App oder über „Standort ansehen“ öffnen.';
+        }
         if (!$url) return 'Kein Standort verfügbar.';
         return 'Standort' . (!empty($c['loc_at']) ? ' von ' . self::hhmm((int) $c['loc_at']) : '') . ': ' . $url;
     }
@@ -140,7 +143,7 @@ final class Logic
                 $planned = (int) $after['started_at'] > (int) ($after['created_at'] ?? 0 ?: $after['started_at']) + 120;
                 $out[] = self::msg('kids', 'checkin', 4, false, "{$a['emoji']} $name: {$a['label']}",
                     ($planned ? 'Geplant ' . self::window($after) . '. ' : 'Zurück bis ca. ' . self::hhmm($deadline) . '. ')
-                    . (!empty($after['link']) ? $after['link'] . ' ' : '') . 'Bitte mit „Gesehen“ bestätigen.');
+                    . (!empty($after['link']) ? $after['link'] . ' ' : (!empty($after['secret']) ? 'Details (verschlüsselt) in der App. ' : '')) . 'Bitte mit „Gesehen“ bestätigen.');
             } elseif ($now === 'active' && $wasAlarm) {
                 $out[] = self::msg('kids', 'extended', $prev === 'due' ? 2 : 4, false,
                     $prev === 'due' ? "⏱ $name hat verlängert" : "✅ Entwarnung: $name hat sich gemeldet",

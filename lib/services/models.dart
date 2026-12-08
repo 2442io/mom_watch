@@ -142,10 +142,11 @@ class Checkin {
   final String? handledBy;
   final String? handledById;
   final List<Ack> acks;
-  final String? mapUrl;
+  String? mapUrl; // bei Ende-zu-Ende erst nach dem Entschlüsseln gesetzt
   final DateTime? locAt;
   final String title;
-  final String? link;
+  String? link;
+  final String? secret; // Ende-zu-Ende: Umschlag mit Link und Standort
   final String? note;
   final String travelerId;
   final List<String> networks;
@@ -171,6 +172,7 @@ class Checkin {
     this.locAt,
     this.title = '',
     this.link,
+    this.secret,
     this.note,
     this.travelerId = '',
     this.networks = const [],
@@ -183,6 +185,15 @@ class Checkin {
   bool get isPlanned => startedAt.isAfter(DateTime.now());
 
   bool get isOpen => status != 'done';
+
+  /// Ende-zu-Ende: Link und Standort aus dem Umschlag übernehmen.
+  void applySecret(Map<String, dynamic>? s) {
+    if (s == null) return;
+    final l = s['link'];
+    if (l is String && RegExp(r'^https?://', caseSensitive: false).hasMatch(l)) link = l;
+    final lat = s['lat'], lng = s['lng'];
+    if (lat is num && lng is num) mapUrl = 'https://www.google.com/maps/search/?api=1&query=$lat,$lng';
+  }
   bool get isAlarm =>
       status == 'due' || status == 'escalated' || status == 'sos';
 
@@ -206,6 +217,7 @@ class Checkin {
         locAt: j['loc_at'] == null ? null : _ts(j['loc_at']),
         title: j['title'] as String? ?? '',
         link: j['link'] as String?,
+        secret: j['secret'] as String?,
         note: j['note'] as String?,
         travelerId: j['traveler_id'] as String? ?? '',
         networks: ((j['networks'] as List?) ?? []).map((e) => '$e').toList(),
@@ -259,10 +271,11 @@ class ChatInfo {
 /// Bild oder Datei an einer Chat-Nachricht (liegt auf dem Server, Abruf nur mit Anmeldung).
 class ChatFile {
   final String id; // = Nachrichten-ID
-  final String name;
-  final String mime;
-  final int size;
-  final bool image;
+  String name;
+  String mime;
+  int size;
+  bool image;
+  String? key, nonce; // Ende-zu-Ende: Schlüssel der Datei (aus dem Umschlag)
   ChatFile(this.id, this.name, this.mime, this.size, this.image);
 
   factory ChatFile.fromJson(Map<String, dynamic> j) => ChatFile(
@@ -282,10 +295,12 @@ class ChatMessage {
   final String id;
   final String from;
   final bool mine;
-  final String text;
+  String text;
   final int at;
   final ChatFile? file;
-  ChatMessage(this.id, this.from, this.mine, this.text, this.at, [this.file]);
+  final String? e2e; // Umschlag (Ende-zu-Ende)
+  bool locked = false; // Umschlag nicht für dieses Handy
+  ChatMessage(this.id, this.from, this.mine, this.text, this.at, [this.file, this.e2e]);
 
   factory ChatMessage.fromJson(Map<String, dynamic> j) => ChatMessage(
         j['id'] as String? ?? '',
@@ -294,6 +309,7 @@ class ChatMessage {
         j['text'] as String? ?? '',
         (j['at'] as num?)?.toInt() ?? 0,
         j['file'] is Map ? ChatFile.fromJson((j['file'] as Map).cast<String, dynamic>()) : null,
+        j['e2e'] as String?,
       );
 
   static final _emojiOnly = RegExp(r'^(?:\p{Extended_Pictographic}|\u{FE0F}|\u{200D}|\p{Emoji_Modifier}|\s){1,8}$', unicode: true);

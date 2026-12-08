@@ -79,9 +79,10 @@ final class Chat
                 ORDER BY g.created_at DESC, g.id DESC LIMIT ' . $limit, [$me['id'], $chat['id'], $chat['id'], $me['id'], $after]);
         self::markRead($chat['key'], $me);
         return array_map(static fn($r) => ['id' => $r['id'], 'from' => (string) ($r['from_name'] ?? '?'), 'from_id' => $r['from_member'],
-            'mine' => $r['from_member'] === $me['id'], 'text' => Vault::open((string) $r['body']), 'at' => (int) $r['created_at'],
+            'mine' => $r['from_member'] === $me['id'], 'text' => str_starts_with((string) $r['body'], E2e::PREFIX) ? '' : Vault::open((string) $r['body']), 'at' => (int) $r['created_at'],
+            'e2e' => str_starts_with((string) $r['body'], E2e::PREFIX) ? substr((string) $r['body'], strlen(E2e::PREFIX)) : null,
             'file' => !empty($r['file_id']) ? ['id' => $r['id'], 'name' => Vault::open((string) $r['file_name']), 'mime' => (string) $r['file_mime'], 'size' => (int) $r['file_size'],
-                'image' => str_starts_with((string) $r['file_mime'], 'image/')] : null], array_reverse($rows));
+                'image' => in_array((string) $r['file_mime'], ['e2e/image'], true) || str_starts_with((string) $r['file_mime'], 'image/')] : null], array_reverse($rows));
     }
 
     public static function markRead(string $key, array $me): void
@@ -96,6 +97,9 @@ final class Chat
     /** Kurztext für Übersicht und Push: Text, sonst „📷 Foto“ bzw. „📎 Name“. */
     public static function preview(array $r): string
     {
+        if (str_starts_with((string) ($r['body'] ?? ''), E2e::PREFIX)) {
+            return match ((string) ($r['file_mime'] ?? '')) { 'e2e/image' => '🔒 📷 Foto', 'e2e/file' => '🔒 📎 Datei', default => '🔒 Nachricht' };
+        }
         $t = Vault::open((string) ($r['body'] ?? ''));
         if ($t !== '' || empty($r['file_id'])) return $t;
         return str_starts_with((string) $r['file_mime'], 'image/') ? '📷 Foto' : '📎 ' . Vault::open((string) $r['file_name']);
@@ -115,9 +119,11 @@ final class Chat
     /**
      * Schreibt eine Nachricht (Text und/oder Datei) und benachrichtigt die anderen. Zurück: Fehlertext oder null.
      * @param array{name:string, data:string}|null $file
+     * @param array{env:string, kind?:string, blob?:?string}|null $e2e Ende-zu-Ende: Umschlag (Text, Dateischlüssel) und verschlüsselte Datei
      */
-    public static function send(array $chat, array $me, string $text, ?array $file = null): ?string
+    public static function send(array $chat, array $me, string $text, ?array $file = null, ?array $e2e = null): ?string
     {
+        if ($e2e !== null) return self::sendE2e($chat, $me, $e2e);
         $text = trim(str_replace("\r\n", "\n", $text));
         if ($text === '' && $file === null) return 'Bitte etwas schreiben.';
         if (mb_strlen($text) > self::MAX) return 'Die Nachricht ist zu lang (höchstens ' . self::MAX . ' Zeichen).';
@@ -141,6 +147,37 @@ final class Chat
         $kind = $file === null ? 'text' : (str_starts_with($row['file_mime'], 'image/') ? 'image' : 'file');
         $row['body'] = $text === '' ? '' : Vault::seal($text);
         Db::insert('messages', $row);
+        self::delivered($chat, $me, $kind);
+        return null;
+    }
+
+    /** Ende-zu-Ende-Nachricht: der Server speichert nur Umschlag und Geheimtext, ohne Namen und Dateiart. */
+    private static function sendE2e(array $chat, array $me, array $e2e): ?string
+    {
+        if (!E2e::valid($e2e['env'] ?? null, 16384)) return 'Die verschlüsselte Nachricht ist ungültig.';
+        $kind = in_array($e2e['kind'] ?? 'text', ['text', 'image', 'file'], true) ? (string) ($e2e['kind'] ?? 'text') : 'text';
+        $blob = $e2e['blob'] ?? null;
+        if ($kind !== 'text' && !is_string($blob)) return 'Die Datei fehlt.';
+        $row = ['id' => Db::id(), 'network_id' => $chat['kind'] === 'n' ? $chat['id'] : null,
+            'to_member' => $chat['kind'] === 'p' ? $chat['id'] : null, 'from_member' => $me['id'],
+            'body' => E2e::PREFIX . E2e::normalize((string) $e2e['env']), 'created_at' => time()];
+        if ($kind !== 'text') {
+            if (strlen($blob) < 17) return 'Die Datei ist leer.';
+            if (strlen($blob) > self::MAX_FILE + 16) return 'Die Datei ist zu groß (höchstens 10 MB).';
+            $id = bin2hex(random_bytes(8));
+            $dir = self::fileDir();
+            if (!is_dir($dir) && !@mkdir($dir, 0700, true)) return 'Der Server kann die Datei nicht speichern.';
+            if (@file_put_contents("$dir/$id", $blob) === false) return 'Der Server kann die Datei nicht speichern.';
+            $row += ['file_id' => $id, 'file_name' => '', 'file_mime' => 'e2e/' . $kind, 'file_size' => strlen($blob) - 16];
+        }
+        if (!RateLimit::hit('chat:' . $me['id'], 30, 60)) return 'Zu viele Nachrichten in kurzer Zeit.';
+        Db::insert('messages', $row);
+        self::delivered($chat, $me, $kind);
+        return null;
+    }
+
+    private static function delivered(array $chat, array $me, string $kind): void
+    {
         self::markRead($chat['key'], $me);
         $to = $chat['kind'] === 'n'
             ? array_filter(Networks::members($chat['id']), static fn($m) => $m['id'] !== $me['id'] && $m['role'] !== 'mama')
@@ -157,13 +194,12 @@ final class Chat
                 // Nachricht ist gespeichert, Meldung ist nur Zugabe
             }
         }
-        return null;
     }
 
     /** Ältere, noch unverschlüsselte Nachrichten nachträglich verschlüsseln (vom Timer, in kleinen Portionen). */
     public static function sealLegacy(int $max = 200): int
     {
-        $rows = Db::all("SELECT id, body, file_id, file_name FROM {messages} WHERE (body <> '' AND body NOT LIKE 'v1:%') OR (file_name IS NOT NULL AND file_name NOT LIKE 'v1:%') LIMIT " . $max);
+        $rows = Db::all("SELECT id, body, file_id, file_name FROM {messages} WHERE (body <> '' AND body NOT LIKE 'v1:%' AND body NOT LIKE 'e2e:%') OR (file_name IS NOT NULL AND file_name <> '' AND file_name NOT LIKE 'v1:%') LIMIT " . $max);
         foreach ($rows as $r) {
             $set = ['body' => $r['body'] === '' ? '' : Vault::seal(Vault::open((string) $r['body']))];
             if ($r['file_name'] !== null) {
@@ -191,15 +227,17 @@ final class Chat
     /** Datei ausliefern: Bilder zum Anzeigen, alles andere nur als Download (nie als Webseite). */
     public static function serveFile(array $r): void
     {
-        $data = Vault::openBytes((string) file_get_contents($r['path']));
+        $raw = (string) file_get_contents($r['path']);
+        $e2e = str_starts_with((string) $r['file_mime'], 'e2e/');
+        $data = $e2e ? $raw : Vault::openBytes($raw); // Ende-zu-Ende: Geheimtext, den nur die Geräte öffnen können
         if ($data === null) { http_response_code(500); return; }
-        $img = str_starts_with((string) $r['file_mime'], 'image/');
+        $img = !$e2e && str_starts_with((string) $r['file_mime'], 'image/');
         while (ob_get_level() > 0) @ob_end_clean();
         header('Content-Type: ' . ($img ? $r['file_mime'] : 'application/octet-stream'));
         header('X-Content-Type-Options: nosniff');
         header("Content-Security-Policy: default-src 'none'; sandbox");
         header('Cache-Control: private, max-age=604800, immutable');
-        header('Content-Disposition: ' . ($img ? 'inline' : 'attachment') . "; filename*=UTF-8''" . rawurlencode(Vault::open((string) $r['file_name'])));
+        header('Content-Disposition: ' . ($img ? 'inline' : 'attachment') . "; filename*=UTF-8''" . rawurlencode($e2e ? 'verschluesselt.bin' : Vault::open((string) $r['file_name'])));
         header('Content-Length: ' . strlen($data));
         echo $data;
     }

@@ -82,6 +82,7 @@ $cardUrl = '/m/' . $c['id'];
         <?php if ($c['traveler_phone']): ?><a class="btn <?= $isAlarm ? 'outline' : 'quiet' ?>" href="<?= V::e(V::tel($c['traveler_phone'])) ?>"><?= V::icon('phone') ?> Anrufen</a><?php endif; ?>
         <?php if ($map): ?><a class="btn <?= $isAlarm ? 'outline' : 'quiet' ?>" href="<?= V::e($map) ?>" target="_blank" rel="noopener"><?= V::icon('map') ?> Standort <small style="font-weight:500;opacity:.75"><?= V::time((int) $c['loc_at']) ?></small></a><?php endif; ?>
         <?php if (!empty($c['link'])): ?><a class="btn <?= $isAlarm ? 'outline' : 'quiet' ?>" href="<?= V::e($c['link']) ?>" target="_blank" rel="noopener"><?= V::icon('link') ?> Tour</a><?php endif; ?>
+        <?php if (!empty($c['secret'])): ?><span data-secret="<?= V::e($c['secret']) ?>" data-btn="btn <?= $isAlarm ? 'outline' : 'quiet' ?>" style="display:contents"></span><?php endif; ?>
       </div>
       <?php if ($isAlarm && $c['status'] !== 'due'): ?>
         <div class="btn-row three">
@@ -100,6 +101,7 @@ $cardUrl = '/m/' . $c['id'];
       <span class="chip" style="color:var(--warn)"><?= V::icon('clock', 14) ?> Noch nicht gesehen</span>
     <?php endif; ?>
     <?php if ($own && !empty($c['link'])): ?><a class="chip" href="<?= V::e($c['link']) ?>" target="_blank" rel="noopener" style="color:inherit;text-decoration:none"><?= V::icon('link', 14) ?> Tour</a><?php endif; ?>
+    <?php if ($own && !empty($c['secret'])): ?><span data-secret="<?= V::e($c['secret']) ?>" data-btn="chip" style="display:contents"></span><?php endif; ?>
     <?php foreach ($c['networks'] as $n): ?><span class="chip"><?= V::icon('users', 14) ?> <?= V::e($n['name']) ?></span><?php endforeach; ?>
   </div>
 
