@@ -9,6 +9,7 @@ import '../services/api.dart';
 import '../services/models.dart';
 import '../services/notification_service.dart';
 import 'emergency_screen.dart';
+import 'daily_board.dart';
 import 'trip_progress.dart';
 import 'settings_screen.dart';
 import '../services/i18n.dart';
@@ -128,6 +129,11 @@ class _TravelerHomeState extends State<TravelerHome> with WidgetsBindingObserver
                     color: Pal.of(context).warnSoft,
                     padding: const EdgeInsets.all(8),
                     child: Text('⚠️ $_error', textAlign: TextAlign.center),
+                  ),
+                if (s.daily != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: DailyMamaCard(daily: s.daily!),
                   ),
                 Expanded(
                   child: c == null

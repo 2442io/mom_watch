@@ -11,6 +11,8 @@ $calm = array_values(array_filter($others, static fn($c) => !in_array($c['status
 
 <?php foreach ($alarm as $c): ?><?php require __DIR__ . '/_trip.php'; ?><?php endforeach; ?>
 
+<?php require __DIR__ . '/_daily.php'; ?>
+
 <?php if ($mine): ?>
   <h3>Du</h3>
   <?php foreach ($mine as $c): ?><?php require __DIR__ . '/_trip.php'; ?><?php endforeach; ?>

@@ -133,6 +133,11 @@ final class Api
             View::json(['mine' => Help::mine($me), 'inbox' => $me['is_admin'] ? Help::inbox() : null, 'admin' => (bool) $me['is_admin']]);
             return;
         }
+        // Täglicher Check-in: melden (Grün/Gelb/Rot), kümmern, einrichten
+        if ($path === '/daily' || str_starts_with($path, '/daily/')) {
+            self::daily($method, $path, $in, $me, $loc);
+            return;
+        }
         if ($method === 'POST' && $path === '/battery') {
             if (!isset($in['level']) || !is_numeric($in['level'])) { View::json(['error' => 'level fehlt'], 400); return; }
             View::json(['ok' => true, 'warned' => Battery::report($me, (int) $in['level'], !empty($in['charging']))]);
@@ -230,6 +235,35 @@ final class Api
         View::json(['error' => 'Nicht gefunden'], 404);
     }
 
+    private static function daily(string $method, string $path, array $in, array $me, ?array $loc): void
+    {
+        if ($method === 'POST' && $path === '/daily/answer') {
+            if (!RateLimit::hit('daily:' . $me['id'], 30, 600)) { View::json(['error' => 'Zu viele Meldungen. Bitte kurz warten.'], 429); return; }
+            $r = Daily::answer($me, (string) ($in['code'] ?? ''), (string) ($in['note'] ?? ''), $loc, isset($in['secret']) ? (string) $in['secret'] : null);
+            if (isset($r['error'])) { View::json(['error' => $r['error']], 400); return; }
+            self::state(Members::get($me['id']));
+            return;
+        }
+        if ($method === 'POST' && preg_match('#^/daily/([a-f0-9]{16})/care$#', $path, $m)) {
+            $err = Daily::care($me, $m[1]);
+            if ($err !== null) { View::json(['error' => $err], 404); return; }
+            self::state($me);
+            return;
+        }
+        if ($me['role'] === 'mama') { View::json(['error' => 'Nicht gefunden'], 404); return; }
+        if ($method === 'GET' && $path === '/daily/plans') {
+            View::json(['people' => Daily::editable($me), 'repeats' => Daily::REPEATS, 'graces' => Daily::GRACES]);
+            return;
+        }
+        if ($method === 'POST' && preg_match('#^/daily/plans/([a-f0-9]{16})$#', $path, $m)) {
+            $err = Daily::save($me, $m[1], $in);
+            if ($err !== null) { View::json(['error' => $err], 400); return; }
+            View::json(['ok' => true, 'msg' => !empty($in['delete']) ? 'Täglicher Check-in entfernt.' : 'Gespeichert.', 'people' => Daily::editable($me)]);
+            return;
+        }
+        View::json(['error' => 'Nicht gefunden'], 404);
+    }
+
     private static function admin(string $method, string $path, array $in): void
     {
         $msg = null;
@@ -302,6 +336,8 @@ final class Api
             'invites' => $me['role'] === 'mama' ? [] : array_map(static fn($i) => ['id' => $i['id'], 'network' => $i['network_name'],
                 'by' => (string) ($i['by_name'] ?? ''), 'at' => (int) $i['created_at']], Networks::pendingFor($me)),
             'chat_unread' => $me['role'] === 'mama' ? 0 : Chat::unreadTotal($me),
+            'daily' => Daily::mine($me),
+            'daily_board' => $me['role'] === 'mama' ? [] : Daily::board($me),
             'low_battery' => $me['role'] === 'mama' ? [] : Battery::lowPeers($me),
             'activities' => array_map(static fn($k, $v) => ['key' => $k, 'label' => $v[0], 'emoji' => $v[1]], array_keys(Logic::ACTIVITIES), Logic::ACTIVITIES),
         ];

@@ -7,6 +7,7 @@ import '../services/api.dart';
 import '../services/models.dart';
 import 'emergency_screen.dart';
 import '../services/i18n.dart';
+import 'daily_settings_screen.dart';
 
 void _snack(BuildContext context, String text) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
@@ -312,6 +313,15 @@ class _NetworkScreenState extends State<NetworkScreen> {
                   final r = await _act('pair', {'id': m.id});
                   final code = r?['code'] as String?;
                   if (code != null && mounted) await _showCode(code, m.name);
+                }),
+          if (n.canManage || m.me)
+            ListTile(
+                leading: const Icon(Icons.today_rounded),
+                title: Text(tr('Täglicher Check-in')),
+                subtitle: Text(tr('Zeiten für Grün/Gelb/Rot einstellen')),
+                onTap: () {
+                  Navigator.pop(d);
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => DailySettingsScreen(memberId: m.id)));
                 }),
           if (m.isMama && n.canManage)
             ListTile(

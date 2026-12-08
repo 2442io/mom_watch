@@ -205,6 +205,11 @@ final class Checkins
             if (!empty($d['noack'])) self::deliver(Logic::noAck($after), $after);
             if (!empty($d['reescalate'])) self::deliver(Logic::reescalation($after), $after);
         }
+        try {
+            $n += Daily::tick($now); // täglicher Check-in
+        } catch (\Throwable $e) {
+            error_log('Mom Watch daily tick: ' . $e->getMessage());
+        }
         return $n;
     }
 

@@ -14,6 +14,7 @@ import 'motion.dart';
 import 'scenes.dart';
 import 'palette.dart';
 import 'ui.dart';
+import 'daily_board.dart';
 import '../services/updater.dart';
 import '../services/notification_service.dart';
 import '../services/i18n.dart';
@@ -204,6 +205,7 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
                         ]),
                       ),
                     ),
+                  FadeSlideIn(index: i++, child: DailyBoardSection(state: s, run: _do)),
                   for (final inv in s.invites)
                     FadeSlideIn(index: i++, child: _InviteCard(invite: inv, onAnswer: (ok) => _answerInvite(inv, ok))),
                   if (s.networks.isEmpty && s.invites.isEmpty)

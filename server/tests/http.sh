@@ -127,6 +127,21 @@ part=$(curl -s -H "Range: bytes=100000-" -D "$TMP/apk.h" $B/mom-watch.apk | wc -
 t "APK-Download vollständig und fortsetzbar (Range)" '[[ $full -eq 300000 && $part -eq 200000 ]] && grep -qi "^HTTP/1.1 206" "$TMP/apk.h" && grep -qi "content-range: bytes 100000-299999/300000" "$TMP/apk.h"'
 rm -f public/mom-watch.apk
 t "App: Mama darf nicht verwalten" '[[ $(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $tok" $B/api/networks) == 404 ]]'
+# Täglicher Check-in über die API
+r=$(curl "${A[@]}" $B/api/daily/plans)
+mid=$(echo "$r" | php -r '$j=json_decode(stream_get_contents(STDIN),true); foreach($j["people"]??[] as $p) if($p["kind"]==="mama") {echo $p["id"]; break;}')
+t "App: Check-in einrichtbar für Mama" '[[ -n "$mid" ]]' || echo "$r"
+r=$(curl "${A[@]}" -X POST -d '{"times":["09:00","20:00"],"days":"1234567"}' $B/api/daily/plans/$mid)
+t "App: Check-in für Mama speichern" '[[ "$r" == *"\"ok\":true"* && "$r" == *"\"09:00\",\"20:00\""* ]]' || echo "$r"
+r=$(curl -s -H "Authorization: Bearer $tok" -H "Content-Type: application/json" $B/api/state)
+t "Mama-App: Zustand mit täglichem Check-in" '[[ "$r" == *"\"daily\":{\"plan\""* ]]' || echo "$r"
+r=$(curl -s -H "Authorization: Bearer $tok" -H "Content-Type: application/json" -X POST -d '{"code":"problem","note":"Bitte ruft mich an"}' $B/api/daily/answer)
+t "Mama-App: Gelb melden" '[[ "$r" == *"\"status\":\"problem\""* ]]' || echo "$r"
+r=$(curl "${A[@]}" $B/api/state)
+t "App: Übersicht zeigt Mamas Gelb" '[[ "$r" == *"\"daily_board\":[{"*"Bitte ruft mich an"* ]]' || echo "$r"
+t "Mama-App: darf nichts einrichten" '[[ $(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $tok" $B/api/daily/plans) == 404 ]]'
+t "App: falscher Code → 400" '[[ $(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $ktok" -H "Content-Type: application/json" -X POST -d "{\"code\":\"blau\"}" $B/api/daily/answer) == 400 ]]'
+t "Web: Seite täglicher Check-in" '[[ "$(curl -s $B/taeglich)" == *"Bitte ruft mich an"* ]]'
 # App: Verwaltung (Admin) und eigenes Profil
 r=$(curl "${A[@]}" $B/api/admin)
 t "App-Admin: Status" '[[ "$r" == *"\"status\""* && "$r" == *"Firebase-Werte für die App"* ]]'

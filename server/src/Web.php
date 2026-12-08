@@ -63,7 +63,8 @@ final class Web
             View::page('home', ['me' => $me, 'ok' => $ok, 'tab' => 'home', 'title' => 'Übersicht', 'refresh' => 30,
                 'mine' => array_values(array_filter($open, static fn($c) => $c['member_id'] === $me['id'])),
                 'others' => array_values(array_filter($open, static fn($c) => $c['member_id'] !== $me['id'])),
-                'recent' => Checkins::recent(10, $me), 'journey' => self::journey($me), 'networks' => $nets, 'pending' => $pending]);
+                'recent' => Checkins::recent(10, $me), 'journey' => self::journey($me), 'networks' => $nets, 'pending' => $pending,
+                'daily' => Daily::board($me), 'dailyMine' => Daily::mine($me)]);
             return;
         }
         if ($path === '/unterwegs') {
@@ -92,6 +93,25 @@ final class Web
             self::back((string) ($_POST['back'] ?? '') === 'm' ? '/m/' . $m[1] : '/');
         }
         // Chat (vor allem für iPhones ohne App; die Android-App hat ihn eingebaut)
+        // Täglicher Check-in: selbst melden (für iPhones ohne App) und sehen, wie es den anderen geht
+        if ($path === '/taeglich') {
+            if ($method === 'POST') {
+                $do = (string) ($_POST['do'] ?? '');
+                $flash = null;
+                if ($do === 'answer') {
+                    $code = (string) ($_POST['code'] ?? '');
+                    $note = trim((string) ($_POST['note'] ?? '') . ' ' . implode(', ', array_map('strval', (array) ($_POST['chips'] ?? []))));
+                    $r = Daily::answer($me, $code, $note);
+                    $flash = $r['error'] ?? ['ok' => 'Danke! Grün ist gemeldet.', 'problem' => 'Gelb ist gemeldet, dein Netzwerk weiß Bescheid.', 'alarm' => 'Alarm ist ausgelöst.'][$code];
+                } elseif ($do === 'care') {
+                    $flash = Daily::care($me, (string) ($_POST['slot'] ?? '')) ?? 'Danke, die anderen wissen, dass du dich kümmerst.';
+                }
+                self::back('/taeglich' . ($flash ? '?ok=' . rawurlencode($flash) : ''));
+            }
+            View::page('daily', ['me' => $me, 'ok' => $ok, 'tab' => 'home', 'title' => 'Täglicher Check-in', 'refresh' => 60,
+                'mine' => Daily::mine($me), 'board' => Daily::board($me)]);
+            return;
+        }
         if ($path === '/nachrichten') {
             View::page('chats', ['me' => $me, 'tab' => 'chat', 'title' => 'Chat', 'chats' => Chat::overview($me), 'refresh' => 30]);
             return;

@@ -332,6 +332,101 @@ class PendingInvite {
       );
 }
 
+/// Täglicher Check-in: ein Termin (fällig um due) und was gemeldet wurde.
+class DailySlot {
+  final String id;
+  final DateTime due;
+  final String status; // open | ok | problem | alarm | missed
+  final String? note;
+  final DateTime? answeredAt;
+  final bool missed; // Netzwerk wurde schon informiert
+  final String? handledBy;
+  DailySlot(this.id, this.due, this.status, this.note, this.answeredAt, this.missed, this.handledBy);
+
+  static DateTime _t(dynamic v) => DateTime.fromMillisecondsSinceEpoch(((v as num?)?.toInt() ?? 0) * 1000);
+
+  factory DailySlot.fromJson(Map<String, dynamic> j) => DailySlot(
+        j['id'] as String? ?? '',
+        _t(j['due_at']),
+        j['status'] as String? ?? 'open',
+        j['note'] as String?,
+        j['answered_at'] == null ? null : _t(j['answered_at']),
+        j['missed'] == true,
+        j['handled_by'] as String?,
+      );
+
+  /// Zeitpunkt für die Anzeige: gemeldet um … bzw. fällig um …
+  DateTime get when => answeredAt ?? due;
+}
+
+/// Mein eigener täglicher Check-in.
+class DailyMine {
+  final DailySlot? open; // fällig, noch kein Code
+  final DateTime? next;
+  final List<DateTime> upcoming; // für den lokalen Wecker
+  final DailySlot? last;
+  final bool hasPlan;
+  final List<String> problems; // Vorschläge bei Gelb
+  final int graceMin;
+  DailyMine({this.open, this.next, this.upcoming = const [], this.last, this.hasPlan = false, this.problems = const [], this.graceMin = 30});
+
+  static DailyMine? fromJson(dynamic v) {
+    if (v is! Map) return null;
+    final j = v.cast<String, dynamic>();
+    final plan = j['plan'] is Map ? (j['plan'] as Map).cast<String, dynamic>() : null;
+    final open = j['open'] is Map ? (j['open'] as Map).cast<String, dynamic>() : null;
+    return DailyMine(
+      open: open == null ? null : DailySlot.fromJson(open),
+      next: j['next'] is num ? DailySlot._t(j['next']) : null,
+      upcoming: [for (final t in (j['upcoming'] as List?) ?? []) if (t is num) DailySlot._t(t)],
+      last: j['last'] is Map ? DailySlot.fromJson((j['last'] as Map).cast<String, dynamic>()) : null,
+      hasPlan: plan != null,
+      problems: [for (final p in (j['problems'] as List?) ?? []) '$p'],
+      graceMin: (open?['grace_min'] as num?)?.toInt() ?? (plan?['grace_min'] as num?)?.toInt() ?? 30,
+    );
+  }
+}
+
+/// Eine Person in der Übersicht „Check-in heute“.
+class DailyPerson {
+  final String id;
+  final String name;
+  final String phone;
+  final bool isMe;
+  final bool isMama;
+  final List<DailySlot> today;
+  final DailySlot? latest;
+  final DateTime? next;
+  final bool paused;
+  final List<(String day, List<String> codes)> week;
+  DailyPerson(this.id, this.name, this.phone, this.isMe, this.isMama, this.today, this.latest, this.next, this.paused, this.week);
+
+  factory DailyPerson.fromJson(Map<String, dynamic> j) => DailyPerson(
+        j['id'] as String? ?? '',
+        j['name'] as String? ?? '?',
+        j['phone'] as String? ?? '',
+        j['me'] == true,
+        j['kind'] == 'mama',
+        [for (final s in (j['today'] as List?) ?? []) if (s is Map) DailySlot.fromJson(s.cast<String, dynamic>())],
+        j['latest'] is Map ? DailySlot.fromJson((j['latest'] as Map).cast<String, dynamic>()) : null,
+        j['next'] is num ? DailySlot._t(j['next']) : null,
+        j['paused'] == true,
+        [
+          for (final d in (j['week'] as List?) ?? [])
+            if (d is Map) ('${d['day']}', [for (final c in (d['codes'] as List?) ?? []) '$c'])
+        ],
+      );
+
+  /// Braucht jemand Hilfe? (Rot, Gelb ohne Helfer, oder verpasst)
+  bool get needsAttention {
+    final l = latest;
+    if (l == null) return false;
+    if (l.status == 'alarm') return l.handledBy == null;
+    if (l.status == 'problem') return l.handledBy == null;
+    return l.status == 'open' && l.missed && l.handledBy == null;
+  }
+}
+
 class AppState {
   final String myId;
   final String myName;
@@ -349,6 +444,8 @@ class AppState {
   final FirebaseCfg? firebase;
   final List<PendingInvite> invites;
   final List<(String name, int level)> lowBattery; // fast leere Handys im Netzwerk
+  final DailyMine? daily; // mein täglicher Check-in
+  final List<DailyPerson> dailyBoard; // Check-in heute im Netzwerk
 
   AppState({
     required this.myId,
@@ -367,6 +464,8 @@ class AppState {
     this.firebase,
     this.invites = const [],
     this.lowBattery = const [],
+    this.daily,
+    this.dailyBoard = const [],
   });
 
   bool get isMama => role == 'mama';
@@ -402,6 +501,11 @@ class AppState {
       lowBattery: [
         for (final b in (j['low_battery'] as List?) ?? [])
           if (b is Map) ('${b['name'] ?? '?'}', (b['level'] as num?)?.toInt() ?? 0),
+      ],
+      daily: DailyMine.fromJson(j['daily']),
+      dailyBoard: [
+        for (final p in (j['daily_board'] as List?) ?? [])
+          if (p is Map) DailyPerson.fromJson(p.cast<String, dynamic>()),
       ],
       serverVersion: () {
         final sv = j['server'];
