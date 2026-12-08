@@ -285,6 +285,21 @@ check('Nachricht an eine Person', $dm !== null && Chat::send($dm, $friend, 'Ich 
 $back = Chat::messages(Chat::resolve('p-' . $friend['id'], $chris), $chris);
 check('…kommt bei Christoph an, nicht beim Bruder', count($back) === 1 && $back[0]['from'] === 'Anna'
     && Chat::messages(Chat::resolve('n-' . $hikers['id'], $chris), $chris)[0]['mine'] === true && !array_filter(Chat::overview($bro), fn($c) => $c['unread'] > 0));
+$png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+$sent = [];
+check('Bild im Chat ohne Text', Chat::send($dm, $friend, '', ['name' => 'urlaub.png', 'data' => $png]) === null);
+$img = array_values(array_filter(Chat::messages(Chat::resolve('p-' . $friend['id'], $chris), $chris), fn($g) => $g['file'] !== null))[0] ?? null;
+check('…als Bild erkannt (am Inhalt)', $img && $img['file']['image'] && $img['file']['mime'] === 'image/png' && $img['file']['name'] === 'urlaub.png');
+check('…Push sagt „Foto“', str_contains(json_encode($sent, JSON_UNESCAPED_UNICODE), '📷 Foto'), json_encode($sent, JSON_UNESCAPED_UNICODE));
+check('…Christoph darf es laden', ($f = Chat::file(Chat::resolve('p-' . $friend['id'], $chris), $chris, $img['id'])) !== null && file_get_contents($f['path']) === $png);
+check('…der Bruder nicht', Chat::resolve('p-' . $friend['id'], $bro) === null || Chat::file(Chat::resolve('p-' . $friend['id'], $bro), $bro, $img['id']) === null);
+check('…und nicht über einen anderen Chat', Chat::file(Chat::resolve('n-' . $hikers['id'], $chris), $chris, $img['id']) === null);
+check('HTML als „Bild“ getarnt wird nur Download', Chat::sniff('<html><script>alert(1)</script>') === 'application/octet-stream' && Chat::sniff('%PDF-1.4') === 'application/pdf');
+check('Dateiname ohne Pfad', Chat::send($dm, $friend, 'Plan', ['name' => '../../etc/passwd', 'data' => 'x']) === null
+    && !array_filter(Chat::messages(Chat::resolve('p-' . $friend['id'], $chris), $chris), fn($g) => $g['file'] && str_contains($g['file']['name'], '/')));
+check('zu große Datei abgelehnt', Chat::send($dm, $friend, '', ['name' => 'a.bin', 'data' => str_repeat('a', Chat::MAX_FILE + 1)]) !== null);
+check('Vorschau für Foto und Datei', Chat::preview(['body' => '', 'file_id' => 'x', 'file_mime' => 'image/png', 'file_name' => 'a.png']) === '📷 Foto'
+    && Chat::preview(['body' => '', 'file_id' => 'x', 'file_mime' => 'application/pdf', 'file_name' => 'Plan.pdf']) === '📎 Plan.pdf');
 $nonce = bin2hex(random_bytes(16));
 check('App-Login: wartet vor der Anmeldung', \MomWatch\Auth::loginPoll($nonce, 'Pixel') === null);
 \MomWatch\Auth::approveAppLogin($nonce, $friend);

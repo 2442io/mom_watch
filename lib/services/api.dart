@@ -230,13 +230,28 @@ class Api {
     return list;
   }
 
-  Future<List<ChatMessage>> chat(String key, {int after = 0, String? send}) async {
-    final r = send != null
-        ? await _call('POST', '/chats/$key', {'text': send})
+  Future<List<ChatMessage>> chat(String key, {int after = 0, String? send, String? fileName, List<int>? fileBytes}) async {
+    final r = send != null || fileBytes != null
+        ? await _call('POST', '/chats/$key', {
+            'text': send ?? '',
+            if (fileBytes != null) 'file': {'name': fileName ?? 'datei', 'data': base64Encode(fileBytes)},
+          }, Duration(seconds: fileBytes != null ? 120 : 20))
         : await _call('GET', '/chats/$key?after=$after');
     return ((r['messages'] as List?) ?? [])
         .map((e) => ChatMessage.fromJson(e as Map<String, dynamic>))
         .toList();
+  }
+
+  /// Bild/Datei einer Nachricht (mit Anmeldung, für Image.network und zum Herunterladen).
+  Uri chatFileUrl(String key, String id) => _u('/chats/$key/file/$id');
+  Map<String, String> get authHeaders => {if (token != null) 'Authorization': 'Bearer $token'};
+
+  Future<List<int>> chatFile(String key, String id) async {
+    try {
+      final r = await http.get(chatFileUrl(key, id), headers: authHeaders).timeout(const Duration(seconds: 120));
+      if (r.statusCode == 200) return r.bodyBytes;
+    } catch (_) {}
+    throw ApiException(tr('Die Datei konnte nicht geladen werden.'), 0);
   }
 
   Future<Map<String, dynamic>> stats({int days = 30, String? network}) async =>

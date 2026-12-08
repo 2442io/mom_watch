@@ -58,7 +58,7 @@ final class Chat
     private static function row(string $key, string $kind, string $name, ?array $last, int $unread, array $me): array
     {
         return ['key' => $key, 'kind' => $kind, 'name' => $name, 'unread' => $unread,
-            'last' => $last ? mb_substr((string) $last['body'], 0, 120) : null,
+            'last' => $last ? mb_substr(self::preview($last), 0, 120) : null,
             'last_from' => $last ? ($last['from_member'] === $me['id'] ? '' : (string) $last['from_name']) : null,
             'at' => $last ? (int) $last['created_at'] : null];
     }
@@ -79,7 +79,9 @@ final class Chat
                 ORDER BY g.created_at DESC, g.id DESC LIMIT ' . $limit, [$me['id'], $chat['id'], $chat['id'], $me['id'], $after]);
         self::markRead($chat['key'], $me);
         return array_map(static fn($r) => ['id' => $r['id'], 'from' => (string) ($r['from_name'] ?? '?'), 'from_id' => $r['from_member'],
-            'mine' => $r['from_member'] === $me['id'], 'text' => (string) $r['body'], 'at' => (int) $r['created_at']], array_reverse($rows));
+            'mine' => $r['from_member'] === $me['id'], 'text' => (string) $r['body'], 'at' => (int) $r['created_at'],
+            'file' => !empty($r['file_id']) ? ['id' => $r['id'], 'name' => (string) $r['file_name'], 'mime' => (string) $r['file_mime'], 'size' => (int) $r['file_size'],
+                'image' => str_starts_with((string) $r['file_mime'], 'image/')] : null], array_reverse($rows));
     }
 
     public static function markRead(string $key, array $me): void
@@ -88,19 +90,60 @@ final class Chat
         Db::insert('chat_reads', ['member_id' => $me['id'], 'chat' => $key, 'read_at' => time()]);
     }
 
-    /** Schreibt eine Nachricht und benachrichtigt die anderen. Zurück: Fehlertext oder null. */
-    public static function send(array $chat, array $me, string $text): ?string
+    public const MAX_FILE = 10 * 1024 * 1024;
+    private const IMAGES = ["\xFF\xD8\xFF" => 'image/jpeg', "\x89PNG" => 'image/png', 'GIF8' => 'image/gif'];
+
+    /** Kurztext für Übersicht und Push: Text, sonst „📷 Foto“ bzw. „📎 Name“. */
+    public static function preview(array $r): string
+    {
+        $t = (string) ($r['body'] ?? '');
+        if ($t !== '' || empty($r['file_id'])) return $t;
+        return str_starts_with((string) $r['file_mime'], 'image/') ? '📷 Foto' : '📎 ' . $r['file_name'];
+    }
+
+    /** Art der Datei aus ihrem Inhalt (nicht aus dem Namen): Bilder werden angezeigt, alles andere nur heruntergeladen. */
+    public static function sniff(string $data): string
+    {
+        foreach (self::IMAGES as $magic => $mime) if (str_starts_with($data, $magic)) return $mime;
+        if (str_starts_with($data, 'RIFF') && substr($data, 8, 4) === 'WEBP') return 'image/webp';
+        if (str_starts_with($data, '%PDF-')) return 'application/pdf';
+        return 'application/octet-stream';
+    }
+
+    private static function fileDir(): string { return Paths::data('chat-files'); }
+
+    /**
+     * Schreibt eine Nachricht (Text und/oder Datei) und benachrichtigt die anderen. Zurück: Fehlertext oder null.
+     * @param array{name:string, data:string}|null $file
+     */
+    public static function send(array $chat, array $me, string $text, ?array $file = null): ?string
     {
         $text = trim(str_replace("\r\n", "\n", $text));
-        if ($text === '') return 'Bitte etwas schreiben.';
+        if ($text === '' && $file === null) return 'Bitte etwas schreiben.';
         if (mb_strlen($text) > self::MAX) return 'Die Nachricht ist zu lang (höchstens ' . self::MAX . ' Zeichen).';
+        $row = ['id' => Db::id(), 'network_id' => $chat['kind'] === 'n' ? $chat['id'] : null,
+            'to_member' => $chat['kind'] === 'p' ? $chat['id'] : null, 'from_member' => $me['id'], 'body' => $text, 'created_at' => time()];
+        if ($file !== null) {
+            $data = (string) ($file['data'] ?? '');
+            if ($data === '') return 'Die Datei ist leer.';
+            if (strlen($data) > self::MAX_FILE) return 'Die Datei ist zu groß (höchstens 10 MB).';
+            $name = trim(preg_replace('/[\x00-\x1F\x7F\/\\\\:*?"<>|]+/u', '_', (string) ($file['name'] ?? '')) ?? '');
+            if ($name === '' || !mb_check_encoding($name, 'UTF-8')) $name = 'datei';
+            $name = mb_substr($name, -120);
+            $mime = self::sniff($data);
+            $id = bin2hex(random_bytes(8));
+            $dir = self::fileDir();
+            if (!is_dir($dir) && !@mkdir($dir, 0700, true)) return 'Der Server kann die Datei nicht speichern.';
+            if (@file_put_contents("$dir/$id", $data) === false) return 'Der Server kann die Datei nicht speichern.';
+            $row += ['file_id' => $id, 'file_name' => $name, 'file_mime' => $mime, 'file_size' => strlen($data)];
+        }
         if (!RateLimit::hit('chat:' . $me['id'], 30, 60)) return 'Zu viele Nachrichten in kurzer Zeit.';
-        Db::insert('messages', ['id' => Db::id(), 'network_id' => $chat['kind'] === 'n' ? $chat['id'] : null,
-            'to_member' => $chat['kind'] === 'p' ? $chat['id'] : null, 'from_member' => $me['id'], 'body' => $text, 'created_at' => time()]);
+        Db::insert('messages', $row);
         self::markRead($chat['key'], $me);
         $to = $chat['kind'] === 'n'
             ? array_filter(Networks::members($chat['id']), static fn($m) => $m['id'] !== $me['id'] && $m['role'] !== 'mama')
             : [Members::get($chat['id'])];
+        $text = self::preview($row);
         $short = mb_strlen($text) > 140 ? mb_substr($text, 0, 139) . '…' : $text;
         foreach ($to as $m) {
             if (!$m) continue;
@@ -113,5 +156,31 @@ final class Chat
             }
         }
         return null;
+    }
+
+    /** Datei einer Nachricht in diesem Chat (nur wer den Chat sehen darf, kommt bis hierher). */
+    public static function file(array $chat, array $me, string $msgId): ?array
+    {
+        $r = Db::one('SELECT * FROM {messages} WHERE id = ? AND file_id IS NOT NULL', [$msgId]);
+        if (!$r) return null;
+        $ok = $chat['kind'] === 'n'
+            ? $r['network_id'] === $chat['id']
+            : ($r['from_member'] === $me['id'] && $r['to_member'] === $chat['id']) || ($r['from_member'] === $chat['id'] && $r['to_member'] === $me['id']);
+        $path = self::fileDir() . '/' . $r['file_id'];
+        return $ok && preg_match('/^[a-f0-9]{16}$/', (string) $r['file_id']) && is_file($path) ? $r + ['path' => $path] : null;
+    }
+
+    /** Datei ausliefern: Bilder zum Anzeigen, alles andere nur als Download (nie als Webseite). */
+    public static function serveFile(array $r): void
+    {
+        $img = str_starts_with((string) $r['file_mime'], 'image/');
+        while (ob_get_level() > 0) @ob_end_clean();
+        header('Content-Type: ' . ($img ? $r['file_mime'] : 'application/octet-stream'));
+        header('X-Content-Type-Options: nosniff');
+        header("Content-Security-Policy: default-src 'none'; sandbox");
+        header('Cache-Control: private, max-age=604800, immutable');
+        header('Content-Disposition: ' . ($img ? 'inline' : 'attachment') . "; filename*=UTF-8''" . rawurlencode((string) $r['file_name']));
+        header('Content-Length: ' . filesize($r['path']));
+        readfile($r['path']);
     }
 }

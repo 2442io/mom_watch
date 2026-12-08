@@ -46,10 +46,25 @@ final class Api
         // Nachrichten (nicht für die einfache App)
         if ($me['role'] !== 'mama' && ($path === '/chats' || str_starts_with($path, '/chats/'))) {
             if ($path === '/chats') { View::json(['chats' => Chat::overview($me)]); return; }
-            $chat = Chat::resolve(substr($path, 7), $me);
+            $parts = explode('/', substr($path, 7));
+            $chat = Chat::resolve($parts[0], $me);
             if (!$chat) { View::json(['error' => 'Diesen Chat gibt es nicht.'], 404); return; }
+            // Datei/Bild einer Nachricht: /chats/<key>/file/<nachricht>
+            if (count($parts) === 3 && $parts[1] === 'file' && $method === 'GET') {
+                $f = Chat::file($chat, $me, $parts[2]);
+                if (!$f) { View::json(['error' => 'Datei nicht gefunden'], 404); return; }
+                Chat::serveFile($f);
+                return;
+            }
+            if (count($parts) !== 1) { View::json(['error' => 'Nicht gefunden'], 404); return; }
             if ($method === 'POST') {
-                $err = Chat::send($chat, $me, (string) ($in['text'] ?? ''));
+                $file = null;
+                if (is_array($in['file'] ?? null)) {
+                    $data = base64_decode((string) ($in['file']['data'] ?? ''), true);
+                    if ($data === false) { View::json(['error' => 'Die Datei ist beschädigt angekommen.'], 400); return; }
+                    $file = ['name' => (string) ($in['file']['name'] ?? ''), 'data' => $data];
+                }
+                $err = Chat::send($chat, $me, (string) ($in['text'] ?? ''), $file);
                 if ($err !== null) { View::json(['error' => $err], 400); return; }
             }
             View::json(['chat' => ['key' => $chat['key'], 'kind' => $chat['kind'], 'name' => $chat['name']],

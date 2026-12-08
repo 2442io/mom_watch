@@ -79,11 +79,24 @@ final class Web
             View::page('chats', ['me' => $me, 'tab' => 'chat', 'title' => 'Chat', 'chats' => Chat::overview($me), 'refresh' => 30]);
             return;
         }
+        if (preg_match('#^/nachrichten/([np]-[a-z0-9]{16})/datei/([a-z0-9]{16})$#', $path, $m)) {
+            $chat = Chat::resolve($m[1], $me);
+            $f = $chat ? Chat::file($chat, $me, $m[2]) : null;
+            if (!$f) { self::notFound($me); return; }
+            Chat::serveFile($f);
+            return;
+        }
         if (preg_match('#^/nachrichten/([np]-[a-z0-9]{16})$#', $path, $m)) {
             $chat = Chat::resolve($m[1], $me);
             if (!$chat) { self::notFound($me); return; }
             if ($method === 'POST') {
-                $err = Chat::send($chat, $me, (string) ($_POST['text'] ?? ''));
+                $up = $_FILES['file'] ?? null;
+                $file = null; $err = null;
+                if (is_array($up) && ($up['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+                    if ($up['error'] === UPLOAD_ERR_OK && is_uploaded_file($up['tmp_name'])) $file = ['name' => (string) $up['name'], 'data' => (string) file_get_contents($up['tmp_name'])];
+                    else $err = 'Die Datei ist zu groß oder kam nicht vollständig an (höchstens 10 MB).';
+                }
+                $err ??= Chat::send($chat, $me, (string) ($_POST['text'] ?? ''), $file);
                 self::back('/nachrichten/' . $chat['key'] . ($err ? '?ok=' . rawurlencode($err) : '') . '#ende');
             }
             View::page('chat', ['me' => $me, 'ok' => $ok, 'tab' => 'chat', 'title' => $chat['name'], 'chat' => $chat,

@@ -11,6 +11,7 @@ import 'trip_new_screen.dart';
 import 'networks_screen.dart';
 import 'trip_progress.dart';
 import 'motion.dart';
+import 'scenes.dart';
 import 'palette.dart';
 import 'ui.dart';
 import '../services/updater.dart';
@@ -295,23 +296,23 @@ class _StatusHero extends StatelessWidget {
     final p = Pal.of(context);
     final alarm = state.open.where((c) => c.isAlarm).toList();
     final out = state.open;
-    final (Gradient g, IconData icon, String title, String sub) = alarm.isNotEmpty
+    final (Gradient g, String scene, String title, String sub) = alarm.isNotEmpty
         ? (
             p.dangerGradient,
-            Icons.notifications_active_rounded,
+            'alarm',
             alarm.first.status == 'sos' ? tr('{name} braucht Hilfe', {'name': alarm.first.traveler}) : tr('{name} hat sich nicht gemeldet', {'name': alarm.first.traveler}),
             tr('Bitte kurz nachsehen oder anrufen.'),
           )
         : out.isNotEmpty
             ? (
                 p.brandGradient,
-                Icons.route_rounded,
+                'out',
                 out.length == 1 ? tr('{name} ist unterwegs', {'name': out.first.traveler}) : tr('{n} sind unterwegs', {'n': out.length}),
                 tr('Alles im Zeitplan. Du wirst informiert, falls nicht.'),
               )
             : (
                 p.brandGradient,
-                Icons.home_rounded,
+                'home',
                 tr('Alle sind zu Hause'),
                 state.networks.isEmpty
                     ? tr('Sobald du in einem Netzwerk bist, siehst du hier, wer unterwegs ist.')
@@ -328,7 +329,13 @@ class _StatusHero extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(children: [
-        Positioned(right: -18, bottom: -26, child: Icon(icon, size: 150, color: Colors.white.withValues(alpha: .12))),
+        Positioned(
+          right: -10,
+          bottom: -8,
+          child: scene == 'out'
+              ? CyclingStatusScene(kinds: out.map((c) => c.activity).toSet().toList(), size: 140)
+              : StatusScene(kind: scene, size: 140),
+        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(22, 20, 64, 22),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

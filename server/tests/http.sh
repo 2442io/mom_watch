@@ -104,6 +104,19 @@ t "App: Nachricht ans Netzwerk" '[[ "$r" == *"Hallo zusammen"* && "$r" == *"\"mi
 t "App: fremder Chat → 404" '[[ $(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $ktok" $B/api/chats/n-0123456789abcdef) == 404 ]]'
 t "App: Mama hat keinen Chat" '[[ $(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $tok" $B/api/chats) == 404 ]]'
 t "Web: Chat" '[[ "$(curl -s $B/nachrichten/n-$net)" == *"Hallo zusammen"* ]]'
+pngb64=iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==
+r=$(curl "${A[@]}" -X POST -d "{\"text\":\"\",\"file\":{\"name\":\"berg.png\",\"data\":\"$pngb64\"}}" $B/api/chats/n-$net)
+fid=$(echo "$r" | php -r '$j=json_decode(stream_get_contents(STDIN),true); foreach($j["messages"] as $g) if($g["file"]) echo $g["id"];')
+t "App: Foto senden" '[[ -n "$fid" && "$r" == *"\"image\":true"* ]]'
+curl -s -D "$TMP/img.h" -o "$TMP/img.png" -H "Authorization: Bearer $ktok" $B/api/chats/n-$net/file/$fid
+t "App: Foto laden (nur mit Anmeldung)" '[[ "$(base64 -w0 "$TMP/img.png")" == "$pngb64" ]] && grep -qi "^content-type: image/png" "$TMP/img.h" && grep -qi "nosniff" "$TMP/img.h" && [[ $(curl -s -o /dev/null -w "%{http_code}" $B/api/chats/n-$net/file/$fid) != 200 ]]'
+printf '<html><script>alert(1)</script>' > "$TMP/x.html"
+loc=$(curl -s -o /dev/null -w '%{redirect_url}' -F "csrf=$csrf" -F "text=Plan" -F "file=@$TMP/x.html;type=text/html" $B/nachrichten/n-$net)
+page=$(curl -s $B/nachrichten/n-$net)
+t "Web: Datei hochladen" '[[ "$loc" != *"ok="* && "$page" == *"x.html"* && "$page" == *"<img src="* ]]'
+wid=$(echo "$page" | grep -o "datei/[a-f0-9]\{16\}\"[^>]*>📎" | head -1 | cut -c7-22)
+curl -s -D "$TMP/f.h" -o /dev/null $B/nachrichten/n-$net/datei/$wid
+t "Web: HTML-Datei nur als Download" '[[ -n "$wid" ]] && grep -qi "^content-type: application/octet-stream" "$TMP/f.h" && grep -qi "content-disposition: attachment" "$TMP/f.h"'
 nonce=$(php -r 'echo bin2hex(random_bytes(16));')
 t "App-Login: wartet" '[[ "$(curl -s -X POST -H "Content-Type: application/json" -d "{\"nonce\":\"$nonce\"}" $B/api/login-poll)" == *"waiting"* ]]'
 t "App-Login: im Browser angemeldet" '[[ "$(curl -s $B/app-login/$nonce)" == *"zur Mom-Watch-App zurückgehen"* ]]'

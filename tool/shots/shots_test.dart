@@ -12,6 +12,7 @@ import 'package:mom_watch/main.dart';
 import 'package:mom_watch/services/api.dart';
 import 'package:mom_watch/services/i18n.dart';
 import 'package:mom_watch/screens/child_home.dart';
+import 'package:mom_watch/screens/scenes.dart';
 import 'package:mom_watch/screens/trip_new_screen.dart';
 import 'package:mom_watch/screens/chat_screen.dart';
 import 'package:mom_watch/screens/pair_screen.dart';
@@ -78,6 +79,8 @@ Future<Map<String, dynamic>> mock(String m, String path, Map<String, dynamic>? b
         {'id': '2', 'from': 'Christoph', 'mine': true, 'text': 'Super, schönen Spaziergang! Meld dich, wenn du zurück bist 🙂', 'at': now - 2900},
         {'id': '3', 'from': 'Bruder', 'mine': false, 'text': 'Soll ich dich nachher abholen?', 'at': now - 2000},
         {'id': '4', 'from': 'Mama', 'mine': false, 'text': 'Bin gut angekommen 😊', 'at': now - 300},
+        {'id': '5', 'from': 'Anna', 'mine': false, 'text': 'Hier die Route für Samstag', 'at': now - 200, 'file': {'id': '5', 'name': 'Hochschwab-Route.pdf', 'mime': 'application/pdf', 'size': 1450000, 'image': false}},
+        {'id': '6', 'from': 'Christoph', 'mine': true, 'text': '👍🥾', 'at': now - 100},
       ]
     };
   }
@@ -138,6 +141,18 @@ void main() {
     await shot(t, '6-chat-familie', ChatScreen(chat: ChatInfo('n-n1', 'n', 'Familie', 0, null, null, null)));
     await shot(t, '7-anmelden', PairScreen(onDone: () {}));
     await shot(t, '8-netzwerke', const NetworksScreen());
+    await shot(t, '9-szenen', Scaffold(
+      body: SafeArea(
+        child: Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final (k, n) in [('home', DateTime(2026, 1, 1, 12)), ('home', DateTime(2026, 1, 1, 22)), ('wandern', null), ('rad', null), ('spazieren', null), ('reise', null), ('garten', null), ('einkaufen', null), ('alarm', null), ('arzt', null)])
+            Container(
+              width: 128, height: 128,
+              decoration: BoxDecoration(color: k == 'alarm' ? const Color(0xFFD9483B) : const Color(0xFF16805F), borderRadius: BorderRadius.circular(20)),
+              child: StatusScene(kind: k, size: 128, now: n),
+            ),
+        ]),
+      ),
+    ));
   });
 }
 

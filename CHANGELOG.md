@@ -4,6 +4,11 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.16.0
+- Chat: Fotos (Kamera oder Galerie, verkleinert), Dateien bis 10 MB (z. B. PDF) und eine Smiley-Auswahl. Bilder zum Antippen in groß mit Zoom, Dateien öffnen/teilen. Nachrichten nur aus Smileys werden groß gezeigt. Im Web-Chat (iPhones) Fotos ansehen und hochladen.
+- Dateien liegen im Datenordner des Servers und sind nur für Leute im jeweiligen Chat abrufbar. Die Art wird am Inhalt erkannt; nur echte Bilder werden angezeigt, alles andere nur heruntergeladen.
+- Statuskarte mit Animation: Haus mit Rauch und Sonne bzw. Mond und Sternen (alle zu Hause), Wanderer am Berg, Fahrrad, Fußspuren, Flugzeug, Blumen, Einkaufswagen, Alarm-Glocke. Sind mehrere unterwegs, wechseln die Szenen. „Bewegung reduzieren“ hält sie an.
+
 ## 0.15.0
 - App-Updates ohne Server-Upload: Der Server holt neue App-Versionen selbst von GitHub (höchstens stündlich über den Timer, oder „Jetzt prüfen“), prüft die SHA-256-Prüfsumme und bietet sie den Handys an. Dafür einmal ein GitHub-Token mit nur Lesezugriff unter System › App-Updates von GitHub einfügen (App oder Web). Der Token wird nie angezeigt und nur an GitHub geschickt.
 - Ein Server-ZIP ist nur noch für Server-Änderungen nötig. Die APK im ZIP bleibt als Rückfall, angeboten wird immer die neuere.

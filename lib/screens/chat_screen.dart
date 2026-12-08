@@ -1,11 +1,16 @@
 import 'dart:async';
+import 'dart:typed_data';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart' show ImagePicker, ImageSource;
 import 'package:intl/intl.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../services/api.dart';
 import '../services/i18n.dart';
 import '../services/models.dart';
+import 'emoji_sheet.dart';
 import 'motion.dart';
 import 'palette.dart';
 import 'ui.dart';
@@ -166,12 +171,16 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
-  Future<void> _send() async {
+  Future<void> _send({String? fileName, List<int>? bytes}) async {
     final t = _text.text.trim();
-    if (t.isEmpty || _sending) return;
+    if ((t.isEmpty && bytes == null) || _sending) return;
+    if (bytes != null && bytes.length > 10 * 1024 * 1024) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Die Datei ist zu groß (höchstens 10 MB).'))));
+      return;
+    }
     setState(() => _sending = true);
     try {
-      final list = await Api.instance.chat(widget.chat.key, send: t);
+      final list = await Api.instance.chat(widget.chat.key, send: t, fileName: fileName, fileBytes: bytes);
       _text.clear();
       if (mounted) _merge(list);
     } catch (e) {
@@ -179,6 +188,107 @@ class _ChatScreenState extends State<ChatScreen> {
     } finally {
       if (mounted) setState(() => _sending = false);
     }
+  }
+
+  /// Foto aufnehmen, aus der Galerie oder eine Datei anhängen. Ein Text im Feld geht als Beschreibung mit.
+  Future<void> _attach() async {
+    final what = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (s) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(leading: const Icon(Icons.photo_camera_rounded), title: Text(tr('Foto aufnehmen')), onTap: () => Navigator.pop(s, 'camera')),
+          ListTile(leading: const Icon(Icons.photo_library_rounded), title: Text(tr('Foto aus der Galerie')), onTap: () => Navigator.pop(s, 'gallery')),
+          ListTile(leading: const Icon(Icons.attach_file_rounded), title: Text(tr('Datei')), subtitle: Text(tr('z. B. PDF, höchstens 10 MB')), onTap: () => Navigator.pop(s, 'file')),
+        ]),
+      ),
+    );
+    if (what == null) return;
+    try {
+      if (what == 'file') {
+        final f = await FilePicker.pickFile();
+        if (f == null) return;
+        await _send(fileName: f.name, bytes: await f.readAsBytes());
+      } else {
+        // verkleinert: spart Datenvolumen, für den Familien-Chat reicht das
+        final img = await ImagePicker().pickImage(
+            source: what == 'camera' ? ImageSource.camera : ImageSource.gallery, maxWidth: 1920, maxHeight: 1920, imageQuality: 82);
+        if (img == null) return;
+        await _send(fileName: img.name, bytes: await img.readAsBytes());
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  void _insertEmoji(String e) {
+    final v = _text.value;
+    final sel = v.selection.isValid ? v.selection : TextSelection.collapsed(offset: v.text.length);
+    final text = v.text.replaceRange(sel.start, sel.end, e);
+    _text.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: sel.start + e.length));
+  }
+
+  Future<void> _openFile(ChatFile f) async {
+    if (f.image) {
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => _ImageView(chat: widget.chat.key, file: f)));
+      return;
+    }
+    final m = ScaffoldMessenger.of(context);
+    m.showSnackBar(SnackBar(content: Text(tr('Wird geladen …')), duration: const Duration(seconds: 1)));
+    try {
+      final bytes = await Api.instance.chatFile(widget.chat.key, f.id);
+      await SharePlus.instance.share(ShareParams(files: [XFile.fromData(Uint8List.fromList(bytes), name: f.name, mimeType: f.mime)], fileNameOverrides: [f.name]));
+    } catch (e) {
+      m.showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  Widget _fileView(ChatMessage m, ColorScheme cs) {
+    final f = m.file!;
+    if (f.image) {
+      return GestureDetector(
+        onTap: () => _openFile(f),
+        child: Hero(
+          tag: 'chatimg-${f.id}',
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 280, minWidth: 120, minHeight: 80),
+              child: Image.network(
+                Api.instance.chatFileUrl(widget.chat.key, f.id).toString(),
+                headers: Api.instance.authHeaders,
+                fit: BoxFit.cover,
+                loadingBuilder: (c, child, p) => p == null
+                    ? child
+                    : const SizedBox(width: 200, height: 150, child: Center(child: CircularProgressIndicator(strokeWidth: 2))),
+                errorBuilder: (c, e, st) => SizedBox(width: 200, height: 80, child: Center(child: Icon(Icons.broken_image_outlined, color: cs.onSurfaceVariant))),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    final fg = m.mine ? cs.onPrimary : cs.onSurface;
+    return InkWell(
+      onTap: () => _openFile(f),
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(color: fg.withValues(alpha: .1), borderRadius: BorderRadius.circular(12)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(f.mime == 'application/pdf' ? Icons.picture_as_pdf_rounded : Icons.insert_drive_file_rounded, color: fg),
+          const SizedBox(width: 10),
+          Flexible(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(f.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: fg, fontWeight: FontWeight.w600)),
+              Text(f.sizeLabel, style: TextStyle(color: fg.withValues(alpha: .75), fontSize: 12.5)),
+            ]),
+          ),
+          const SizedBox(width: 6),
+          Icon(Icons.download_rounded, color: fg.withValues(alpha: .8), size: 20),
+        ]),
+      ),
+    );
   }
 
   @override
@@ -218,7 +328,10 @@ class _ChatScreenState extends State<ChatScreen> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (!m.mine && widget.chat.isNetwork)
               Text(m.from, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: cs.primary)),
-            SelectableText(m.text, style: TextStyle(fontSize: 16, color: m.mine ? cs.onPrimary : cs.onSurface)),
+            if (m.file != null) Padding(padding: const EdgeInsets.only(top: 2, bottom: 4), child: _fileView(m, cs)),
+            if (m.text.isNotEmpty)
+              SelectableText(m.text,
+                  style: TextStyle(fontSize: m.bigEmoji ? 38 : 16, height: m.bigEmoji ? 1.2 : null, color: m.mine ? cs.onPrimary : cs.onSurface)),
             Align(
               alignment: Alignment.bottomRight,
               child: Text(time.format(d),
@@ -249,6 +362,12 @@ class _ChatScreenState extends State<ChatScreen> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
             child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              IconButton(
+                tooltip: tr('Foto oder Datei anhängen'),
+                onPressed: _sending ? null : _attach,
+                icon: const Icon(Icons.add_circle_outline_rounded),
+                iconSize: 28,
+              ),
               Expanded(
                 child: TextField(
                   controller: _text,
@@ -260,6 +379,11 @@ class _ChatScreenState extends State<ChatScreen> {
                   decoration: InputDecoration(
                     hintText: tr('Nachricht'),
                     counterText: '',
+                    suffixIcon: IconButton(
+                      tooltip: tr('Smileys'),
+                      icon: const Icon(Icons.emoji_emotions_outlined),
+                      onPressed: () => showEmojiSheet(context, _insertEmoji),
+                    ),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   ),
@@ -286,4 +410,39 @@ class _ChatScreenState extends State<ChatScreen> {
       ]),
     );
   }
+}
+
+/// Bild in groß, mit Zoomen; oben Teilen/Speichern.
+class _ImageView extends StatelessWidget {
+  final String chat;
+  final ChatFile file;
+  const _ImageView({required this.chat, required this.file});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: Colors.black,
+        appBar: AppBar(
+          backgroundColor: Colors.black,
+          foregroundColor: Colors.white,
+          actions: [
+            IconButton(
+              tooltip: tr('Teilen oder speichern'),
+              icon: const Icon(Icons.ios_share_rounded),
+              onPressed: () async {
+                final bytes = await Api.instance.chatFile(chat, file.id);
+                await SharePlus.instance.share(ShareParams(files: [XFile.fromData(Uint8List.fromList(bytes), name: file.name, mimeType: file.mime)], fileNameOverrides: [file.name]));
+              },
+            ),
+          ],
+        ),
+        body: Center(
+          child: InteractiveViewer(
+            maxScale: 5,
+            child: Hero(
+              tag: 'chatimg-${file.id}',
+              child: Image.network(Api.instance.chatFileUrl(chat, file.id).toString(), headers: Api.instance.authHeaders),
+            ),
+          ),
+        ),
+      );
 }

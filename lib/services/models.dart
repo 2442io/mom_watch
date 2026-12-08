@@ -256,13 +256,36 @@ class ChatInfo {
       );
 }
 
+/// Bild oder Datei an einer Chat-Nachricht (liegt auf dem Server, Abruf nur mit Anmeldung).
+class ChatFile {
+  final String id; // = Nachrichten-ID
+  final String name;
+  final String mime;
+  final int size;
+  final bool image;
+  ChatFile(this.id, this.name, this.mime, this.size, this.image);
+
+  factory ChatFile.fromJson(Map<String, dynamic> j) => ChatFile(
+        j['id'] as String? ?? '',
+        j['name'] as String? ?? '',
+        j['mime'] as String? ?? '',
+        (j['size'] as num?)?.toInt() ?? 0,
+        j['image'] == true,
+      );
+
+  String get sizeLabel => size >= 1024 * 1024
+      ? '${(size / 1024 / 1024).toStringAsFixed(1).replaceAll('.', ',')} MB'
+      : '${(size / 1024).ceil()} KB';
+}
+
 class ChatMessage {
   final String id;
   final String from;
   final bool mine;
   final String text;
   final int at;
-  ChatMessage(this.id, this.from, this.mine, this.text, this.at);
+  final ChatFile? file;
+  ChatMessage(this.id, this.from, this.mine, this.text, this.at, [this.file]);
 
   factory ChatMessage.fromJson(Map<String, dynamic> j) => ChatMessage(
         j['id'] as String? ?? '',
@@ -270,7 +293,13 @@ class ChatMessage {
         j['mine'] == true,
         j['text'] as String? ?? '',
         (j['at'] as num?)?.toInt() ?? 0,
+        j['file'] is Map ? ChatFile.fromJson((j['file'] as Map).cast<String, dynamic>()) : null,
       );
+
+  static final _emojiOnly = RegExp(r'^(?:\p{Extended_Pictographic}|\u{FE0F}|\u{200D}|\p{Emoji_Modifier}|\s){1,8}$', unicode: true);
+
+  /// Nur ein paar Smileys: groß anzeigen.
+  bool get bigEmoji => text.trim().isNotEmpty && _emojiOnly.hasMatch(text.trim());
 }
 
 /// Persönliche Einladung in ein Netzwerk (per E-Mail oder gemerkter Link).
