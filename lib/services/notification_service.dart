@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:firebase_core/firebase_core.dart';
@@ -47,6 +48,37 @@ bool _initialized = false;
 /// ersetzen sich gegenseitig, statt doppelt zu klingeln.
 int notificationIdFor(String checkinId) => checkinId.hashCode & 0x7fffffff;
 
+/// Was eine angetippte Meldung öffnen soll: 'daily' = eigener täglicher Check-in,
+/// 'checkin' = Reiter Check-in (Meldungen der anderen).
+const String tapDaily = 'daily';
+const String tapCheckin = 'checkin';
+
+final _taps = StreamController<String>.broadcast();
+
+/// Angetippte Meldungen, während die App läuft oder im Hintergrund ist.
+Stream<String> get notificationTaps => _taps.stream;
+
+void _onTap(NotificationResponse r) {
+  final p = r.payload;
+  if (p != null && p.isNotEmpty) _taps.add(p);
+}
+
+/// Wurde die App durch Antippen einer Meldung gestartet? Liefert deren Ziel (nur einmal).
+bool _launchTaken = false;
+Future<String?> takeLaunchTap() async {
+  if (_launchTaken) return null;
+  _launchTaken = true;
+  try {
+    await initLocalNotifications();
+    final d = await _plugin.getNotificationAppLaunchDetails();
+    if (d?.didNotificationLaunchApp != true) return null;
+    final p = d?.notificationResponse?.payload;
+    return p == null || p.isEmpty ? null : p;
+  } catch (_) {
+    return null;
+  }
+}
+
 Future<void> initLocalNotifications() async {
   if (_initialized) return;
   tzdata.initializeTimeZones();
@@ -54,6 +86,7 @@ Future<void> initLocalNotifications() async {
     settings: const InitializationSettings(
       android: AndroidInitializationSettings('ic_stat_pin'),
     ),
+    onDidReceiveNotificationResponse: _onTap,
   );
   final android = _plugin.resolvePlatformSpecificImplementation<
       AndroidFlutterLocalNotificationsPlugin>();
@@ -96,6 +129,7 @@ Future<void> showLocal({
   required String title,
   required String body,
   required bool alarm,
+  String? payload,
 }) async {
   await initLocalNotifications();
   await _plugin.show(
@@ -103,6 +137,7 @@ Future<void> showLocal({
     title: title,
     body: body,
     notificationDetails: alarm ? _alarmDetails() : _infoDetails(),
+    payload: payload,
   );
 }
 
@@ -125,10 +160,10 @@ Future<void> scheduleLocalDueAlarm(String checkinId, DateTime deadline) async {
 /// Plant eine lokale Meldung. Darf die App keine exakten Wecker stellen (Android 12+,
 /// „Wecker und Erinnerungen“ aus), kommt sie eben ungefähr pünktlich – aber nie ein Fehler.
 Future<void> _schedule(int id, tz.TZDateTime when, NotificationDetails details,
-    AndroidScheduleMode mode, String title, String body) async {
+    AndroidScheduleMode mode, String title, String body, {String? payload}) async {
   try {
     await _plugin.zonedSchedule(
-        id: id, scheduledDate: when, notificationDetails: details, androidScheduleMode: mode, title: title, body: body);
+        id: id, scheduledDate: when, notificationDetails: details, androidScheduleMode: mode, title: title, body: body, payload: payload);
   } catch (_) {
     try {
       await _plugin.zonedSchedule(
@@ -137,7 +172,8 @@ Future<void> _schedule(int id, tz.TZDateTime when, NotificationDetails details,
           notificationDetails: details,
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
           title: title,
-          body: body);
+          body: body,
+          payload: payload);
     } catch (_) {
       // Der Server erinnert und alarmiert trotzdem; die lokale Meldung ist nur die Absicherung ohne Netz.
     }
@@ -193,7 +229,8 @@ Future<void> scheduleDailyAlarms(List<DateTime> upcoming) async {
     final when = tz.TZDateTime.from(t.toUtc(), tz.UTC);
     if (when.isBefore(now)) continue;
     await _schedule(_dailyBase + k, when, _alarmDetails(), AndroidScheduleMode.alarmClock,
-        tr('🟢 Täglicher Check-in'), tr('Wie geht es dir? Bitte Grün, Gelb oder Rot melden.'));
+        tr('🟢 Täglicher Check-in'), tr('Wie geht es dir? Bitte Grün, Gelb oder Rot melden.'),
+        payload: tapDaily);
     k++;
   }
   await p.setString('daily_sched', key);
@@ -227,7 +264,7 @@ Future<void> stopDailyAlarms() async {
 /// Erinnerung vom Server (FCM), falls der lokale Wecker nicht läutet (z. B. neu eingerichtet).
 Future<void> showDailyAlarm(String title, String body) async {
   if (await dailyRinging()) return;
-  await showLocal(id: dailyNotificationId, title: title, body: body, alarm: true);
+  await showLocal(id: dailyNotificationId, title: title, body: body, alarm: true, payload: tapDaily);
 }
 
 Future<void> requestAndroidPermissions({required bool mama}) async {
@@ -265,8 +302,10 @@ Future<void> handleDataMessage(RemoteMessage message) async {
   final id = type == 'due' && cid.isNotEmpty
       ? notificationIdFor(cid)
       : ((chat.isNotEmpty ? chat : (slot.isNotEmpty ? slot : cid)).hashCode ^ type.hashCode) & 0x7fffffff;
+  // Meldungen zum täglichen Check-in der anderen öffnen den Reiter „Check-in“
+  final tap = type.startsWith('daily_') ? tapCheckin : null;
   await showLocal(
-      id: id, title: title, body: d['body'] ?? '', alarm: d['alarm'] == '1');
+      id: id, title: title, body: d['body'] ?? '', alarm: d['alarm'] == '1', payload: tap);
 }
 
 /// Firebase-Werte: im Build eingebaut (GitHub-Variablen) oder vom Server geholt

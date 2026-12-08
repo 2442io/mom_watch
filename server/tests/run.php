@@ -492,6 +492,14 @@ $ck = Checkins::openFor($mama['id']);
 check('Rot → Notruf wie Hilfe-Knopf (Alarm, Standort)', $ck && $ck['status'] === 'sos' && str_contains((string) $ck['sos_reason'], 'gestürzt') && $r['slot']['checkin_id'] === $ck['id']
     && (bool) array_filter($fcmSent, fn($m) => $m['token'] === 'tok-chris' && $m['data']['type'] === 'sos' && $m['data']['alarm'] === '1'));
 Checkins::finish($ck);
+$nine2 = $d0 + 86400 + 9 * 3600;
+$mi = Daily::mine($mama, $nine2 + 20);
+check('Wecker läutet, Cron war noch nicht da: App sieht den Termin trotzdem offen', ($mi['open']['due_at'] ?? 0) === $nine2, json_encode($mi));
+$sent = []; $fcmSent = [];
+$r = Daily::answer($mama, 'ok', '', null, null, $nine2 + 40);
+Daily::tick($nine2 + 300);
+check('…Antwort zählt für diesen Termin, danach kein Wecker', ($r['slot']['due_at'] ?? 0) === $nine2 && ($r['slot']['status'] ?? '') === 'ok'
+    && !array_filter($fcmSent, fn($m) => $m['data']['type'] === 'daily_due'));
 check('Pausieren schließt offene Termine', Daily::save($chris, $mama['id'], ['times' => ['09:00'], 'paused_until' => $d0 + 5 * 86400], $d0 + 2 * 86400) === null
     && Daily::nextDue(Daily::plan($mama['id']), $d0 + 2 * 86400) === $d0 + 5 * 86400 + 9 * 3600);
 $fcmSent = [];

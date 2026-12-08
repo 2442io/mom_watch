@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'screens/child_home.dart';
@@ -190,27 +192,63 @@ class Root extends StatefulWidget {
 }
 
 class _RootState extends State<Root> with WidgetsBindingObserver {
+  StreamSubscription<String>? _taps;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     dailyState.addListener(_daily);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _daily());
+    _taps = notificationTaps.listen(_tapped);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      _daily();
+      // Durch Antippen einer Meldung gestartet, oder die Erinnerung läutet gerade
+      final tap = await takeLaunchTap();
+      if (tap != null) {
+        _tapped(tap);
+      } else {
+        _ifRinging();
+      }
+    });
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     dailyState.removeListener(_daily);
+    _taps?.cancel();
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // Aus der Erinnerung geöffnet: gleich den Check-in zeigen
+    // App wieder vorne: Zustand holen; fälliger Termin öffnet den Check-in (_daily)
     if (state == AppLifecycleState.resumed && Api.instance.paired) {
       Api.instance.state().then((_) {}, onError: (_) {});
+      _ifRinging();
     }
+  }
+
+  /// Meldung angetippt: eigener Check-in → gleich der Bildschirm mit dem Slider,
+  /// Meldung über andere → Reiter „Check-in“.
+  void _tapped(String what) {
+    if (!Api.instance.paired) return;
+    final nav = appNavigator.currentState;
+    if (what == tapDaily) {
+      if (nav != null) openDailyNow(nav);
+    } else if (what == tapCheckin && Api.instance.role != 'mama') {
+      nav?.popUntil((r) => r.isFirst);
+      homeTab.value = 1;
+    }
+  }
+
+  /// Läutet die Erinnerung (lokaler Wecker), auch ohne Netz gleich den Check-in zeigen.
+  Future<void> _ifRinging() async {
+    if (!Api.instance.paired || !await dailyRinging()) return;
+    final answered = lastDailyAnswer;
+    if (answered != null && DateTime.now().difference(answered).inMinutes < 2) return;
+    final nav = appNavigator.currentState;
+    if (nav != null) openDailyNow(nav);
   }
 
   /// Täglicher Check-in: Wecker für die nächsten Termine stellen und bei fälligem Termin
