@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../services/api.dart';
 import 'motion.dart';
+import '../services/i18n.dart';
 
 /// Statistik: wie oft, wie lange, wie pünktlich – für die eigenen Netzwerke.
 class StatsScreen extends StatefulWidget {
@@ -12,7 +13,7 @@ class StatsScreen extends StatefulWidget {
 }
 
 class _StatsScreenState extends State<StatsScreen> {
-  static const _periods = {7: '7 Tage', 30: '30 Tage', 90: '3 Monate', 365: '12 Monate'};
+  static final _periods = {7: tr('7 Tage'), 30: tr('30 Tage'), 90: tr('3 Monate'), 365: tr('12 Monate')};
   int _days = 30;
   String? _net;
   Map<String, dynamic>? _s;
@@ -45,7 +46,7 @@ class _StatsScreenState extends State<StatsScreen> {
     final nets = (s?['networks'] as List?) ?? [];
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Statistik')),
+      appBar: AppBar(title: Text(tr('Statistik'))),
       body: RefreshIndicator(
         onRefresh: _load,
         child: ListView(
@@ -66,7 +67,7 @@ class _StatsScreenState extends State<StatsScreen> {
               const SizedBox(height: 8),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 ChoiceChip(
-                    label: const Text('Alle'),
+                    label: Text(tr('Alle')),
                     selected: _net == null,
                     onSelected: (_) {
                       setState(() => _net = null);
@@ -87,86 +88,85 @@ class _StatsScreenState extends State<StatsScreen> {
             if (_error != null) Card(child: ListTile(leading: const Icon(Icons.error_outline_rounded), title: Text(_error!))),
             if (s == null && _error == null) const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())),
             if (s != null && (t['trips'] ?? 0) == 0)
-              const Card(
+              Card(
                 child: Padding(
                   padding: EdgeInsets.all(16),
-                  child: Text('In diesem Zeitraum gab es noch keine Unterwegs-Meldungen. Sobald jemand unterwegs war, '
-                      'siehst du hier, wie oft, wie lange und wie pünktlich.'),
+                  child: Text(tr('In diesem Zeitraum gab es noch keine Unterwegs-Meldungen. Sobald jemand unterwegs war, siehst du hier, wie oft, wie lange und wie pünktlich.')),
                 ),
               ),
             if (s != null && (t['trips'] ?? 0) > 0) ...[
-              _Kpi(label: 'Unterwegs-Meldungen', value: '${t['trips']}', sub: '${_n(t['hours'])} Std. unterwegs', hero: true),
+              _Kpi(label: tr('Unterwegs-Meldungen'), value: '${t['trips']}', sub: tr('{h} Std. unterwegs', {'h': _n(t['hours'])}), hero: true),
               const SizedBox(height: 10),
               Row(children: [
                 Expanded(
                     child: _Kpi(
-                        label: 'Pünktlich zurück',
+                        label: tr('Pünktlich zurück'),
                         value: t['on_time_pct'] == null ? '–' : '${t['on_time_pct']} %',
                         meter: t['on_time_pct'] == null ? null : (t['on_time_pct'] as num) / 100)),
                 const SizedBox(width: 10),
                 Expanded(
                     child: _Kpi(
-                        label: 'Ø bis „Gesehen“',
+                        label: tr('Ø bis „Gesehen“'),
                         value: t['ack_minutes'] == null ? '–' : '${_n(t['ack_minutes'])} Min.',
-                        sub: (t['unacked'] ?? 0) > 0 ? '${t['unacked']}× nicht gesehen' : 'immer gesehen')),
+                        sub: (t['unacked'] ?? 0) > 0 ? '${t['unacked']}× nicht gesehen' : tr('immer gesehen'))),
               ]),
               const SizedBox(height: 10),
               Row(children: [
                 Expanded(
                     child: _Kpi(
-                        label: 'Alarme',
+                        label: tr('Alarme'),
                         value: '${(t['alarms'] ?? 0) + (t['sos'] ?? 0)}',
                         sub: '${t['sos']}× Notruf · ${t['cancelled']}× abgebrochen')),
                 const SizedBox(width: 10),
-                Expanded(child: _Kpi(label: 'Verlängert', value: '${t['extended']}', sub: '${t['extensions']} Verlängerungen')),
+                Expanded(child: _Kpi(label: tr('Verlängert'), value: '${t['extended']}', sub: tr('{n} Verlängerungen', {'n': t['extensions']}))),
               ]),
-              _title('Meldungen pro Woche'),
+              _title(tr('Meldungen pro Woche')),
               _Columns(
                   items: [for (final w in (s['weeks'] as List)) ('${w['label']}'.replaceFirst('KW ', ''), (w['trips'] as num).toInt(), '${w['label']}')],
                   color: scheme.primary),
-              _title('Wer war unterwegs'),
+              _title(tr('Wer war unterwegs')),
               _Meters(items: [
                 for (final p in (s['people'] as List))
                   (
-                    p['me'] == true ? 'Du' : '${p['name']}',
+                    p['me'] == true ? tr('Du') : '${p['name']}',
                     (p['trips'] as num).toInt(),
-                    '${_n(p['hours'])} Std. · ${p['on_time_pct'] == null ? 'noch offen' : '${p['on_time_pct']} % pünktlich'}'
+                    '${_n(p['hours'])} Std. · ${p['on_time_pct'] == null ? tr('noch offen') : '${p['on_time_pct']} % pünktlich'}'
                         '${(p['alarms'] ?? 0) > 0 ? ' · ${p['alarms']}× Alarm' : ''}'
                   )
               ], color: scheme.primary),
-              _title('Aktivitäten'),
+              _title(tr('Aktivitäten')),
               _Meters(items: [
                 for (final a in (s['activities'] as List)) ('${a['emoji']} ${a['label']}', (a['trips'] as num).toInt(), null)
               ], color: scheme.primary),
-              _title('Wochentage'),
+              _title(tr('Wochentage')),
               _Columns(
                   items: [for (final d in (s['weekdays'] as List)) ('${d[0]}', (d[1] as num).toInt(), '${d[0]}')],
                   color: scheme.primary,
                   height: 120),
             ],
             if (s?['system'] is Map) ...[
-              _title('Betrieb (nur Verwaltung)'),
+              _title(tr('Betrieb (nur Verwaltung)')),
               Builder(builder: (_) {
                 final y = s!['system'] as Map;
                 return Column(children: [
                   Row(children: [
                     Expanded(
                         child: _Kpi(
-                            label: 'Benachrichtigungen',
+                            label: tr('Benachrichtigungen'),
                             value: '${y['sent']}',
-                            sub: y['delivered_pct'] == null ? 'noch keine' : '${y['delivered_pct']} % zugestellt')),
+                            sub: y['delivered_pct'] == null ? tr('noch keine') : '${y['delivered_pct']} % zugestellt')),
                     const SizedBox(width: 10),
-                    Expanded(child: _Kpi(label: 'Über Push', value: '${y['via_push']}', sub: '${y['via_ntfy']} über ntfy')),
+                    Expanded(child: _Kpi(label: tr('Über Push'), value: '${y['via_push']}', sub: tr('{n} über ntfy', {'n': y['via_ntfy']}))),
                   ]),
                   const SizedBox(height: 10),
                   Row(children: [
                     Expanded(
                         child: _Kpi(
-                            label: 'Handys',
+                            label: tr('Handys'),
                             value: '${y['devices']}',
                             sub: '${y['devices_active_7d']} aktiv · ${y['devices_push']} mit Push')),
                     const SizedBox(width: 10),
-                    Expanded(child: _Kpi(label: 'Personen', value: '${y['members']}', sub: 'in ${y['networks']} Netzwerken')),
+                    Expanded(child: _Kpi(label: tr('Personen'), value: '${y['members']}', sub: tr('in {n} Netzwerken', {'n': y['networks']}))),
                   ]),
                 ]);
               }),

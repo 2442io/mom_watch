@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'palette.dart';
 
 import '../services/models.dart';
+import '../services/i18n.dart';
 
 /// Fortschrittsbalken für das Zeitfenster einer Meldung (wie im Web):
 /// füllt sich vom Start bis zur Rückkehrzeit, läuft flüssig weiter,
@@ -78,10 +79,10 @@ class _TripProgressState extends State<TripProgress> {
 String tripWindowText(Checkin c, String Function(DateTime) hm) {
   final left = c.deadline.difference(DateTime.now()).inMinutes;
   final rest = c.isPlanned
-      ? 'startet um ${hm(c.startedAt)}'
+      ? tr('startet um {t}', {'t': hm(c.startedAt)})
       : left >= 0
-          ? 'noch ${left < 60 ? '$left Min.' : '${left ~/ 60} Std. ${left % 60} Min.'}'
-          : 'seit ${-left} Min. überfällig';
+          ? (left < 60 ? tr('noch {m} Min.', {'m': left}) : tr('noch {h} Std. {m} Min.', {'h': left ~/ 60, 'm': left % 60}))
+          : tr('seit {m} Min. überfällig', {'m': -left});
   return '${hm(c.startedAt)}–${hm(c.deadline)} · $rest'
-      '${c.extensions > 0 ? ' · ${c.extensions}× verlängert' : ''}';
+      '${c.extensions > 0 ? tr(' · {n}× verlängert', {'n': c.extensions}) : ''}';
 }

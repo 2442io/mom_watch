@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'location_service.dart';
 import 'models.dart';
+import 'i18n.dart';
 
 /// Server-Adresse, mit der die App gebaut wurde (beim Koppeln änderbar).
 const String kDefaultServer =
@@ -53,6 +54,7 @@ class Api {
     final headers = {
       'Content-Type': 'application/json',
       'Accept': 'application/json',
+      'Accept-Language': I18n.lang.value,
       if (token != null) 'Authorization': 'Bearer $token',
     };
     final http.Response r;
@@ -63,7 +65,7 @@ class Api {
               .post(_u(path), headers: headers, body: jsonEncode(body ?? {}))
               .timeout(const Duration(seconds: 20));
     } catch (e) {
-      throw ApiException('Keine Verbindung zum Server.', 0);
+      throw ApiException(tr('Keine Verbindung zum Server.'), 0);
     }
     Map<String, dynamic> data;
     try {

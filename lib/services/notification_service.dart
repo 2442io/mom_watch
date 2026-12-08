@@ -9,6 +9,7 @@ import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import 'api.dart';
+import 'i18n.dart';
 
 /// Push ist nur aktiv, wenn die App mit Firebase-Werten gebaut wurde
 /// (GitHub-Variablen, siehe README). Ohne Push funktioniert alles andere,
@@ -18,10 +19,10 @@ const bool kPushBuild = bool.fromEnvironment('FIREBASE');
 /// Kanäle:
 ///  - alarm:   laut, Vollbild, Wecker-Ton, wiederholt bis man reagiert
 ///  - checkin: normale, gut hörbare Info
-const _alarmChannel = AndroidNotificationChannel(
+final _alarmChannel = AndroidNotificationChannel(
   'alarm_v1',
-  'Alarm',
-  description: 'Zeit abgelaufen, Notfall, keine Rückmeldung',
+  tr('Alarm'),
+  description: tr('Zeit abgelaufen, Notfall, keine Rückmeldung'),
   importance: Importance.max,
   playSound: true,
   enableVibration: true,
@@ -30,10 +31,10 @@ const _alarmChannel = AndroidNotificationChannel(
   sound: UriAndroidNotificationSound('content://settings/system/alarm_alert'),
 );
 
-const _infoChannel = AndroidNotificationChannel(
+final _infoChannel = AndroidNotificationChannel(
   'checkin_v1',
-  'Check-ins',
-  description: 'Unterwegs, zurück, wer kümmert sich',
+  tr('Check-ins'),
+  description: tr('Unterwegs, zurück, wer kümmert sich'),
   importance: Importance.high,
 );
 
@@ -122,8 +123,8 @@ Future<void> scheduleLocalDueAlarm(String checkinId, DateTime deadline) async {
     scheduledDate: when,
     notificationDetails: _alarmDetails(),
     androidScheduleMode: AndroidScheduleMode.alarmClock,
-    title: '⏰ Zeit ist um!',
-    body: 'Alles in Ordnung? Bitte die App öffnen und bestätigen.',
+    title: tr('⏰ Zeit ist um!'),
+    body: tr('Alles in Ordnung? Bitte die App öffnen und bestätigen.'),
   );
 }
 
@@ -141,8 +142,8 @@ Future<void> scheduleLocalSoonReminder(String checkinId, DateTime deadline) asyn
     scheduledDate: when,
     notificationDetails: _infoDetails(),
     androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-    title: '⏳ Noch 15 Minuten',
-    body: 'Verlängern oder beenden? Sonst bekommt dein Netzwerk einen Alarm.',
+    title: tr('⏳ Noch 15 Minuten'),
+    body: tr('Verlängern oder beenden? Sonst bekommt dein Netzwerk einen Alarm.'),
   );
 }
 

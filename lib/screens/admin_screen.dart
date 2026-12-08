@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../services/api.dart';
+import '../services/i18n.dart';
 
 /// Verwaltung für Admins: alles aus „System“ im Web.
 class AdminScreen extends StatefulWidget {
@@ -63,8 +64,8 @@ class _AdminScreenState extends State<AdminScreen> {
           ),
         ]),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Abbrechen')),
-          FilledButton(onPressed: () => Navigator.pop(d, c.text.trim()), child: const Text('Speichern')),
+          TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('Abbrechen'))),
+          FilledButton(onPressed: () => Navigator.pop(d, c.text.trim()), child: Text(tr('Speichern'))),
         ],
       ),
     );
@@ -79,11 +80,11 @@ class _AdminScreenState extends State<AdminScreen> {
     final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(
       fullscreenDialog: true,
       builder: (c) => Scaffold(
-        appBar: AppBar(title: const Text('Webseite'), actions: [
-          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Speichern')),
+        appBar: AppBar(title: Text(tr('Webseite')), actions: [
+          TextButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Speichern'))),
         ]),
         body: ListView(padding: const EdgeInsets.all(16), children: [
-          const Text('Die Webseite holt sich diese Texte innerhalb von 5 Minuten. Leere Überschriften nehmen den Standardtext.'),
+          Text(tr('Die Webseite holt sich diese Texte innerhalb von 5 Minuten. Leere Überschriften nehmen den Standardtext.')),
           for (final f in fields) ...[
             const SizedBox(height: 16),
             TextField(
@@ -113,7 +114,7 @@ class _AdminScreenState extends State<AdminScreen> {
     final status = (d?['status'] as List?) ?? [];
     final log = (d?['log'] as List?) ?? [];
     final missing = status.where((s) => s['ok'] != true).length;
-    final day = DateFormat('E d.M. HH:mm', 'de_AT');
+    final day = DateFormat('E d.M. HH:mm', I18n.locale);
     return Scaffold(
       appBar: AppBar(title: const Text('System')),
       body: RefreshIndicator(
@@ -126,7 +127,7 @@ class _AdminScreenState extends State<AdminScreen> {
             if (d != null) ...[
               Padding(
                 padding: const EdgeInsets.all(4),
-                child: Text(missing == 0 ? 'Alles läuft.' : '$missing ${missing == 1 ? 'Punkt' : 'Punkte'} offen. Der Rest läuft.',
+                child: Text(missing == 0 ? tr('Alles läuft.') : missing == 1 ? tr('1 Punkt offen. Der Rest läuft.') : tr('{n} Punkte offen. Der Rest läuft.', {'n': missing}),
                     style: const TextStyle(fontSize: 18)),
               ),
               Card(
@@ -140,61 +141,61 @@ class _AdminScreenState extends State<AdminScreen> {
                     ),
                 ]),
               ),
-              _section('Push an die Android-App'),
+              _section(tr('Push an die Android-App')),
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     Text(d['fcm_project'] != null
-                        ? 'Firebase-Projekt: ${d['fcm_project']}'
-                        : 'Noch kein Firebase-Schlüssel. Bis dahin kommt alles über ntfy.'),
+                        ? tr('Firebase-Projekt: {p}', {'p': d['fcm_project']})
+                        : tr('Noch kein Firebase-Schlüssel. Bis dahin kommt alles über ntfy.')),
                     const SizedBox(height: 4),
                     Text(d['fcm_client'] != null
-                        ? 'App-Werte bereit (${d['fcm_client']}). Die App nutzt sie automatisch.'
-                        : (d['fcm_client_error'] as String? ?? 'App-Werte fehlen noch.'),
+                        ? tr('App-Werte bereit ({id}). Die App nutzt sie automatisch.', {'id': d['fcm_client']})
+                        : (d['fcm_client_error'] as String? ?? tr('App-Werte fehlen noch.')),
                         style: TextStyle(color: d['fcm_client'] != null ? null : Colors.orange.shade800)),
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
                       icon: const Icon(Icons.key_rounded),
-                      label: Text(d['fcm_project'] != null ? 'Schlüssel ersetzen' : 'Schlüssel einfügen'),
+                      label: Text(d['fcm_project'] != null ? tr('Schlüssel ersetzen') : tr('Schlüssel einfügen')),
                       onPressed: _busy
                           ? null
-                          : () => _paste('Firebase-Schlüssel',
-                              'Firebase-Konsole › Projekteinstellungen › Dienstkonten › „Neuen privaten Schlüssel generieren“. Inhalt der JSON-Datei kopieren und hier einfügen. Bleibt nur auf deinem Server.',
+                          : () => _paste(tr('Firebase-Schlüssel'),
+                              tr('Firebase-Konsole › Projekteinstellungen › Dienstkonten › „Neuen privaten Schlüssel generieren“. Inhalt der JSON-Datei kopieren und hier einfügen. Bleibt nur auf deinem Server.'),
                               'fcm'),
                     ),
                     if (d['fcm_project'] != null && d['fcm_client'] == null)
                       OutlinedButton.icon(
                         icon: const Icon(Icons.refresh_rounded),
-                        label: const Text('App-Werte automatisch holen'),
+                        label: Text(tr('App-Werte automatisch holen')),
                         onPressed: _busy ? null : () => _run('fcm-discover'),
                       ),
                     TextButton(
                       onPressed: _busy
                           ? null
                           : () => _paste('google-services.json',
-                              'Nur nötig, wenn das automatische Holen nicht klappt: Firebase-Konsole › Projekteinstellungen › Deine Apps › Android › google-services.json.',
+                              tr('Nur nötig, wenn das automatische Holen nicht klappt: Firebase-Konsole › Projekteinstellungen › Deine Apps › Android › google-services.json.'),
                               'fcm-client'),
-                      child: const Text('google-services.json einfügen'),
+                      child: Text(tr('google-services.json einfügen')),
                     ),
                   ]),
                 ),
               ),
-              _section('Webseite'),
+              _section(tr('Webseite')),
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    const Text('Die öffentliche Webseite ist ein eigener Bereich in der Weiche. Überschrift, Impressum und Datenschutz-Zusatz stellst du hier ein.'),
+                    Text(tr('Die öffentliche Webseite ist ein eigener Bereich in der Weiche. Überschrift, Impressum und Datenschutz-Zusatz stellst du hier ein.')),
                     if ((d['site']?['impressum'] ?? '') == '')
                       Padding(
                         padding: const EdgeInsets.only(top: 6),
-                        child: Text('Impressum fehlt noch.', style: TextStyle(color: Colors.orange.shade800)),
+                        child: Text(tr('Impressum fehlt noch.'), style: TextStyle(color: Colors.orange.shade800)),
                       ),
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
                       icon: const Icon(Icons.edit_note_rounded),
-                      label: const Text('Texte bearbeiten'),
+                      label: Text(tr('Texte bearbeiten')),
                       onPressed: _busy || d['site_fields'] == null ? null : () => _editSite(d),
                     ),
                   ]),
@@ -205,25 +206,25 @@ class _AdminScreenState extends State<AdminScreen> {
                 child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Text('Cronjob beim Hoster (alle 5 Minuten):'),
+                    Text(tr('Cronjob beim Hoster (alle 5 Minuten):')),
                     SelectableText('${d['cron_cli']}', style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
                     if (d['cron_url'] != null) ...[
                       const SizedBox(height: 8),
-                      const Text('Optional genauer – cron-job.org jede Minute auf:'),
+                      Text(tr('Optional genauer – cron-job.org jede Minute auf:')),
                       SelectableText('${d['cron_url']}', style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
                     ],
                   ]),
                 ),
               ),
-              _section('Verbindung und Protokoll'),
+              _section(tr('Verbindung und Protokoll')),
               OutlinedButton.icon(
                 icon: const Icon(Icons.network_check_rounded),
-                label: const Text('Verbindung zu ntfy prüfen'),
+                label: Text(tr('Verbindung zu ntfy prüfen')),
                 onPressed: _busy ? null : () => _run('probe'),
               ),
               Card(
                 child: Column(children: [
-                  if (log.isEmpty) const ListTile(title: Text('Noch keine Meldungen verschickt.')),
+                  if (log.isEmpty) ListTile(title: Text(tr('Noch keine Meldungen verschickt.'))),
                   for (final l in log)
                     ListTile(
                       dense: true,

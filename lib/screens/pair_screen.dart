@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/api.dart';
 import '../services/location_service.dart';
 import '../services/notification_service.dart';
+import '../services/i18n.dart';
 
 /// Einmalig: Handy mit dem Mom-Watch-Server koppeln. Den Code gibt es in der
 /// Web-App unter Einstellungen (für Mama: „Mama hinzufügen“, für Kinder:
@@ -42,14 +43,13 @@ class _PairScreenState extends State<PairScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Mom Watch einrichten')),
+      appBar: AppBar(title: Text(tr('Mom Watch einrichten'))),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            const Text(
-              'Den 6-stelligen Code zeigt die Mom-Watch-Webseite: '
-              'für dein Handy unter „Mein Handy“, für Mamas Handy unter „Familie“.',
+            Text(
+              tr('Den 6-stelligen Code zeigt die Mom-Watch-Webseite: für dein Handy unter „Mein Handy“, für Mamas Handy unter „Familie“.'),
               style: TextStyle(fontSize: 18),
             ),
             const SizedBox(height: 20),
@@ -57,12 +57,12 @@ class _PairScreenState extends State<PairScreen> {
               controller: _code,
               textCapitalization: TextCapitalization.characters,
               style: const TextStyle(fontSize: 28, letterSpacing: 4),
-              decoration: const InputDecoration(
-                  labelText: 'Kopplungs-Code', border: OutlineInputBorder()),
+              decoration: InputDecoration(
+                  labelText: tr('Kopplungs-Code'), border: OutlineInputBorder()),
             ),
             const SizedBox(height: 16),
             ExpansionTile(
-              title: const Text('Server-Adresse'),
+              title: Text(tr('Server-Adresse')),
               subtitle: Text(_server.text),
               children: [
                 TextField(
@@ -85,7 +85,7 @@ class _PairScreenState extends State<PairScreen> {
                 onPressed: _busy ? null : _pair,
                 child: _busy
                     ? const CircularProgressIndicator()
-                    : const Text('Koppeln', style: TextStyle(fontSize: 22)),
+                    : Text(tr('Koppeln'), style: TextStyle(fontSize: 22)),
               ),
             ),
           ],

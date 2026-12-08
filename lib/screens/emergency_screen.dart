@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/models.dart';
+import '../services/i18n.dart';
 
 Future<void> callNumber(String number) async {
   final clean = number.replaceAll(RegExp(r'[^0-9+]'), '');
@@ -27,9 +28,9 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
     _sent = true;
     await widget.onSos(reason);
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content:
-              Text('Familie wurde alarmiert.', style: TextStyle(fontSize: 20))));
+              Text(tr('Familie wurde alarmiert.'), style: TextStyle(fontSize: 20))));
     }
   }
 
@@ -55,31 +56,31 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
   Widget build(BuildContext context) {
     final kids = widget.family.where((f) => f.phone.isNotEmpty).toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('Notruf')),
+      appBar: AppBar(title: Text(tr('Notruf'))),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            _tile('🔔', 'Familie alarmieren', Colors.orange.shade800,
-                () => _sos('Hilfe-Knopf')),
+            _tile('🔔', tr('Familie alarmieren'), Colors.orange.shade800,
+                () => _sos(tr('Hilfe-Knopf'))),
             const SizedBox(height: 18),
             for (final k in kids) ...[
               _tile('📞', k.name, Colors.green.shade700, () => callNumber(k.phone)),
               const SizedBox(height: 12),
             ],
             const Divider(height: 32),
-            _tile('🚑', 'Rettung 144', Colors.red.shade700, () {
-              _sos('Ruft Rettung (144)');
+            _tile('🚑', tr('Rettung 144'), Colors.red.shade700, () {
+              _sos(tr('Ruft Rettung (144)'));
               callNumber('144');
             }),
             const SizedBox(height: 12),
-            _tile('👮', 'Polizei 133', Colors.blue.shade800, () {
-              _sos('Ruft Polizei (133)');
+            _tile('👮', tr('Polizei 133'), Colors.blue.shade800, () {
+              _sos(tr('Ruft Polizei (133)'));
               callNumber('133');
             }),
             const SizedBox(height: 12),
-            _tile('🆘', 'Euro-Notruf 112', Colors.red.shade900, () {
-              _sos('Ruft Notruf (112)');
+            _tile('🆘', tr('Euro-Notruf 112'), Colors.red.shade900, () {
+              _sos(tr('Ruft Notruf (112)'));
               callNumber('112');
             }),
           ],

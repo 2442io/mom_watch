@@ -4,6 +4,10 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.10.0
+- Webseite auf Englisch: nach Browser-Sprache oder über den Umschalter „Deutsch | English“ unten (merkt sich die Wahl). Englische Überschriften optional unter System › Webseite.
+- App auf Englisch: Einstellungen › Sprache (Wie das Handy, Deutsch, English). Datumsformate passen sich an. Meldungen, die der Server schickt (Push, ntfy, Hinweise), sind vorerst noch deutsch.
+
 ## 0.9.1
 - Die Adresse des Servers (z. B. `/mom/`) zeigt Besuchern jetzt die Webseite, ebenso `/impressum` und `/datenschutz`. Erst „Anmelden“ führt in den Server. Wer angemeldet ist, sieht dort wie bisher seine Übersicht.
 - Die Webseite ist zusätzlich immer unter `/web/` erreichbar.

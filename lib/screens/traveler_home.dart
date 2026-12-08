@@ -11,6 +11,7 @@ import '../services/notification_service.dart';
 import 'emergency_screen.dart';
 import 'trip_progress.dart';
 import 'settings_screen.dart';
+import '../services/i18n.dart';
 
 /// Startseite für Mama: sehr groß, wenige Knöpfe.
 class TravelerHome extends StatefulWidget {
@@ -103,7 +104,7 @@ class _TravelerHomeState extends State<TravelerHome> with WidgetsBindingObserver
     final c = s?.checkin;
     return Scaffold(
       appBar: AppBar(
-        title: Text('Hallo ${s?.myName ?? ''}'),
+        title: Text(tr('Hallo {name}', {'name': s?.myName ?? ''})),
         actions: [
           IconButton(
             icon: const Icon(Icons.settings_rounded),
@@ -156,7 +157,7 @@ class _TravelerHomeState extends State<TravelerHome> with WidgetsBindingObserver
             child: FilledButton.icon(
               style: FilledButton.styleFrom(backgroundColor: Pal.of(context).danger, foregroundColor: Colors.white),
               icon: const Icon(Icons.sos_rounded, size: 36),
-              label: const Text('NOTRUF / HILFE', style: TextStyle(fontSize: 26)),
+              label: Text(tr('NOTRUF / HILFE'), style: TextStyle(fontSize: 26)),
               onPressed: () => Navigator.push(
                 context,
                 MaterialPageRoute(
@@ -182,7 +183,7 @@ class _ActivityPicker extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('Wohin gehst du?',
+          Text(tr('Wohin gehst du?'),
               style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold)),
           const SizedBox(height: 12),
           Expanded(
@@ -227,10 +228,10 @@ class _DurationPicker extends StatelessWidget {
   const _DurationPicker({required this.activity});
 
   static String label(int m) => m < 60
-      ? '$m Minuten'
+      ? tr('{m} Minuten', {'m': m})
       : m % 60 == 0
-          ? '${m ~/ 60} Stunde${m == 60 ? '' : 'n'}'
-          : '${m ~/ 60}½ Stunden';
+          ? (m == 60 ? tr('1 Stunde') : tr('{h} Stunden', {'h': m ~/ 60}))
+          : tr('{h}½ Stunden', {'h': m ~/ 60});
 
   @override
   Widget build(BuildContext context) {
@@ -241,7 +242,7 @@ class _DurationPicker extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            const Text('Wie lange ungefähr?',
+            Text(tr('Wie lange ungefähr?'),
                 style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold)),
             const SizedBox(height: 12),
             for (final m in options)
@@ -275,14 +276,14 @@ class _ActiveCheckin extends StatelessWidget {
     final a = activityByKey(c.activity);
     final left = c.deadline.difference(DateTime.now()).inMinutes;
     final overdue = c.isAlarm || left < 0;
-    final hm = DateFormat.Hm('de_AT');
+    final hm = DateFormat.Hm(I18n.locale);
     final acked = c.acks.map((x) => x.name).where((n) => n.isNotEmpty).toList();
 
     final headline = switch (c.status) {
-      'sos' => 'Hilfe wurde gerufen.\nDie Familie ist informiert.',
-      'escalated' => 'Die Familie wurde alarmiert.\nBitte melde dich!',
-      _ when overdue => 'Zeit ist um!\nIst alles in Ordnung?',
-      _ => '${a.emoji} ${a.label}\nzurück bis ca. ${hm.format(c.deadline)}',
+      'sos' => tr('Hilfe wurde gerufen.\nDie Familie ist informiert.'),
+      'escalated' => tr('Die Familie wurde alarmiert.\nBitte melde dich!'),
+      _ when overdue => tr('Zeit ist um!\nIst alles in Ordnung?'),
+      _ => '${a.emoji} ${a.label}\n${tr('zurück bis ca. {t}', {'t': hm.format(c.deadline)})}',
     };
 
     return Container(
@@ -304,20 +305,20 @@ class _ActiveCheckin extends StatelessWidget {
           if (!overdue)
             Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: Text('noch ca. $left Min.',
+              child: Text(tr('noch ca. {m} Min.', {'m': left}),
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontSize: 22)),
             ),
           const SizedBox(height: 8),
           Text(
             acked.isEmpty
-                ? 'Noch niemand hat es gesehen.'
-                : 'Gesehen von: ${acked.join(', ')} ✓',
+                ? tr('Noch niemand hat es gesehen.')
+                : tr('Gesehen von: {who} ✓', {'who': acked.join(', ')}),
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 18),
           ),
           if (c.handledBy != null)
-            Text('${c.handledBy} kümmert sich.',
+            Text(tr('{name} kümmert sich.', {'name': c.handledBy}),
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
           const SizedBox(height: 24),
@@ -326,7 +327,7 @@ class _ActiveCheckin extends StatelessWidget {
             child: FilledButton.icon(
               style: FilledButton.styleFrom(backgroundColor: Pal.of(context).brand),
               icon: const Icon(Icons.home_rounded, size: 40),
-              label: const Text('Bin zurück', style: TextStyle(fontSize: 32)),
+              label: Text(tr('Bin zurück'), style: TextStyle(fontSize: 32)),
               onPressed: onDone,
             ),
           ),

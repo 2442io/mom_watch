@@ -6,13 +6,14 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/api.dart';
 import '../services/models.dart';
 import 'emergency_screen.dart';
+import '../services/i18n.dart';
 
 void _snack(BuildContext context, String text) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
 /// Fragt einen Text ab (Name eines Netzwerks, Einladungs-Link …).
 Future<String?> _ask(BuildContext context,
-    {required String title, String label = 'Name', String initial = '', String? hint, String ok = 'OK'}) {
+    {required String title, String? label, String initial = '', String? hint, String? ok}) {
   final c = TextEditingController(text: initial);
   return showDialog<String>(
     context: context,
@@ -21,12 +22,12 @@ Future<String?> _ask(BuildContext context,
       content: TextField(
         controller: c,
         autofocus: true,
-        decoration: InputDecoration(labelText: label, hintText: hint),
+        decoration: InputDecoration(labelText: label ?? tr('Name'), hintText: hint),
         onSubmitted: (v) => Navigator.pop(d, v.trim()),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(d), child: const Text('Abbrechen')),
-        FilledButton(onPressed: () => Navigator.pop(d, c.text.trim()), child: Text(ok)),
+        TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('Abbrechen'))),
+        FilledButton(onPressed: () => Navigator.pop(d, c.text.trim()), child: Text(ok ?? tr('OK'))),
       ],
     ),
   );
@@ -38,7 +39,7 @@ Future<bool> _confirm(BuildContext context, String text, String ok) async =>
       builder: (d) => AlertDialog(
         content: Text(text),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Abbrechen')),
+          TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Abbrechen'))),
           FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(ok)),
         ],
       ),
@@ -50,15 +51,15 @@ Future<bool> acceptInviteDialog(BuildContext context) async {
   final clip = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
   if (!context.mounted) return false;
   final link = await _ask(context,
-      title: 'Einladung annehmen',
-      label: 'Einladungs-Link',
-      hint: '…/einladung/…',
+      title: tr('Einladung annehmen'),
+      label: tr('Einladungs-Link'),
+      hint: tr('…/einladung/…'),
       initial: clip.contains('/einladung/') ? clip.trim() : '',
-      ok: 'Beitreten');
+      ok: tr('Beitreten'));
   if (link == null || link.isEmpty || !context.mounted) return false;
   try {
     final r = await Api.instance.acceptInvite(link);
-    if (context.mounted) _snack(context, r['msg'] as String? ?? 'Beigetreten.');
+    if (context.mounted) _snack(context, r['msg'] as String? ?? tr('Beigetreten.'));
     return true;
   } catch (e) {
     if (context.mounted) _snack(context, '$e');
@@ -98,7 +99,7 @@ class _NetworksScreenState extends State<NetworksScreen> {
 
   Future<void> _create() async {
     final name = await _ask(context,
-        title: 'Neues Netzwerk', hint: 'z. B. Familie, Wanderfreunde', ok: 'Anlegen');
+        title: tr('Neues Netzwerk'), hint: tr('z. B. Familie, Wanderfreunde'), ok: tr('Anlegen'));
     if (name == null || name.isEmpty) return;
     try {
       final n = await Api.instance.createNetwork(name);
@@ -120,10 +121,10 @@ class _NetworksScreenState extends State<NetworksScreen> {
   Widget build(BuildContext context) {
     final nets = _nets;
     return Scaffold(
-      appBar: AppBar(title: const Text('Netzwerke')),
+      appBar: AppBar(title: Text(tr('Netzwerke'))),
       floatingActionButton: FloatingActionButton.extended(
         icon: const Icon(Icons.group_add_rounded),
-        label: const Text('Neues Netzwerk'),
+        label: Text(tr('Neues Netzwerk')),
         onPressed: _create,
       ),
       body: RefreshIndicator(
@@ -131,18 +132,17 @@ class _NetworksScreenState extends State<NetworksScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
           children: [
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(4, 0, 4, 12),
-              child: Text('Wer deine Unterwegs-Meldungen bekommt. Du kannst in mehreren '
-                  'Netzwerken sein, z. B. Familie und Wanderfreunde.'),
+              child: Text(tr('Wer deine Unterwegs-Meldungen bekommt. Du kannst in mehreren Netzwerken sein, z. B. Familie und Wanderfreunde.')),
             ),
             if (_error != null) Card(child: ListTile(leading: const Icon(Icons.error_outline_rounded), title: Text(_error!))),
             if (nets == null && _error == null) const Center(child: CircularProgressIndicator()),
             if (nets != null && nets.isEmpty)
-              const Card(
+              Card(
                 child: Padding(
                   padding: EdgeInsets.all(16),
-                  child: Text('Du bist noch in keinem Netzwerk. Leg eins an oder nimm eine Einladung an.'),
+                  child: Text(tr('Du bist noch in keinem Netzwerk. Leg eins an oder nimm eine Einladung an.')),
                 ),
               ),
             for (final n in nets ?? <NetworkDetail>[])
@@ -150,8 +150,8 @@ class _NetworksScreenState extends State<NetworksScreen> {
                 child: ListTile(
                   leading: const CircleAvatar(child: Icon(Icons.groups_rounded)),
                   title: Text(n.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: Text('${n.members.length} ${n.members.length == 1 ? 'Person' : 'Personen'}'
-                      ' · du bist ${roleLabels[n.role] ?? n.role}'),
+                  subtitle: Text('${n.members.length} ${n.members.length == 1 ? tr('Person') : tr('Personen')}'
+                      '${tr(' · du bist {role}', {'role': roleLabel(n.role)})}'),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => _open(n),
                 ),
@@ -159,7 +159,7 @@ class _NetworksScreenState extends State<NetworksScreen> {
             const SizedBox(height: 8),
             OutlinedButton.icon(
               icon: const Icon(Icons.mark_email_read_rounded),
-              label: const Text('Einladung annehmen'),
+              label: Text(tr('Einladung annehmen')),
               onPressed: () async {
                 if (await acceptInviteDialog(context)) _load();
               },
@@ -194,7 +194,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
           .toList();
       if (!mounted) return r;
       if (r['gone'] == true) {
-        _snack(context, r['msg'] as String? ?? 'Erledigt.');
+        _snack(context, r['msg'] as String? ?? tr('Erledigt.'));
         Navigator.pop(context);
         return r;
       }
@@ -215,9 +215,8 @@ class _NetworkScreenState extends State<NetworkScreen> {
     final link = r?['link'] as String?;
     if (link == null || !mounted) return;
     await SharePlus.instance.share(ShareParams(
-      subject: 'Einladung: ${n.name}',
-      text: 'Komm in unser Netzwerk „${n.name}“ bei Mom Watch. Dann siehst du, wenn jemand '
-          'unterwegs ist, und bekommst einen Alarm, wenn sich jemand nicht zurückmeldet:\n$link',
+      subject: tr('Einladung: {n}', {'n': n.name}),
+      text: tr('Komm in unser Netzwerk „{n}“ bei Mom Watch. Dann siehst du, wenn jemand unterwegs ist, und bekommst einen Alarm, wenn sich jemand nicht zurückmeldet:\n{link}', {'n': n.name, 'link': link}),
     ));
   }
 
@@ -225,42 +224,41 @@ class _NetworkScreenState extends State<NetworkScreen> {
     await showDialog<void>(
       context: context,
       builder: (d) => AlertDialog(
-        title: Text('Code für $name'),
+        title: Text(tr('Code für {name}', {'name': name})),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Center(
             child: SelectableText(code,
                 style: const TextStyle(fontSize: 40, fontWeight: FontWeight.bold, letterSpacing: 8)),
           ),
           const SizedBox(height: 12),
-          Text('1. Auf dem Handy von $name die Mom-Watch-App installieren (${Api.instance.server}/app).\n'
-              '2. App öffnen, diesen Code eingeben, „Koppeln“ tippen.\n'
-              '3. Alle Fragen mit „Erlauben“ beantworten.'),
+          Text(tr('1. Auf dem Handy von {name} die Mom-Watch-App installieren ({url}).\n', {'name': name, 'url': '${Api.instance.server}/app'})
+              + tr('2. App öffnen, diesen Code eingeben, „Koppeln“ tippen.\n3. Alle Fragen mit „Erlauben“ beantworten.')),
           const SizedBox(height: 8),
-          const Text('Gültig 30 Minuten und nur einmal.', style: TextStyle(fontSize: 13)),
+          Text(tr('Gültig 30 Minuten und nur einmal.'), style: TextStyle(fontSize: 13)),
         ]),
-        actions: [FilledButton(onPressed: () => Navigator.pop(d), child: const Text('Fertig'))],
+        actions: [FilledButton(onPressed: () => Navigator.pop(d), child: Text(tr('Fertig')))],
       ),
     );
   }
 
   Future<void> _addMama() async {
-    final name = TextEditingController(text: 'Mama');
+    final name = TextEditingController(text: tr('Mama'));
     final phone = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
       builder: (d) => AlertDialog(
-        title: const Text('Jemanden ohne eigenes Konto dazunehmen'),
+        title: Text(tr('Jemanden ohne eigenes Konto dazunehmen')),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('Für Mama, Oma, Opa …: Sie bekommen die einfache App mit großen Knöpfen.'),
-          TextField(controller: name, decoration: const InputDecoration(labelText: 'Name')),
+          Text(tr('Für Mama, Oma, Opa …: Sie bekommen die einfache App mit großen Knöpfen.')),
+          TextField(controller: name, decoration: InputDecoration(labelText: tr('Name'))),
           TextField(
               controller: phone,
               keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(labelText: 'Telefonnummer', hintText: '+43 …')),
+              decoration: InputDecoration(labelText: tr('Telefonnummer'), hintText: '+43 …')),
         ]),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Abbrechen')),
-          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Anlegen und Code zeigen')),
+          TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Abbrechen'))),
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(tr('Anlegen und Code zeigen'))),
         ],
       ),
     );
@@ -277,11 +275,11 @@ class _NetworkScreenState extends State<NetworkScreen> {
       builder: (d) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           ListTile(title: Text(m.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-              subtitle: Text(roleLabels[m.role] ?? m.role)),
+              subtitle: Text(roleLabel(m.role))),
           if (m.phone.isNotEmpty && !m.me)
             ListTile(
                 leading: const Icon(Icons.call_rounded),
-                title: Text('${m.name} anrufen'),
+                title: Text(tr('{name} anrufen', {'name': m.name})),
                 onTap: () {
                   Navigator.pop(d);
                   callNumber(m.phone);
@@ -289,7 +287,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
           if (m.isMama && n.canManage)
             ListTile(
                 leading: const Icon(Icons.pin_rounded),
-                title: Text(m.paired ? 'Code für weiteres Handy' : 'Code fürs Handy'),
+                title: Text(m.paired ? tr('Code für weiteres Handy') : tr('Code fürs Handy')),
                 onTap: () async {
                   Navigator.pop(d);
                   final r = await _act('pair', {'id': m.id});
@@ -299,20 +297,20 @@ class _NetworkScreenState extends State<NetworkScreen> {
           if (m.isMama && n.canManage)
             ListTile(
                 leading: const Icon(Icons.edit_rounded),
-                title: const Text('Name / Nummer ändern'),
+                title: Text(tr('Name / Nummer ändern')),
                 onTap: () async {
                   Navigator.pop(d);
-                  final name = await _ask(context, title: 'Name', initial: m.name);
+                  final name = await _ask(context, title: tr('Name'), initial: m.name);
                   if (name == null || !mounted) return;
-                  final phone = await _ask(context, title: 'Telefonnummer', label: 'Nummer', initial: m.phone);
+                  final phone = await _ask(context, title: tr('Telefonnummer'), label: tr('Nummer'), initial: m.phone);
                   if (phone == null) return;
                   await _act('edit', {'id': m.id, 'name': name, 'phone': phone});
                 }),
           if (n.isFounder && !m.me && !m.isMama)
             ListTile(
                 leading: const Icon(Icons.shield_rounded),
-                title: Text(m.role == 'moderator' ? 'Moderator entziehen' : 'Zum Moderator machen'),
-                subtitle: const Text('Moderatoren können einladen und Mitglieder verwalten'),
+                title: Text(m.role == 'moderator' ? tr('Moderator entziehen') : tr('Zum Moderator machen')),
+                subtitle: Text(tr('Moderatoren können einladen und Mitglieder verwalten')),
                 onTap: () {
                   Navigator.pop(d);
                   _act('role', {'id': m.id, 'role': m.role == 'moderator' ? 'member' : 'moderator'});
@@ -320,10 +318,10 @@ class _NetworkScreenState extends State<NetworkScreen> {
           if (canRemove)
             ListTile(
                 leading: const Icon(Icons.person_remove_rounded, color: Colors.red),
-                title: const Text('Aus dem Netzwerk entfernen', style: TextStyle(color: Colors.red)),
+                title: Text(tr('Aus dem Netzwerk entfernen'), style: TextStyle(color: Colors.red)),
                 onTap: () async {
                   Navigator.pop(d);
-                  if (await _confirm(context, '${m.name} aus „${n.name}“ entfernen?', 'Entfernen')) {
+                  if (await _confirm(context, tr('{name} aus „{n}“ entfernen?', {'name': m.name, 'n': n.name}), tr('Entfernen'))) {
                     _act('remove', {'id': m.id});
                   }
                 }),
@@ -342,22 +340,22 @@ class _NetworkScreenState extends State<NetworkScreen> {
             onSelected: (v) async {
               switch (v) {
                 case 'rename':
-                  final name = await _ask(context, title: 'Netzwerk umbenennen', initial: n.name, ok: 'Speichern');
+                  final name = await _ask(context, title: tr('Netzwerk umbenennen'), initial: n.name, ok: tr('Speichern'));
                   if (name != null && name.isNotEmpty) _act('rename', {'name': name});
                 case 'revoke':
                   _act('revoke');
                 case 'delete':
-                  if (await _confirm(context, 'Netzwerk „${n.name}“ für alle löschen?', 'Löschen')) _act('delete');
+                  if (await _confirm(context, tr('Netzwerk „{n}“ für alle löschen?', {'n': n.name}), tr('Löschen'))) _act('delete');
                 case 'leave':
-                  if (await _confirm(context, 'Netzwerk „${n.name}“ verlassen?', 'Verlassen')) _act('leave');
+                  if (await _confirm(context, tr('Netzwerk „{n}“ verlassen?', {'n': n.name}), tr('Verlassen'))) _act('leave');
               }
             },
             itemBuilder: (_) => [
-              if (n.isFounder) const PopupMenuItem(value: 'rename', child: Text('Umbenennen')),
+              if (n.isFounder) PopupMenuItem(value: 'rename', child: Text(tr('Umbenennen'))),
               if (n.canManage && n.openInvites > 0)
-                const PopupMenuItem(value: 'revoke', child: Text('Einladungs-Links ungültig machen')),
-              if (n.isFounder) const PopupMenuItem(value: 'delete', child: Text('Netzwerk löschen')),
-              if (!n.isFounder) const PopupMenuItem(value: 'leave', child: Text('Netzwerk verlassen')),
+                PopupMenuItem(value: 'revoke', child: Text(tr('Einladungs-Links ungültig machen'))),
+              if (n.isFounder) PopupMenuItem(value: 'delete', child: Text(tr('Netzwerk löschen'))),
+              if (!n.isFounder) PopupMenuItem(value: 'leave', child: Text(tr('Netzwerk verlassen'))),
             ],
           ),
         ],
@@ -368,20 +366,19 @@ class _NetworkScreenState extends State<NetworkScreen> {
           if (_busy) const LinearProgressIndicator(),
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 4, 4, 12),
-            child: Text('${n.members.length} ${n.members.length == 1 ? 'Person' : 'Personen'}'
-                ' · du bist ${roleLabels[n.role] ?? n.role}'),
+            child: Text('${n.members.length} ${n.members.length == 1 ? tr('Person') : tr('Personen')}'
+                '${tr(' · du bist {role}', {'role': roleLabel(n.role)})}'),
           ),
           if (n.canManage) ...[
             FilledButton.icon(
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
               icon: const Icon(Icons.share_rounded),
-              label: const Text('Jemanden einladen', style: TextStyle(fontSize: 18)),
+              label: Text(tr('Jemanden einladen'), style: TextStyle(fontSize: 18)),
               onPressed: _busy ? null : _invite,
             ),
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(4, 6, 4, 12),
-              child: Text('Du schickst einen Link (z. B. per WhatsApp). Er gilt 7 Tage. '
-                  'Wer ihn öffnet, meldet sich an und ist dabei.',
+              child: Text(tr('Du schickst einen Link (z. B. per WhatsApp). Er gilt 7 Tage. Wer ihn öffnet, meldet sich an und ist dabei.'),
                   style: TextStyle(fontSize: 13)),
             ),
           ],
@@ -395,8 +392,8 @@ class _NetworkScreenState extends State<NetworkScreen> {
                   ),
                   title: Text(m.me ? '${m.name} (du)' : m.name),
                   subtitle: Text([
-                    if (m.role != 'member') roleLabels[m.role] ?? m.role,
-                    if (m.isMama) m.paired ? 'Einfache App' : 'Handy noch nicht verbunden',
+                    if (m.role != 'member') roleLabel(m.role),
+                    if (m.isMama) m.paired ? tr('Einfache App') : tr('Handy noch nicht verbunden'),
                     if (m.phone.isNotEmpty) m.phone,
                   ].join(' · ')),
                   trailing: const Icon(Icons.more_vert_rounded),
@@ -407,14 +404,14 @@ class _NetworkScreenState extends State<NetworkScreen> {
           if (n.canManage)
             OutlinedButton.icon(
               icon: const Icon(Icons.elderly_rounded),
-              label: const Text('Mama / Oma ohne eigenes Konto dazunehmen'),
+              label: Text(tr('Mama / Oma ohne eigenes Konto dazunehmen')),
               onPressed: _busy ? null : _addMama,
             ),
           const SizedBox(height: 16),
           TextButton(
             onPressed: () => launchUrl(Uri.parse('${Api.instance.server}/netzwerke/${n.id}'),
                 mode: LaunchMode.externalApplication),
-            child: const Text('Auch im Web öffnen'),
+            child: Text(tr('Auch im Web öffnen')),
           ),
         ],
       ),

@@ -14,6 +14,7 @@ import 'motion.dart';
 import 'palette.dart';
 import '../services/updater.dart';
 import '../services/notification_service.dart';
+import '../services/i18n.dart';
 
 /// Ansicht für alle mit eigenem Konto: selbst unterwegs melden, die Meldungen
 /// der Netzwerke sehen, bestätigen, kümmern, anrufen.
@@ -98,7 +99,7 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
     if (r != null && mounted) {
       setState(() => _s = r);
       ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Gemeldet. Dein Netzwerk ist informiert.')));
+          SnackBar(content: Text(tr('Gemeldet. Dein Netzwerk ist informiert.'))));
     }
   }
 
@@ -133,11 +134,11 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
           ? null
           : FloatingActionButton.extended(
               icon: const Icon(Icons.hiking_rounded),
-              label: const Text('Ich bin unterwegs'),
+              label: Text(tr('Ich bin unterwegs')),
               onPressed: () => _newTrip(s),
             ),
       appBar: AppBar(
-        title: Text(s == null || s.myName.isEmpty ? 'Mom Watch' : 'Hallo ${s.myName.split(' ').first}'),
+        title: Text(s == null || s.myName.isEmpty ? 'Mom Watch' : tr('Hallo {name}', {'name': s.myName.split(' ').first})),
       ),
       body: s == null
           ? Center(
@@ -157,12 +158,11 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
                             child: Text('⚠️ $_error'))),
                   UpdateBanner(update: s.update),
                   if (!s.push)
-                    const Card(
+                    Card(
                       child: Padding(
                         padding: EdgeInsets.all(12),
                         child: Text(
-                            'Push ist am Server noch nicht eingerichtet. '
-                            'Meldungen kommen bis dahin über ntfy.'),
+                            tr('Push ist am Server noch nicht eingerichtet. Meldungen kommen bis dahin über ntfy.')),
                       ),
                     ),
                   if (s.networks.isEmpty)
@@ -170,18 +170,17 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
                       child: Padding(
                         padding: const EdgeInsets.all(16),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                          const Text('Du bist noch in keinem Netzwerk. Leg eins an, z. B. „Familie“, '
-                              'oder nimm eine Einladung an.'),
+                          Text(tr('Du bist noch in keinem Netzwerk. Leg eins an, z. B. „Familie“, oder nimm eine Einladung an.')),
                           const SizedBox(height: 12),
                           FilledButton.icon(
                             icon: const Icon(Icons.group_add_rounded),
-                            label: const Text('Netzwerk anlegen'),
+                            label: Text(tr('Netzwerk anlegen')),
                             onPressed: _openNetworks,
                           ),
                           const SizedBox(height: 8),
                           OutlinedButton.icon(
                             icon: const Icon(Icons.mark_email_read_rounded),
-                            label: const Text('Einladung annehmen'),
+                            label: Text(tr('Einladung annehmen')),
                             onPressed: () async {
                               if (await acceptInviteDialog(context)) _refresh();
                             },
@@ -197,10 +196,10 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
                       onCancel: () => _cancel(s.checkin!),
                     ),
                   if (s.open.isEmpty)
-                    const Card(
+                    Card(
                       child: Padding(
                         padding: EdgeInsets.all(24),
-                        child: Text('✅ Aus deinen Netzwerken ist gerade niemand unterwegs.',
+                        child: Text(tr('✅ Aus deinen Netzwerken ist gerade niemand unterwegs.'),
                             style: TextStyle(fontSize: 18)),
                       ),
                     ),
@@ -213,9 +212,9 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
                       onClose: () => _do(() => api.close(c.id)),
                     ),
                   if (s.recent.isNotEmpty) ...[
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.fromLTRB(4, 20, 4, 8),
-                      child: Text('Verlauf',
+                      child: Text(tr('Verlauf'),
                           style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                     ),
                     for (final c in s.recent) _HistoryTile(checkin: c),
@@ -245,19 +244,19 @@ class _OpenCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = checkin;
     final a = activityByKey(c.activity);
-    final t = DateFormat.Hm('de_AT');
+    final t = DateFormat.Hm(I18n.locale);
     final left = c.deadline.difference(DateTime.now()).inMinutes;
     final iAcked = c.acks.any((x) => x.id == myId);
 
     final (Color color, String status) = switch (c.status) {
-      'sos' => (Pal.of(context).dangerSoft, '🆘 HILFE: ${c.sosReason ?? 'Notfall'}'),
-      'escalated' => (Pal.of(context).dangerSoft, '🚨 Keine Rückmeldung seit ${t.format(c.deadline)}!'),
-      'due' => (Pal.of(context).warnSoft, '⏰ Zeit um – Alarm ans Netzwerk in ${_mmss(c.escalateAt)}'),
+      'sos' => (Pal.of(context).dangerSoft, tr('🆘 HILFE: {r}', {'r': c.sosReason ?? tr('Notfall')})),
+      'escalated' => (Pal.of(context).dangerSoft, tr('🚨 Keine Rückmeldung seit {t}!', {'t': t.format(c.deadline)})),
+      'due' => (Pal.of(context).warnSoft, tr('⏰ Zeit um – Alarm ans Netzwerk in {t}', {'t': _mmss(c.escalateAt)})),
       _ => (
           Pal.of(context).okSoft,
           left >= 0
-              ? 'Zurück bis ca. ${t.format(c.deadline)} (noch $left Min.)'
-              : 'Zeit gerade abgelaufen'
+              ? tr('Zurück bis ca. {t} (noch {m} Min.)', {'t': t.format(c.deadline), 'm': left})
+              : tr('Zeit gerade abgelaufen')
         ),
     };
     final acked = c.acks.map((x) => x.name).join(', ');
@@ -278,51 +277,51 @@ class _OpenCard extends StatelessWidget {
             const SizedBox(height: 6),
             if (c.status == 'due')
               Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
-                const Text('⏰ Zeit um – Alarm ans Netzwerk in ', style: TextStyle(fontSize: 18)),
+                Text(tr('⏰ Zeit um – Alarm ans Netzwerk in '), style: TextStyle(fontSize: 18)),
                 RollingText(_mmss(c.escalateAt),
                     falling: true, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
               ])
             else
               Text(status, style: const TextStyle(fontSize: 18)),
-            Text('Los um ${t.format(c.startedAt)}'
-                '${c.extensions > 0 ? ' · ${c.extensions}× verlängert' : ''}'),
-            Text(acked.isNotEmpty ? 'Gesehen: $acked' : 'Noch nicht gesehen'),
-            if (c.networks.isNotEmpty) Text('Netzwerk: ${c.networks.join(', ')}'),
+            Text(tr('Los um {t}', {'t': t.format(c.startedAt)}) +
+                (c.extensions > 0 ? tr(' · {n}× verlängert', {'n': c.extensions}) : '')),
+            Text(acked.isNotEmpty ? tr('Gesehen: {who}', {'who': acked}) : tr('Noch nicht gesehen')),
+            if (c.networks.isNotEmpty) Text(tr('Netzwerk: {n}', {'n': c.networks.join(', ')})),
             if (c.handledBy != null)
-              Text('👉 ${c.handledBy} kümmert sich',
+              Text(tr('👉 {name} kümmert sich', {'name': c.handledBy}),
                   style: const TextStyle(fontWeight: FontWeight.bold)),
-            if (c.locAt != null) Text('Standort von ${t.format(c.locAt!)}'),
+            if (c.locAt != null) Text(tr('Standort von {t}', {'t': t.format(c.locAt!)})),
             const SizedBox(height: 10),
             Wrap(spacing: 8, runSpacing: 8, children: [
               if (c.acks.isEmpty && !iAcked)
                 FilledButton.icon(
                     icon: const Icon(Icons.thumb_up_rounded),
-                    label: const Text('Gesehen'),
+                    label: Text(tr('Gesehen')),
                     onPressed: onAck),
               if (c.isAlarm && c.handledBy == null)
                 FilledButton.icon(
                   style: FilledButton.styleFrom(backgroundColor: Pal.of(context).danger, foregroundColor: Colors.white),
                   icon: const Icon(Icons.directions_run_rounded),
-                  label: const Text('Ich kümmere mich'),
+                  label: Text(tr('Ich kümmere mich')),
                   onPressed: onCare,
                 ),
               if (c.travelerPhone.isNotEmpty)
                 OutlinedButton.icon(
                   icon: const Icon(Icons.call_rounded),
-                  label: Text('${c.traveler} anrufen'),
+                  label: Text(tr('{name} anrufen', {'name': c.traveler})),
                   onPressed: () => callNumber(c.travelerPhone),
                 ),
               if (c.link != null && c.link!.isNotEmpty)
                 OutlinedButton.icon(
                   icon: const Icon(Icons.route_rounded),
-                  label: const Text('Tour'),
+                  label: Text(tr('Tour')),
                   onPressed: () => launchUrl(Uri.parse(c.link!),
                       mode: LaunchMode.externalApplication),
                 ),
               if (c.mapUrl != null)
                 OutlinedButton.icon(
                   icon: const Icon(Icons.map_rounded),
-                  label: const Text('Karte'),
+                  label: Text(tr('Karte')),
                   onPressed: () => launchUrl(Uri.parse(c.mapUrl!),
                       mode: LaunchMode.externalApplication),
                 ),
@@ -333,20 +332,20 @@ class _OpenCard extends StatelessWidget {
                       context: context,
                       builder: (d) => AlertDialog(
                         content: Text(
-                            'Ist ${c.traveler} wohlauf? Dann wird der Alarm beendet.'),
+                            tr('Ist {name} wohlauf? Dann wird der Alarm beendet.', {'name': c.traveler})),
                         actions: [
                           TextButton(
                               onPressed: () => Navigator.pop(d, false),
-                              child: const Text('Nein')),
+                              child: Text(tr('Nein'))),
                           FilledButton(
                               onPressed: () => Navigator.pop(d, true),
-                              child: const Text('Ja, alles ok')),
+                              child: Text(tr('Ja, alles ok'))),
                         ],
                       ),
                     );
                     if (ok == true) onClose();
                   },
-                  child: const Text('Alles ok, beenden'),
+                  child: Text(tr('Alles ok, beenden')),
                 ),
             ]),
           ],
@@ -379,7 +378,7 @@ class _MyTripCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = checkin;
     final a = activityByKey(c.activity);
-    final t = DateFormat.Hm('de_AT');
+    final t = DateFormat.Hm(I18n.locale);
     final left = c.deadline.difference(DateTime.now()).inMinutes;
     final soon = left <= 15;
     final acked = c.acks.map((x) => x.name).join(', ');
@@ -388,21 +387,21 @@ class _MyTripCard extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(c.isPlanned ? '${a.emoji} Du bist ab ${t.format(c.startedAt)} unterwegs' : '${a.emoji} Du bist unterwegs',
+          Text(c.isPlanned ? '${a.emoji} ${tr('Du bist ab {t} unterwegs', {'t': t.format(c.startedAt)})}' : '${a.emoji} ${tr('Du bist unterwegs')}',
               style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
           Text(c.title.isNotEmpty ? c.title : a.label, style: const TextStyle(fontSize: 17)),
           const SizedBox(height: 12),
           TripProgress(checkin: c),
           const SizedBox(height: 6),
-          Text(c.isAlarm ? 'Zeit ist um! Bitte melde dich zurück.' : tripWindowText(c, t.format)),
-          Text(acked.isNotEmpty ? 'Gesehen von $acked' : 'Noch nicht gesehen'),
-          if (c.networks.isNotEmpty) Text('Netzwerk: ${c.networks.join(', ')}'),
+          Text(c.isAlarm ? tr('Zeit ist um! Bitte melde dich zurück.') : tripWindowText(c, t.format)),
+          Text(acked.isNotEmpty ? tr('Gesehen von {who}', {'who': acked}) : tr('Noch nicht gesehen')),
+          if (c.networks.isNotEmpty) Text(tr('Netzwerk: {n}', {'n': c.networks.join(', ')})),
           const SizedBox(height: 12),
           Pressable(
             child: FilledButton.icon(
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
               icon: const Icon(Icons.home_rounded),
-              label: const Text('Bin zurück', style: TextStyle(fontSize: 20)),
+              label: Text(tr('Bin zurück'), style: TextStyle(fontSize: 20)),
               onPressed: onFinish,
             ),
           ),
@@ -411,13 +410,13 @@ class _MyTripCard extends StatelessWidget {
             Expanded(
                 child: OutlinedButton.icon(
                     icon: const Icon(Icons.more_time_rounded),
-                    label: const Text('Verlängern'),
+                    label: Text(tr('Verlängern')),
                     onPressed: onExtend)),
             const SizedBox(width: 8),
             Expanded(
                 child: OutlinedButton.icon(
                     icon: const Icon(Icons.close_rounded),
-                    label: const Text('Abbrechen'),
+                    label: Text(tr('Abbrechen')),
                     onPressed: onCancel)),
           ]),
         ]),
@@ -434,8 +433,8 @@ class _HistoryTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = checkin;
     final a = activityByKey(c.activity);
-    final d = DateFormat('E d.M. HH:mm', 'de_AT');
-    final t = DateFormat.Hm('de_AT');
+    final d = DateFormat('E d.M. HH:mm', I18n.locale);
+    final t = DateFormat.Hm(I18n.locale);
     return ListTile(
       dense: true,
       leading: Text(a.emoji, style: const TextStyle(fontSize: 24)),
@@ -443,7 +442,7 @@ class _HistoryTile extends StatelessWidget {
       subtitle: Text('${d.format(c.startedAt)}'
           '${c.endedAt != null ? ' – ${t.format(c.endedAt!)}' : ''}'
           '${c.sosReason != null ? ' · SOS' : ''}'
-          '${c.endKind == 'cancel' ? ' · abgebrochen' : ''}'),
+          '${c.endKind == 'cancel' ? tr(' · abgebrochen') : ''}'),
     );
   }
 }

@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../services/api.dart';
 import '../services/models.dart';
 import '../services/notification_service.dart';
+import '../services/i18n.dart';
 
 /// „Ich bin unterwegs“: Aktivität, Tour-Link, Zeitfenster, Netzwerke.
 class TripNewScreen extends StatefulWidget {
@@ -53,12 +54,12 @@ class _TripNewScreenState extends State<TripNewScreen> {
   Future<void> _submit() async {
     if (!_until.isAfter(_from.add(const Duration(minutes: 4)))) {
       ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Bitte eine Rückkehrzeit nach dem Start wählen.')));
+          SnackBar(content: Text(tr('Bitte eine Rückkehrzeit nach dem Start wählen.'))));
       return;
     }
     if (_nets.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Bitte mindestens ein Netzwerk wählen.')));
+          SnackBar(content: Text(tr('Bitte mindestens ein Netzwerk wählen.'))));
       return;
     }
     setState(() => _busy = true);
@@ -88,17 +89,17 @@ class _TripNewScreenState extends State<TripNewScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final f = DateFormat('E d.M., HH:mm', 'de_AT');
+    final f = DateFormat('E d.M., HH:mm', I18n.locale);
     Widget section(String t) => Padding(
         padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
         child: Text(t, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)));
     return Scaffold(
-      appBar: AppBar(title: const Text('Ich bin unterwegs')),
+      appBar: AppBar(title: Text(tr('Ich bin unterwegs'))),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text('Dein Netzwerk bekommt eine Meldung. 15 Minuten vor Ende erinnern wir dich.'),
-          section('Was?'),
+          Text(tr('Dein Netzwerk bekommt eine Meldung. 15 Minuten vor Ende erinnern wir dich.')),
+          section(tr('Was?')),
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final a in activities)
               ChoiceChip(
@@ -109,14 +110,14 @@ class _TripNewScreenState extends State<TripNewScreen> {
           ]),
           const SizedBox(height: 12),
           TextField(controller: _title, maxLength: 80,
-              decoration: const InputDecoration(labelText: 'Titel (optional)', hintText: 'z. B. Hochschwab über die Häuselalm')),
+              decoration: InputDecoration(labelText: tr('Titel (optional)'), hintText: tr('z. B. Hochschwab über die Häuselalm'))),
           TextField(controller: _link, keyboardType: TextInputType.url, maxLength: 500,
-              decoration: const InputDecoration(labelText: 'Link zur Tour (optional)', hintText: 'https://…')),
-          section('Wann?'),
+              decoration: InputDecoration(labelText: tr('Link zur Tour (optional)'), hintText: 'https://…')),
+          section(tr('Wann?')),
           SegmentedButton<bool>(
-            segments: const [
-              ButtonSegment(value: false, label: Text('Jetzt los')),
-              ButtonSegment(value: true, label: Text('Später')),
+            segments: [
+              ButtonSegment(value: false, label: Text(tr('Jetzt los'))),
+              ButtonSegment(value: true, label: Text(tr('Später'))),
             ],
             selected: {_later},
             onSelectionChanged: (v) => setState(() => _later = v.first),
@@ -125,7 +126,7 @@ class _TripNewScreenState extends State<TripNewScreen> {
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.play_arrow_rounded),
-              title: const Text('Start'),
+              title: Text(tr('Start')),
               subtitle: Text(f.format(_start)),
               onTap: () async {
                 final d = await _pick(_start);
@@ -135,7 +136,7 @@ class _TripNewScreenState extends State<TripNewScreen> {
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.flag_rounded),
-            title: const Text('Zurück spätestens'),
+            title: Text(tr('Zurück spätestens')),
             subtitle: Text(f.format(_until), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             onTap: () async {
               final d = await _pick(_until);
@@ -145,26 +146,26 @@ class _TripNewScreenState extends State<TripNewScreen> {
           Wrap(spacing: 8, children: [
             for (final h in [1, 3, 6])
               ActionChip(
-                label: Text('+$h Std'),
+                label: Text(tr('+{h} Std', {'h': h})),
                 onPressed: () => setState(() => _until = _from.add(Duration(hours: h))),
               ),
           ]),
-          section('Wer soll es wissen?'),
+          section(tr('Wer soll es wissen?')),
           for (final n in widget.networks)
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               value: _nets.contains(n.id),
               title: Text(n.name),
-              subtitle: Text('${n.size - 1} ${n.size - 1 == 1 ? 'Person' : 'Personen'}'),
+              subtitle: Text('${n.size - 1} ${n.size - 1 == 1 ? tr('Person') : tr('Personen')}'),
               onChanged: (v) => setState(() => v == true ? _nets.add(n.id) : _nets.remove(n.id)),
             ),
           TextField(controller: _note, maxLines: 2, maxLength: 300,
-              decoration: const InputDecoration(labelText: 'Notiz (optional)', hintText: 'Route, Begleitung, Auto-Kennzeichen …')),
+              decoration: InputDecoration(labelText: tr('Notiz (optional)'), hintText: tr('Route, Begleitung, Auto-Kennzeichen …'))),
           const SizedBox(height: 16),
           FilledButton.icon(
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(60)),
             icon: const Icon(Icons.send_rounded),
-            label: const Text('Melden', style: TextStyle(fontSize: 20)),
+            label: Text(tr('Melden'), style: TextStyle(fontSize: 20)),
             onPressed: _busy ? null : _submit,
           ),
         ],
@@ -181,13 +182,13 @@ Future<(int, String)?> askReason(BuildContext context, {required bool extend}) {
     context: context,
     builder: (d) => StatefulBuilder(
       builder: (d, set) => AlertDialog(
-        title: Text(extend ? 'Verlängern' : 'Abbrechen'),
+        title: Text(extend ? tr('Verlängern') : tr('Abbrechen')),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           if (extend)
             Wrap(spacing: 8, children: [
               for (final m in [30, 60, 120])
                 ChoiceChip(
-                  label: Text(m < 60 ? '+$m Min' : '+${m ~/ 60} Std'),
+                  label: Text(m < 60 ? '+$m Min' : tr('+{h} Std', {'h': m ~/ 60})),
                   selected: minutes == m,
                   onSelected: (_) => set(() => minutes = m),
                 ),
@@ -197,18 +198,18 @@ Future<(int, String)?> askReason(BuildContext context, {required bool extend}) {
             autofocus: true,
             maxLength: 120,
             decoration: InputDecoration(
-                labelText: 'Grund',
-                hintText: extend ? 'z. B. Hütte hat noch offen' : 'z. B. Wetter schlägt um'),
+                labelText: tr('Grund'),
+                hintText: extend ? tr('z. B. Hütte hat noch offen') : tr('z. B. Wetter schlägt um')),
           ),
         ]),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Zurück')),
+          TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('Zurück'))),
           FilledButton(
             onPressed: () {
               if (ctrl.text.trim().isEmpty) return;
               Navigator.pop(d, (minutes, ctrl.text.trim()));
             },
-            child: Text(extend ? 'Verlängern' : 'Abbrechen'),
+            child: Text(extend ? tr('Verlängern') : tr('Abbrechen')),
           ),
         ],
       ),

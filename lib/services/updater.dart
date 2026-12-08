@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:ota_update/ota_update.dart';
 
 import 'models.dart';
+import 'i18n.dart';
 
 /// Build-Nummer dieser App (setzt GitHub Actions beim Bauen).
 const int kBuild = int.fromEnvironment('BUILD');
@@ -11,7 +12,7 @@ const String kVersion = String.fromEnvironment('VERSION', defaultValue: '0.0.0')
 
 /// So steht die Version überall: „0.5.0 (v21)“ – v21 ist auch der Name in der Weiche.
 String versionLabel(String release, int build) =>
-    build > 0 ? '${release.isEmpty ? '?' : release} (v$build)' : 'Entwicklungs-Build';
+    build > 0 ? '${release.isEmpty ? '?' : release} (v$build)' : tr('Entwicklungs-Build');
 
 String get appVersionLabel => versionLabel(kVersion, kBuild);
 
@@ -21,12 +22,12 @@ bool updateAvailable(AppUpdate? u) => u != null && kBuild > 0 && u.build > kBuil
 /// Lädt die neue APK vom eigenen Server und startet die Installation.
 /// Android fragt beim ersten Mal, ob Mom Watch Apps installieren darf.
 Future<void> installUpdate(BuildContext context, AppUpdate u) async {
-  final progress = ValueNotifier<String>('Wird geladen …');
+  final progress = ValueNotifier<String>(tr('Wird geladen …'));
   showDialog<void>(
     context: context,
     barrierDismissible: false,
     builder: (d) => AlertDialog(
-      title: Text('Update auf ${versionLabel(u.release, u.build)}'),
+      title: Text(tr('Update auf {v}', {'v': versionLabel(u.release, u.build)})),
       content: ValueListenableBuilder<String>(
         valueListenable: progress,
         builder: (_, v, __) => Column(mainAxisSize: MainAxisSize.min, children: [
@@ -35,7 +36,7 @@ Future<void> installUpdate(BuildContext context, AppUpdate u) async {
           Text(v),
         ]),
       ),
-      actions: [TextButton(onPressed: () => Navigator.pop(d), child: const Text('Schließen'))],
+      actions: [TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('Schließen')))],
     ),
   );
   try {
@@ -44,21 +45,20 @@ Future<void> installUpdate(BuildContext context, AppUpdate u) async {
         .listen((e) {
       switch (e.status) {
         case OtaStatus.DOWNLOADING:
-          progress.value = 'Wird geladen … ${e.value ?? 0} %';
+          progress.value = tr('Wird geladen … {p} %', {'p': e.value ?? 0});
         case OtaStatus.INSTALLING:
         case OtaStatus.INSTALLATION_DONE:
-          progress.value = 'Bitte jetzt „Aktualisieren“ bzw. „Installieren“ tippen.';
+          progress.value = tr('Bitte jetzt „Aktualisieren“ bzw. „Installieren“ tippen.');
         case OtaStatus.PERMISSION_NOT_GRANTED_ERROR:
-          progress.value = 'Bitte erlauben: Einstellungen › Apps › Mom Watch › '
-              '„Unbekannte Apps installieren“. Dann noch einmal versuchen.';
+          progress.value = tr('Bitte erlauben: Einstellungen › Apps › Mom Watch › „Unbekannte Apps installieren“. Dann noch einmal versuchen.');
         case OtaStatus.CHECKSUM_ERROR:
-          progress.value = 'Die Datei war beschädigt. Bitte noch einmal versuchen.';
+          progress.value = tr('Die Datei war beschädigt. Bitte noch einmal versuchen.');
         default:
-          progress.value = 'Hat nicht geklappt (${e.value ?? e.status.name}). Bitte später noch einmal.';
+          progress.value = tr('Hat nicht geklappt ({e}). Bitte später noch einmal.', {'e': e.value ?? e.status.name});
       }
-    }, onError: (Object err) => progress.value = 'Hat nicht geklappt: $err');
+    }, onError: (Object err) => progress.value = tr('Hat nicht geklappt: {e}', {'e': err}));
   } catch (err) {
-    progress.value = 'Hat nicht geklappt: $err';
+    progress.value = tr('Hat nicht geklappt: {e}', {'e': err});
   }
 }
 
@@ -75,9 +75,9 @@ class UpdateBanner extends StatelessWidget {
       color: Theme.of(context).colorScheme.primaryContainer,
       child: ListTile(
         leading: const Icon(Icons.system_update_rounded, size: 32),
-        title: const Text('Neue Version verfügbar'),
-        subtitle: Text('${versionLabel(u!.release, u.build)} · du hast $appVersionLabel'),
-        trailing: FilledButton(onPressed: () => installUpdate(context, u), child: const Text('Installieren')),
+        title: Text(tr('Neue Version verfügbar')),
+        subtitle: Text(tr('{v} · du hast {mine}', {'v': versionLabel(u!.release, u.build), 'mine': appVersionLabel})),
+        trailing: FilledButton(onPressed: () => installUpdate(context, u), child: Text(tr('Installieren'))),
       ),
     );
   }

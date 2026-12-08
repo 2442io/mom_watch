@@ -1,8 +1,11 @@
+import 'i18n.dart';
+
 class Activity {
   final String key;
-  final String label;
+  final String de;
   final String emoji;
-  const Activity(this.key, this.label, this.emoji);
+  const Activity(this.key, this.de, this.emoji);
+  String get label => tr(de);
 }
 
 const activities = <Activity>[
@@ -97,7 +100,8 @@ class NetworkDetail {
       );
 }
 
-const roleLabels = {'founder': 'Gründer', 'moderator': 'Moderator', 'member': 'Mitglied'};
+const _roleLabels = {'founder': 'Gründer', 'moderator': 'Moderator', 'member': 'Mitglied'};
+String roleLabel(String r) => _roleLabels[r] != null ? tr(_roleLabels[r]!) : r;
 
 /// Neue App am eigenen Server (aus dem Server-ZIP).
 class AppUpdate {
@@ -185,7 +189,7 @@ class Checkin {
   factory Checkin.fromJson(Map<String, dynamic> j) => Checkin(
         id: j['id'] as String,
         activity: j['activity'] as String? ?? 'sonstiges',
-        traveler: j['traveler'] as String? ?? 'Mama',
+        traveler: j['traveler'] as String? ?? tr('Mama'),
         travelerPhone: j['traveler_phone'] as String? ?? '',
         status: j['status'] as String? ?? 'active',
         startedAt: _ts(j['started_at']),
