@@ -22,3 +22,6 @@ firebase-debug.log
 
 # Webseite ohne Weiche: Zwischenspeicher
 website/data/
+
+# Flutter: Abhängigkeiten löst der Build in GitHub Actions selbst auf
+pubspec.lock
