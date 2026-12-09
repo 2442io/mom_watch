@@ -11,6 +11,8 @@ import 'package:share_plus/share_plus.dart';
 import '../services/api.dart';
 import '../services/i18n.dart';
 import '../services/models.dart';
+import '../services/outbox.dart';
+import 'offline_banner.dart';
 import 'emoji_sheet.dart';
 import 'motion.dart';
 import 'palette.dart';
@@ -139,10 +141,16 @@ class _ChatScreenState extends State<ChatScreen> {
     super.initState();
     _load();
     _poll = Timer.periodic(const Duration(seconds: 4), (_) => _load());
+    Outbox.items.addListener(_outboxChanged);
+  }
+
+  void _outboxChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    Outbox.items.removeListener(_outboxChanged);
     _poll?.cancel();
     _text.dispose();
     _scroll.dispose();
@@ -204,6 +212,11 @@ class _ChatScreenState extends State<ChatScreen> {
       final list = await Api.instance.chat(widget.chat.key, send: t, fileName: fileName, fileBytes: bytes);
       _text.clear();
       if (mounted) _merge(list);
+    } on QueuedOffline {
+      _text.clear(); // steht jetzt als „wartet auf Netz“ unten im Chat
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      });
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
     } finally {
@@ -471,6 +484,32 @@ class _ChatScreenState extends State<ChatScreen> {
         ]),
       )));
     }
+    // Ohne Netz geschrieben: grau mit Uhr, bis der Postausgang sie gesendet hat
+    for (final o in Outbox.items.value.where((o) => o.kind == 'chat' && o.args['chat'] == widget.chat.key)) {
+      items.add(Align(
+        alignment: Alignment.centerRight,
+        child: Container(
+          constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .78),
+          margin: const EdgeInsets.symmetric(vertical: 3),
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+          decoration: BoxDecoration(
+            color: cs.surfaceContainerHighest,
+            border: Border.all(color: const Color(0xFFB26A00).withValues(alpha: .5)),
+            borderRadius: const BorderRadius.only(topLeft: Radius.circular(16), topRight: Radius.circular(16), bottomLeft: Radius.circular(16), bottomRight: Radius.circular(4)),
+          ),
+          child: IntrinsicWidth(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('${o.args['text']}', style: TextStyle(fontSize: 16, color: cs.onSurface)),
+              Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                Text(tr('wartet auf Netz · {t}', {'t': time.format(o.at)}), style: const TextStyle(fontSize: 11, color: Color(0xFFB26A00))),
+                const SizedBox(width: 4),
+                const Icon(Icons.schedule_rounded, size: 13, color: Color(0xFFB26A00)),
+              ]),
+            ]),
+          ),
+        ),
+      ));
+    }
     return Scaffold(
       appBar: AppBar(
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -482,9 +521,10 @@ class _ChatScreenState extends State<ChatScreen> {
         ]),
       ),
       body: Column(children: [
-        if (_error != null) MaterialBanner(content: Text(_error!), actions: [TextButton(onPressed: _load, child: Text(tr('Nochmal')))]),
+        const Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: OfflineBanner()),
+        if (_error != null && Outbox.online.value) MaterialBanner(content: Text(_error!), actions: [TextButton(onPressed: _load, child: Text(tr('Nochmal')))]),
         Expanded(
-          child: !_loaded
+          child: !_loaded && _error == null
               ? const Center(child: CircularProgressIndicator())
               : _msgs.isEmpty
                   ? Center(child: Text(tr('Noch keine Nachrichten. Schreib die erste.')))

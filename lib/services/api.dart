@@ -12,6 +12,7 @@ import 'e2e.dart';
 import 'location_service.dart';
 import 'models.dart';
 import 'i18n.dart';
+import 'outbox.dart';
 
 /// Server-Adresse, mit der die App gebaut wurde (beim Koppeln änderbar).
 const String kDefaultServer =
@@ -91,8 +92,10 @@ class Api {
               .post(_u(path), headers: headers, body: jsonEncode(body ?? {}))
               .timeout(wait);
     } catch (e) {
+      Outbox.markOffline();
       throw ApiException(tr('Keine Verbindung zum Server.'), 0);
     }
+    Outbox.markOnline(true);
     Map<String, dynamic> data;
     try {
       data = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
@@ -239,9 +242,50 @@ class Api {
   }
 
   Future<AppState> extend(String id, int minutes, [String reason = '']) async {
-    final s = await _state(await _call('POST', '/checkins/$id/extend', {'minutes': minutes, 'reason': reason}));
-    sendLocation(id); // Standort verschlüsselt hinterher
+    final s = await _offline(
+        () async => _state(await _call('POST', '/checkins/$id/extend', {'minutes': minutes, 'reason': reason})),
+        'extend', {'id': id, 'minutes': minutes, 'reason': reason}, tr('Verlängert um {m} Min.', {'m': minutes}));
+    sendLocation(id).catchError((_) {}); // Standort verschlüsselt hinterher
     return s;
+  }
+
+  /// Ohne Netz: Aktion im Postausgang speichern und [QueuedOffline] werfen (die Seite zeigt das an).
+  Future<T> _offline<T>(Future<T> Function() f, String kind, Map<String, dynamic> args, String label) async {
+    try {
+      return await f();
+    } on ApiException catch (e) {
+      if (e.status != 0 || mock != null) rethrow;
+      throw QueuedOffline(await Outbox.add(kind, args, label));
+    }
+  }
+
+  /// Was der Postausgang später sendet (einmal beim Start eingetragen).
+  void registerOutbox() {
+    Outbox.runners.addAll({
+      'finish': (it) async => _state(await _call('POST', '/checkins/${it.args['id']}/finish', {'at': it.at.millisecondsSinceEpoch ~/ 1000})),
+      'cancel': (it) async => _state(await _call('POST', '/checkins/${it.args['id']}/cancel', {'reason': it.args['reason'] ?? ''})),
+      'extend': (it) async => _state(await _call('POST', '/checkins/${it.args['id']}/extend', {'minutes': it.args['minutes'], 'reason': it.args['reason'] ?? ''})),
+      'daily': (it) async {
+        final loc = (it.args['loc'] as Map?)?.cast<String, dynamic>() ?? {};
+        Map<String, dynamic>? sec;
+        if (loc.isNotEmpty) {
+          try {
+            sec = await _secret('', loc: loc);
+          } catch (_) {}
+        }
+        await _state(await _call('POST', '/daily/answer', {
+          'code': it.args['code'], 'note': it.args['note'] ?? '', 'at': it.at.millisecondsSinceEpoch ~/ 1000, ...(sec ?? loc)}));
+      },
+      'sos': (it) async {
+        final loc = (it.args['loc'] as Map?)?.cast<String, dynamic>() ?? {};
+        Map<String, dynamic>? sec;
+        try {
+          sec = await _secret('', loc: loc);
+        } catch (_) {}
+        await _state(await _call('POST', '/sos', {'reason': it.args['reason'] ?? '', ...(sec ?? loc)}));
+      },
+      'chat': (it) async => chat('${it.args['chat']}', send: '${it.args['text']}', queue: false),
+    });
   }
 
   /// Eigene Aktivität anlegen bzw. entfernen („Was?“ selbst definieren).
@@ -277,11 +321,14 @@ class Api {
     }));
   }
 
-  Future<AppState> cancel(String id, String reason) async =>
-      _state(await _call('POST', '/checkins/$id/cancel', {'reason': reason}));
+  Future<AppState> cancel(String id, String reason) async => _offline(
+      () async => _state(await _call('POST', '/checkins/$id/cancel', {'reason': reason})),
+      'cancel', {'id': id, 'reason': reason}, tr('Abgebrochen'));
 
-  Future<AppState> finish(String id) async =>
-      _state(await _call('POST', '/checkins/$id/finish'));
+  /// [label]: „Bin zurück“ / „Bin angekommen“ (für die Anzeige im Postausgang).
+  Future<AppState> finish(String id, {String? label}) async => _offline(
+      () async => _state(await _call('POST', '/checkins/$id/finish')),
+      'finish', {'id': id}, label ?? tr('Bin zurück'));
 
   /// Standort zur laufenden Meldung schicken. [pos] aus dem Live-Standort, sonst wird neu gemessen.
   /// loc_ts = Messzeit, damit ein älterer Fix nicht als „jetzt“ angezeigt wird.
@@ -300,7 +347,8 @@ class Api {
     try {
       sec = await _secret('', loc: loc);
     } catch (_) {}
-    return _state(await _call('POST', '/sos', {'reason': reason, ...(sec ?? loc)}));
+    return _offline(() async => _state(await _call('POST', '/sos', {'reason': reason, ...(sec ?? loc)})),
+        'sos', {'reason': reason, 'loc': loc}, tr('Notruf'));
   }
 
   // ── Täglicher Check-in ──
@@ -315,9 +363,17 @@ class Api {
       } catch (_) {}
       extra = sec ?? loc;
     }
-    final s = await _state(await _call('POST', '/daily/answer', {'code': code, 'note': note, ...extra}));
-    dailyAnswered(DateTime.now());
-    return s;
+    try {
+      final s = await _state(await _call('POST', '/daily/answer', {'code': code, 'note': note, ...extra}));
+      dailyAnswered(DateTime.now());
+      return s;
+    } on ApiException catch (e) {
+      if (e.status != 0 || mock != null) rethrow;
+      dailyAnswered(DateTime.now()); // Wecker nicht erneut läuten lassen
+      final loc = extra.containsKey('secret') ? await _loc() : extra;
+      throw QueuedOffline(await Outbox.add('daily', {'code': code, 'note': note, if (loc.isNotEmpty) 'loc': loc},
+          tr('Check-in {c}', {'c': code == 'ok' ? tr('Grün') : code == 'problem' ? tr('Gelb') : tr('Rot')})));
+    }
   }
 
   Future<AppState> dailyCare(String slotId) async => _state(await _call('POST', '/daily/$slotId/care'));
@@ -380,7 +436,12 @@ class Api {
     return list;
   }
 
-  Future<List<ChatMessage>> chat(String key, {int after = 0, String? send, String? fileName, List<int>? fileBytes, String? mime}) async {
+  Future<List<ChatMessage>> chat(String key, {int after = 0, String? send, String? fileName, List<int>? fileBytes, String? mime, bool queue = true}) async {
+    if (queue && send != null && send.trim().isNotEmpty && fileBytes == null) {
+      // Text ohne Netz: im Postausgang merken (bleibt bis zum Senden nur auf diesem Handy)
+      return _offline(() => chat(key, send: send, queue: false), 'chat', {'chat': key, 'text': send},
+          tr('Nachricht: „{t}“', {'t': send.length > 30 ? '${send.substring(0, 30)}…' : send}));
+    }
     Map<String, dynamic> r;
     if (send != null || fileBytes != null) {
       final keys = mock == null ? await e2eKeys('', chat: key) : null;

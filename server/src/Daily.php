@@ -304,9 +304,11 @@ final class Daily
      * Code abgeben. $note: kurzer Grund (bei Gelb/Rot), $loc / $secret wie beim Hilfe-Knopf.
      * @return array{error?: string, slot?: array}
      */
-    public static function answer(array $me, string $code, string $note = '', ?array $loc = null, ?string $secret = null, ?int $now = null): array
+    public static function answer(array $me, string $code, string $note = '', ?array $loc = null, ?string $secret = null, ?int $now = null, ?int $at = null): array
     {
         $now ??= time();
+        // ohne Netz gemeldet und später gesendet: echte Meldezeit (höchstens 12 Std. zurück)
+        $answeredAt = $at !== null && $at < $now && $at > $now - 12 * 3600 ? $at : $now;
         if (!in_array($code, self::CODES, true)) return ['error' => 'Unbekannter Code'];
         $note = trim(preg_replace('/\s+/u', ' ', $note) ?? '');
         $note = $note === '' ? null : mb_substr($note, 0, 200);
@@ -333,7 +335,7 @@ final class Daily
             }
         }
         $wasMissed = (int) $s['missed_sent'] > 0;
-        $set = ['status' => $code, 'note' => $note, 'answered_at' => $now];
+        $set = ['status' => $code, 'note' => $note, 'answered_at' => $answeredAt];
         $name = $me['name'];
         if ($code === 'alarm') {
             $c = Checkins::sos($me, 'Täglicher Check-in: ROT' . ($note ? ' – ' . $note : ''), $loc, $secret);

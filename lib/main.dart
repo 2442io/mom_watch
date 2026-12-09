@@ -16,6 +16,7 @@ import 'services/models.dart';
 import 'services/battery_service.dart';
 import 'services/i18n.dart';
 import 'services/notification_service.dart';
+import 'services/outbox.dart';
 
 /// Für Bildschirme, die sich von selbst öffnen (täglicher Check-in).
 final appNavigator = GlobalKey<NavigatorState>();
@@ -24,6 +25,8 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await I18n.load();
   await Api.instance.load();
+  Api.instance.registerOutbox();
+  await Outbox.load(); // ohne Netz gespeicherte Meldungen
   await initLocalNotifications();
   initPush();
   initBatteryWatch();

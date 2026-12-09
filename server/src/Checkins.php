@@ -122,10 +122,13 @@ final class Checkins
         ], null, $reason);
     }
 
-    public static function finish(array $c, ?string $closedBy = null): array
+    /** Beenden. [$at]: ohne Netz gedrückt und später gesendet → echte Zeit (höchstens 12 Std. zurück, nicht vor dem Start). */
+    public static function finish(array $c, ?string $closedBy = null, ?int $at = null): array
     {
+        $now = time();
+        $end = $at !== null && $at < $now && $at > max($now - 12 * 3600, (int) $c['started_at']) ? $at : $now;
         self::event($c['id'], null, 'finish', null, $closedBy);
-        return self::change($c, ['status' => 'done', 'ended_at' => time(), 'closed_by' => $closedBy, 'end_kind' => 'back']);
+        return self::change($c, ['status' => 'done', 'ended_at' => $end, 'closed_by' => $closedBy, 'end_kind' => 'back']);
     }
 
     /** Abbrechen (mit Grund) – z. B. Wanderung wegen Wetter abgesagt. */

@@ -204,7 +204,7 @@ final class Api
             if (!$c || $c['member_id'] !== $me['id']) { View::json(['error' => 'Nicht gefunden'], 404); return; }
             match ($m[2]) {
                 'extend' => Checkins::extend($c, (int) ($in['minutes'] ?? 15), (string) ($in['reason'] ?? ''), $me),
-                'finish' => Checkins::finish($c),
+                'finish' => Checkins::finish($c, null, isset($in['at']) ? (int) $in['at'] : null),
                 'cancel' => Checkins::cancel($c, (string) ($in['reason'] ?? ''), $me),
                 'location' => isset($in['secret'])
                     ? Checkins::location($c, [], (string) $in['secret'], is_numeric($in['loc_ts'] ?? null) ? (int) $in['loc_ts'] : null)
@@ -259,7 +259,8 @@ final class Api
     {
         if ($method === 'POST' && $path === '/daily/answer') {
             if (!RateLimit::hit('daily:' . $me['id'], 30, 600)) { View::json(['error' => 'Zu viele Meldungen. Bitte kurz warten.'], 429); return; }
-            $r = Daily::answer($me, (string) ($in['code'] ?? ''), (string) ($in['note'] ?? ''), $loc, isset($in['secret']) ? (string) $in['secret'] : null);
+            $r = Daily::answer($me, (string) ($in['code'] ?? ''), (string) ($in['note'] ?? ''), $loc, isset($in['secret']) ? (string) $in['secret'] : null,
+                null, isset($in['at']) ? (int) $in['at'] : null);
             if (isset($r['error'])) { View::json(['error' => $r['error']], 400); return; }
             self::state(Members::get($me['id']));
             return;

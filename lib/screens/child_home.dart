@@ -16,6 +16,8 @@ import 'scenes.dart';
 import 'palette.dart';
 import 'ui.dart';
 import 'daily_board.dart';
+import 'offline_banner.dart';
+import '../services/outbox.dart';
 import 'help_screen.dart';
 import 'stats_screen.dart';
 import '../services/updater.dart';
@@ -44,6 +46,7 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _s = api.last;
+    Outbox.items.addListener(_onOutbox);
     _refresh();
     _poll = Timer.periodic(const Duration(seconds: 20), (_) => _refresh());
     // Countdown bis zum Alarm ans Netzwerk sekundengenau anzeigen
@@ -52,8 +55,19 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
     });
   }
 
+  /// Postausgang geändert: Karte neu zeichnen; alles gesendet → neuen Stand holen.
+  void _onOutbox() {
+    if (!mounted) return;
+    if (Outbox.items.value.isEmpty) {
+      _refresh();
+    } else {
+      setState(() {});
+    }
+  }
+
   @override
   void dispose() {
+    Outbox.items.removeListener(_onOutbox);
     WidgetsBinding.instance.removeObserver(this);
     _poll?.cancel();
     _tick?.cancel();
@@ -102,6 +116,11 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
     try {
       final s = await f();
       if (mounted) setState(() => _s = s);
+    } on QueuedOffline {
+      if (mounted) {
+        showQueuedSnack(context);
+        setState(() {}); // Karte zeigt „wartet auf Netz“
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
@@ -144,7 +163,7 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
 
   Future<void> _finish(Checkin c) async {
     await cancelLocalReminders(c.id);
-    await _do(() => api.finish(c.id));
+    await _do(() => api.finish(c.id, label: c.finishLabel));
   }
 
   /// Karten der Übersicht nach Dringlichkeit: eigene Tour, Touren der anderen, täglicher Check-in.
@@ -237,7 +256,8 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
                 children: [
                   FadeSlideIn(index: i++, child: _Header(name: s.myName)),
                   const SizedBox(height: 14),
-                  if (_error != null)
+                  const OfflineBanner(),
+                  if (_error != null && Outbox.online.value)
                     SoftCard(tint: p.warnSoft, child: Row(children: [
                       Icon(Icons.wifi_off_rounded, color: p.warn),
                       const SizedBox(width: 12),
@@ -752,6 +772,7 @@ class _MyTripCardState extends State<_MyTripCard> {
     final t = DateFormat.Hm(I18n.locale);
     final tone = _tone(context, c);
     final acked = c.acks.map((x) => x.name).join(', ');
+    final pending = Outbox.pendingFor(c.id);
     return SoftCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
@@ -784,6 +805,21 @@ class _MyTripCardState extends State<_MyTripCard> {
           if (c.networks.isNotEmpty) _Meta(icon: Icons.groups_rounded, text: c.networks.join(', ')),
         ]),
         const SizedBox(height: 16),
+        if (pending != null) ...[
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: const Color(0xFFB26A00).withValues(alpha: .14), borderRadius: BorderRadius.circular(16)),
+            child: Row(children: [
+              const Icon(Icons.cloud_upload_rounded, color: Color(0xFFB26A00)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(tr('„{what}“ um {t} gespeichert. Wird gesendet, sobald wieder Netz da ist.', {'what': pending.label, 't': t.format(pending.at)}),
+                    style: const TextStyle(fontWeight: FontWeight.w600)),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 10),
+        ],
         BrandButton(label: c.finishLabel, icon: c.roundTrip ? Icons.home_rounded : Icons.where_to_vote_rounded, onPressed: widget.onFinish),
         const SizedBox(height: 10),
         Row(children: [

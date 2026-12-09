@@ -16,6 +16,8 @@ import 'help_screen.dart';
 import 'trip_progress.dart';
 import 'settings_screen.dart';
 import '../services/i18n.dart';
+import '../services/outbox.dart';
+import 'offline_banner.dart';
 
 /// Startseite für Mama: sehr groß, wenige Knöpfe.
 class TravelerHome extends StatefulWidget {
@@ -91,6 +93,17 @@ class _TravelerHomeState extends State<TravelerHome> with WidgetsBindingObserver
   Future<void> _do(Future<AppState> Function() f) async {
     try {
       _apply(await f());
+    } on QueuedOffline catch (q) {
+      if (!mounted) return;
+      setState(() {});
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          backgroundColor: const Color(0xFFB26A00),
+          duration: const Duration(seconds: 8),
+          content: Text(
+              q.item.kind == 'sos'
+                  ? tr('Kein Netz! Der Notruf wird gesendet, sobald wieder Netz da ist. Wenn möglich 112 anrufen, das geht oft auch ohne eigenes Netz.')
+                  : tr('Kein Netz. Gespeichert – wird automatisch gesendet, sobald wieder Netz da ist.'),
+              style: const TextStyle(fontSize: 18))));
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -124,7 +137,8 @@ class _TravelerHomeState extends State<TravelerHome> with WidgetsBindingObserver
                     ? Text(_error!, style: const TextStyle(fontSize: 20))
                     : const CircularProgressIndicator())
             : Column(children: [
-                if (_error != null)
+                const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: OfflineBanner(big: true)),
+                if (_error != null && Outbox.online.value)
                   Container(
                     width: double.infinity,
                     color: Pal.of(context).warnSoft,
