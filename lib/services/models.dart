@@ -522,6 +522,7 @@ class AppState {
   final DailyMine? daily; // mein täglicher Check-in
   final List<DailyPerson> dailyBoard; // Check-in heute im Netzwerk
   final List<Activity> myActivities; // eigene Aktivitäten, zuletzt benutzte zuerst
+  final ({String url, String text})? donate; // Spenden-Link (vom Verwalter eingetragen) oder null
 
   AppState({
     required this.myId,
@@ -543,6 +544,7 @@ class AppState {
     this.daily,
     this.dailyBoard = const [],
     this.myActivities = const [],
+    this.donate,
   });
 
   bool get isMama => role == 'mama';
@@ -552,7 +554,9 @@ class AppState {
     List<Checkin> list(dynamic v) => ((v as List?) ?? [])
         .map((e) => Checkin.fromJson(e as Map<String, dynamic>))
         .toList();
+    final don = j['donate'] is Map ? (j['donate'] as Map) : null;
     return AppState(
+      donate: don != null && '${don['url'] ?? ''}'.startsWith('https://') ? (url: '${don['url']}', text: '${don['text'] ?? ''}') : null,
       myId: me['id'] as String? ?? '',
       myName: me['name'] as String? ?? '',
       role: me['role'] as String? ?? 'kind',

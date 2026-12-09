@@ -35,7 +35,7 @@ $tab ??= '';
 <main>
   <?php if (!empty($ok)): ?><div class="toast" role="status"><?= V::icon('check-circle') ?><span><?= V::e($ok) ?></span></div><?php endif; ?>
   <?= $content ?>
-  <p class="muted small" style="text-align:center;margin:28px 0 8px;opacity:.7"><a href="<?= V::url('/start') ?>">Webseite</a> · <a href="<?= V::url('/statistik') ?>">Statistik</a> · <a href="<?= V::url('/hilfe') ?>">Hilfe</a> · Mom Watch <?= V::e(MW_RELEASE) ?> · <?= V::e(MW_VERSION) ?></p>
+  <p class="muted small" style="text-align:center;margin:28px 0 8px;opacity:.7"><a href="<?= V::url('/start') ?>">Webseite</a> · <a href="<?= V::url('/statistik') ?>">Statistik</a> · <a href="<?= V::url('/hilfe') ?>">Hilfe</a><?php $don = \MomWatch\Site::donate(); if ($don): ?> · <a href="<?= V::e($don['url']) ?>" target="_blank" rel="noopener" title="<?= V::e($don['text']) ?>">☕ Unterstützen</a><?php endif; ?> · Mom Watch <?= V::e(MW_RELEASE) ?> · <?= V::e(MW_VERSION) ?></p>
 </main>
 <?php if ($tabs): ?>
 <script>

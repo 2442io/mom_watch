@@ -518,6 +518,26 @@ check('Webseite: speichern', \MomWatch\Site::save(['impressum' => "Christoph Mus
 $ss = \MomWatch\Site::settings();
 check('Webseite: Impressum mit Zeilen, leere Überschrift = Standard', $ss['impressum'] === "Christoph Muster\nWien" && $ss['title1'] === \MomWatch\Site::DEFAULTS['title1'] && $ss['contact'] === 'info@example.at');
 
+// Spenden-Link: optional, nur https
+check('Spenden: ohne Link kein Knopf', \MomWatch\Site::donate() === null);
+check('Spenden: http abgelehnt', \MomWatch\Site::save(['donate_url' => 'http://paypal.me/x']) !== null);
+check('Spenden: https gespeichert, Standardtext', \MomWatch\Site::save(['donate_url' => 'https://paypal.me/x']) === null
+    && (\MomWatch\Site::donate()['text'] ?? '') === \MomWatch\Site::DONATE_DEFAULT);
+
+// Ohne Netz gemeldet: echte Zeit wird übernommen (höchstens 12 Std. zurück)
+$late = Checkins::start($mama, 'garten', 60);
+$t0 = time() - 600;
+Db::run('UPDATE {checkins} SET started_at = ? WHERE id = ?', [time() - 3600, $late['id']]);
+$late = Checkins::load($late['id']);
+Checkins::finish($late, null, $t0);
+check('Offline beendet: Endzeit = Zeit des Drückens', (int) Checkins::load($late['id'])['ended_at'] === $t0);
+$late2 = Checkins::start($mama, 'garten', 60);
+Checkins::finish($late2, null, time() - 86400);
+check('Offline beendet: zu alte Zeit wird ignoriert', (int) Checkins::load($late2['id'])['ended_at'] >= time() - 5);
+check('Bin zurück vs. angekommen', Logic::finishLabel(['activity' => 'wandern']) === 'Bin zurück'
+    && Logic::finishLabel(['activity' => 'reise']) === 'Bin angekommen'
+    && Logic::finishLabel(['activity' => 'wandern', 'activity_label' => 'Arbeitsweg']) === 'Bin angekommen');
+
 echo "\n$count Tests, $failures fehlgeschlagen\n";
 exec('rm -rf ' . escapeshellarg($tmp));
 exit($failures ? 1 : 0);

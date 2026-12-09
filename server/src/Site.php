@@ -22,7 +22,11 @@ final class Site
         'title2_en' => ['Englisch: Überschrift, zweite Zeile', 'line'],
         'lead_en'   => ['Englisch: Einleitung', 'text'],
         'privacy_en' => ['Englisch: Zusatz zur Datenschutzerklärung', 'text'],
+        'donate_url' => ['Spenden-Link (optional, z. B. PayPal.me, Buy Me a Coffee, GitHub Sponsors; leer = kein Spenden-Knopf)', 'line'],
+        'donate_text' => ['Text zum Spenden (leer = Standardtext)', 'text'],
     ];
+
+    public const DONATE_DEFAULT = 'Mom Watch ist kostenlos und ohne Werbung. Wenn du magst, hilf mit, die Serverkosten zu decken. Danke!';
 
     public const DEFAULTS = [
         'badge' => 'Für Familie und Freunde · kostenlos',
@@ -33,6 +37,7 @@ final class Site
         'impressum' => '',
         'privacy' => '',
         'badge_en' => '', 'title1_en' => '', 'title2_en' => '', 'lead_en' => '', 'privacy_en' => '',
+        'donate_url' => '', 'donate_text' => '',
     ];
 
     public static function settings(): array
@@ -61,8 +66,17 @@ final class Site
             $cur[$k] = $v;
         }
         if ($cur['contact'] !== '' && !filter_var($cur['contact'], FILTER_VALIDATE_EMAIL)) return 'Die Kontakt-Adresse sieht nicht wie eine E-Mail aus.';
+        if ($cur['donate_url'] !== '' && !preg_match('#^https://[^\s<>"]+$#i', $cur['donate_url'])) return 'Der Spenden-Link muss mit https:// beginnen.';
         Kv::set('site', (string) json_encode($cur, JSON_UNESCAPED_UNICODE));
         return null;
+    }
+
+    /** Spenden-Knopf für App und Web: null, wenn kein Link eingetragen ist. */
+    public static function donate(): ?array
+    {
+        $s = self::settings();
+        if ($s['donate_url'] === '') return null;
+        return ['url' => $s['donate_url'], 'text' => $s['donate_text'] !== '' ? $s['donate_text'] : self::DONATE_DEFAULT];
     }
 
     /** Für die Webseite (eigenes Paket, eigener Bereich der Weiche): Texte, App-Download und Version. Öffentlich. */

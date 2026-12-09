@@ -240,3 +240,5 @@ h2{font-size:clamp(26px,3.4vw,38px)}
 .mock.chat .rx span.mine{border-color:var(--brand);background:var(--brand-soft);animation-delay:.6s}
 @keyframes rx-pop{from{transform:scale(.3);opacity:0}}
 @media (prefers-reduced-motion:reduce){.m-slider .knob,.mock.chat .rx span{animation:none}}
+
+.donate{margin-bottom:64px}.donate p{max-width:36em;margin:10px auto 18px;font-size:17px}

@@ -362,6 +362,7 @@ final class Api
             'low_battery' => $me['role'] === 'mama' ? [] : Battery::lowPeers($me),
             'activities' => array_map(static fn($k, $v) => ['key' => $k, 'label' => $v[0], 'emoji' => $v[1]], array_keys(Logic::ACTIVITIES), Logic::ACTIVITIES),
             'my_activities' => Activities::mine($me['id']),
+            'donate' => Site::donate(),
         ];
         if ($me['role'] !== 'mama') {
             $out['open'] = array_values(array_map([self::class, 'checkin'],

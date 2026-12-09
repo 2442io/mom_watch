@@ -159,6 +159,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
               },
             ),
           ),
+          if (api.last?.donate != null)
+            ListTile(
+              leading: const Text('☕', style: TextStyle(fontSize: 24)),
+              title: Text(tr('Mom Watch unterstützen')),
+              subtitle: Text(api.last!.donate!.text),
+              trailing: const Icon(Icons.open_in_new_rounded),
+              onTap: () => launchUrl(Uri.parse(api.last!.donate!.url), mode: LaunchMode.externalApplication),
+            ),
           ListTile(
             title: Text(tr('Version')),
             subtitle: Text('App $appVersionLabel'
