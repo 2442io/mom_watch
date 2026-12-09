@@ -7,7 +7,9 @@ $now = time();
 $a = L::actOf($c);
 $label = L::label($c);
 $own = $c['member_id'] === $me['id'];
+$ctl = \MomWatch\Checkins::canControl($c, $me); // eigene Tour oder mit dabei
 $who = $own ? 'Du' : $c['traveler_name'];
+if (!empty($c['companions'])) $who .= ' + ' . implode(', ', array_map(static fn($x) => $x['id'] === $me['id'] ? 'du' : $x['name'], $c['companions']));
 $planned = (int) $c['started_at'] > $now;
 $left = intdiv((int) $c['deadline'] - $now, 60);
 $total = max(1, (int) $c['deadline'] - (int) $c['started_at']);
@@ -22,7 +24,7 @@ $cls = match ($c['status']) { 'sos', 'escalated' => 'alarm', 'due' => 'warn', de
     'sos' => ['Notruf', $own ? 'Notruf ist ausgelöst' : $who . ' braucht Hilfe'],
     'escalated' => ['Alarm', $own ? 'Dein Netzwerk ist alarmiert' : 'Keine Rückmeldung von ' . $who],
     'due' => ['Zeit abgelaufen', $own ? (L::roundTrip($c) ? 'Bist du zurück?' : 'Bist du angekommen?') : $who . ' – Zeit ist um'],
-    default => [$label, $planned ? ($own ? 'Geplant' : $who . ' plant') : ($own ? 'Du bist unterwegs' : $who . ' ist unterwegs')],
+    default => [$label, $planned ? ($own ? 'Geplant' : $who . ' plant') : ($own && empty($c['companions']) ? 'Du bist unterwegs' : $who . (empty($c['companions']) ? ' ist' : ' sind') . ' unterwegs')],
 };
 $cardUrl = '/m/' . $c['id'];
 ?>
@@ -51,7 +53,7 @@ $cardUrl = '/m/' . $c['id'];
   <?php if ($c['handled_by_name']): ?><p class="chip" style="margin-top:10px"><?= V::icon('run', 16) ?> <?= V::e($c['handled_by_name']) ?> kümmert sich</p><?php endif; ?>
 
   <div class="stack">
-    <?php if ($own): ?>
+    <?php if ($ctl): ?>
       <?= V::form($cardUrl, $me) ?><input type="hidden" name="do" value="finish"><button class="btn xl block"><?= V::icon('home', 22) ?> <?= $isAlarm ? (L::roundTrip($c) ? 'Alles gut – ich bin zurück' : 'Alles gut – ich bin angekommen') : L::finishLabel($c) ?></button></form>
       <details class="more" style="margin-top:4px"<?= $c['status'] === 'due' && $detail ? ' open' : '' ?>>
         <summary>Verlängern</summary>

@@ -184,6 +184,7 @@ final class Api
                 'secret' => $in['secret'] ?? null, 'secret_loc' => !empty($in['secret_loc']),
                 'activity_label' => $in['activity_label'] ?? null, 'emoji' => $in['emoji'] ?? null,
                 'loc_every' => $in['loc_every'] ?? 0,
+                'with' => $in['with'] ?? null,
             ]);
             self::state($me);
             return;
@@ -202,10 +203,15 @@ final class Api
         }
         if ($method === 'POST' && preg_match('#^/checkins/([a-f0-9]{16})/(extend|finish|cancel|location|locmode)$#', $path, $m)) {
             $c = Checkins::load($m[1]);
-            if (!$c || $c['member_id'] !== $me['id']) { View::json(['error' => 'Nicht gefunden'], 404); return; }
+            // Mitreisende dürfen beenden, verlängern und abbrechen; Standort und Standort-Modus nur die meldende Person
+            $own = $c && $c['member_id'] === $me['id'];
+            if (!$c || !($own || (Checkins::canControl($c, $me) && in_array($m[2], ['extend', 'finish', 'cancel'], true)))) {
+                View::json(['error' => 'Nicht gefunden'], 404);
+                return;
+            }
             match ($m[2]) {
                 'extend' => Checkins::extend($c, (int) ($in['minutes'] ?? 15), (string) ($in['reason'] ?? ''), $me),
-                'finish' => Checkins::finish($c, null, isset($in['at']) ? (int) $in['at'] : null),
+                'finish' => Checkins::finish($c, $own ? null : $me['name'], isset($in['at']) ? (int) $in['at'] : null),
                 'locmode' => Checkins::setLocEvery($c, $in['every'] ?? 0, array_key_exists('secret', $in) ? (string) ($in['secret'] ?? '') : null),
                 'cancel' => Checkins::cancel($c, (string) ($in['reason'] ?? ''), $me),
                 'location' => isset($in['secret'])
@@ -395,6 +401,7 @@ final class Api
             'map' => Logic::mapsUrl($c),
             'loc_at' => $c['loc_at'] !== null ? (int) $c['loc_at'] : null,
             'loc_every' => (int) ($c['loc_every'] ?? 0),
+            'companions' => array_map(static fn($x) => ['id' => $x['id'], 'name' => $x['name']], $c['companions'] ?? []),
             'title' => Logic::label($c),
             'link' => $c['link'] ?? null,
             'secret' => $c['secret'] ?? null,

@@ -29,6 +29,8 @@ class _TripNewScreenState extends State<TripNewScreen> {
   final _note = TextEditingController();
   bool _later = false;
   int _locEvery = 0; // Standort: 0 live, N alle N Min., -1 aus
+  final _with = <String>{}; // gemeinsame Tour: wer ist mit dabei
+  List<NetworkDetail> _details = const [];
   late DateTime _start;
   late DateTime _until;
   late Set<String> _nets;
@@ -37,6 +39,10 @@ class _TripNewScreenState extends State<TripNewScreen> {
   @override
   void initState() {
     super.initState();
+    // Mitglieder der Netzwerke für „Wer ist dabei?“ (ohne Netz einfach leer)
+    Api.instance.networks().then((d) {
+      if (mounted) setState(() => _details = d);
+    }, onError: (_) {});
     final now = DateTime.now();
     final q = DateTime(now.year, now.month, now.day, now.hour, (now.minute ~/ 15 + 1) * 15);
     _start = q.add(const Duration(hours: 1));
@@ -126,6 +132,7 @@ class _TripNewScreenState extends State<TripNewScreen> {
         note: _note.text.trim(),
         networks: _nets.toList(),
         locEvery: _locEvery,
+        companions: _with.where((id) => _people.any((m) => m.id == id)).toList(),
       );
       final c = s.checkin;
       if (c != null) {
@@ -139,6 +146,16 @@ class _TripNewScreenState extends State<TripNewScreen> {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
       }
     }
+  }
+
+  /// Leute aus den gewählten Netzwerken (ohne mich und ohne Mama), je einmal.
+  List<NetMember> get _people {
+    final seen = <String>{};
+    return [
+      for (final n in _details.where((n) => _nets.contains(n.id)))
+        for (final m in n.members)
+          if (!m.me && m.kind != 'mama' && seen.add(m.id)) m,
+    ];
   }
 
   @override
@@ -284,6 +301,28 @@ class _TripNewScreenState extends State<TripNewScreen> {
               ]),
             ),
           ),
+          if (_people.isNotEmpty) ...[
+            SectionTitle(tr('Wer ist mit dabei? (optional)')),
+            FadeSlideIn(
+              index: i++,
+              child: SoftCard(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(tr('Z. B. die Wandergruppe. Alle, die dabei sind, können die Meldung beenden oder verlängern.'),
+                      style: TextStyle(color: p.muted, fontSize: 13.5)),
+                  const SizedBox(height: 10),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final m in _people)
+                      FilterChip(
+                        avatar: Avatar(m.name, size: 24),
+                        label: Text(m.name),
+                        selected: _with.contains(m.id),
+                        onSelected: (v) => setState(() => v ? _with.add(m.id) : _with.remove(m.id)),
+                      ),
+                  ]),
+                ]),
+              ),
+            ),
+          ],
           SectionTitle(tr('Standort teilen')),
           FadeSlideIn(
             index: i++,

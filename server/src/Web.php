@@ -242,7 +242,7 @@ final class Web
     {
         $do = (string) ($_POST['do'] ?? '');
         $open = in_array($c['status'], Logic::OPEN, true);
-        if ($c['member_id'] === $me['id'] && $open) {
+        if (Checkins::canControl($c, $me) && $open) {
             if ($do === 'extend') {
                 $min = (int) ($_POST['minutes'] ?? 30);
                 // eigene Zeit: „bis 18:30“ (ab dem späteren von jetzt und bisherigem Ende; vorbei = morgen)
@@ -255,7 +255,7 @@ final class Web
                 Checkins::extend($c, $min, (string) ($_POST['reason'] ?? ''), $me);
                 self::back('/m/' . $c['id'] . '?ok=' . rawurlencode('Verlängert. Dein Netzwerk weiß Bescheid.'));
             }
-            if ($do === 'finish') { Checkins::finish($c); self::back('/?ok=' . rawurlencode(Logic::roundTrip($c) ? 'Schön, dass du zurück bist.' : 'Schön, dass du gut angekommen bist.')); }
+            if ($do === 'finish') { Checkins::finish($c, $c['member_id'] === $me['id'] ? null : $me['name']); self::back('/?ok=' . rawurlencode(Logic::roundTrip($c) ? 'Schön, dass du zurück bist.' : 'Schön, dass du gut angekommen bist.')); }
             if ($do === 'cancel') { Checkins::cancel($c, (string) ($_POST['reason'] ?? ''), $me); self::back('/?ok=' . rawurlencode('Abgebrochen. Dein Netzwerk weiß Bescheid.')); }
         }
         self::back('/m/' . $c['id']);

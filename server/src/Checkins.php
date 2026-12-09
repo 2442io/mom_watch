@@ -21,7 +21,26 @@ final class Checkins
             WHERE cn.checkin_id = ? ORDER BY n.name', [$id]);
         $c['events'] = Db::all('SELECT e.*, m.name FROM {checkin_events} e LEFT JOIN {members} m ON m.id = e.member_id
             WHERE e.checkin_id = ? ORDER BY e.at', [$id]);
+        $c['companions'] = Db::all('SELECT m.id, m.name FROM {checkin_companions} cc JOIN {members} m ON m.id = cc.member_id
+            WHERE cc.checkin_id = ? ORDER BY m.name', [$id]);
         return $c;
+    }
+
+    /** Eigene Meldung oder als Mitreisende/r dabei: darf beenden, verlängern, abbrechen. */
+    public static function canControl(array $c, array $member): bool
+    {
+        return $c['member_id'] === $member['id'] || in_array($member['id'], array_column($c['companions'] ?? [], 'id'), true);
+    }
+
+    /** Mitreisende: nur Leute aus den gewählten Netzwerken (nicht man selbst), höchstens 20. */
+    private static function companions(string $checkinId, string $ownerId, array $nets, mixed $with): void
+    {
+        if (!is_array($with) || !$nets) return;
+        $ok = array_column(Db::all('SELECT DISTINCT nm.member_id FROM {network_members} nm WHERE nm.network_id IN ('
+            . implode(',', array_fill(0, count($nets), '?')) . ')', $nets), 'member_id');
+        foreach (array_slice(array_unique(array_map('strval', $with)), 0, 20) as $m) {
+            if ($m !== $ownerId && in_array($m, $ok, true)) Db::insert('checkin_companions', ['checkin_id' => $checkinId, 'member_id' => $m]);
+        }
     }
 
     /** Wer bekommt die Meldungen? Alle in den Netzwerken der Meldung, ohne die Person selbst. */
@@ -105,6 +124,7 @@ final class Checkins
         // Ende-zu-Ende ersetzt Klartext-Link und -Standort
         Db::insert('checkins', array_merge($row, self::secretFields($opt['secret'] ?? null, !empty($opt['secret_loc']))));
         foreach ($nets as $n) Db::insert('checkin_networks', ['checkin_id' => $id, 'network_id' => $n]);
+        self::companions($id, $member['id'], $nets, $opt['with'] ?? null);
         self::event($id, $member['id'], 'start');
         $after = self::load($id);
         self::notify(null, $after);

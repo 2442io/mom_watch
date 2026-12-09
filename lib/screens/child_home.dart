@@ -202,6 +202,8 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
             onAck: () => _do(() => api.ack(c.id)),
             onCare: () => _do(() => api.care(c.id)),
             onClose: () => _do(() => api.close(c.id)),
+            onFinish: () => _finish(c),
+            onExtend: () => _extend(c),
           ),
         ),
       (
@@ -479,7 +481,7 @@ class _StatusHero extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(out.map((c) => '${c.act.emoji} ${c.traveler}').join('   '),
+                  child: Text(out.map((c) => '${c.act.emoji} ${c.whoWith(state.myId)}').join('   '),
                       maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
                 ),
@@ -556,6 +558,8 @@ class _OpenCard extends StatelessWidget {
   final VoidCallback onAck;
   final VoidCallback onCare;
   final VoidCallback onClose;
+  final VoidCallback? onFinish; // gemeinsame Tour: auch Mitreisende beenden
+  final VoidCallback? onExtend;
   const _OpenCard({
     super.key,
     required this.checkin,
@@ -563,6 +567,8 @@ class _OpenCard extends StatelessWidget {
     required this.onAck,
     required this.onCare,
     required this.onClose,
+    this.onFinish,
+    this.onExtend,
   });
 
   @override
@@ -602,7 +608,12 @@ class _OpenCard extends StatelessWidget {
           const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(c.traveler, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700, letterSpacing: -.3)),
+              Text(c.whoWith(myId), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700, letterSpacing: -.3)),
+              if (c.withMe(myId))
+                Padding(
+                  padding: const EdgeInsets.only(top: 2, bottom: 2),
+                  child: Pill(tr('Du bist dabei'), color: p.brand, icon: Icons.hiking_rounded),
+                ),
               Text(c.title.isNotEmpty ? c.title : a.label, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.muted)),
             ]),
           ),
@@ -676,6 +687,12 @@ class _OpenCard extends StatelessWidget {
             _RoundAction(icon: Icons.map_rounded, tip: tr('Karte'), onTap: () => launchUrl(Uri.parse(c.mapUrl!), mode: LaunchMode.externalApplication)),
           ],
         ]),
+        if (c.withMe(myId) && onFinish != null) ...[
+          const SizedBox(height: 12),
+          BrandButton(label: c.finishLabel, icon: c.roundTrip ? Icons.home_rounded : Icons.where_to_vote_rounded, height: 50, onPressed: onFinish),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(icon: const Icon(Icons.more_time_rounded), label: Text(tr('Verlängern')), onPressed: onExtend),
+        ],
         if (c.isAlarm)
           Align(
             alignment: Alignment.centerLeft,
@@ -856,6 +873,7 @@ class _MyTripCardState extends State<_MyTripCard> {
         Wrap(spacing: 14, runSpacing: 4, children: [
           _Meta(icon: acked.isNotEmpty ? Icons.done_all_rounded : Icons.visibility_off_outlined, text: acked.isNotEmpty ? tr('Gesehen von {who}', {'who': acked}) : tr('Noch nicht gesehen')),
           if (c.networks.isNotEmpty) _Meta(icon: Icons.groups_rounded, text: c.networks.join(', ')),
+          if (c.companions.isNotEmpty) _Meta(icon: Icons.hiking_rounded, text: tr('Mit dabei: {who}', {'who': c.companions.map((x) => x.$2).join(', ')})),
           if (FallDetector.running.value) _Meta(icon: Icons.personal_injury_rounded, text: tr('Sturzerkennung an')),
         ]),
         const SizedBox(height: 12),

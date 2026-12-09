@@ -309,6 +309,7 @@ class Api {
     String note = '',
     List<String>? networks,
     int locEvery = 0,
+    List<String> companions = const [],
   }) async {
     final loc = locEvery < 0 ? <String, dynamic>{} : await _loc();
     final sec = await _secret(networks != null ? 'networks=${networks.join(',')}' : '', link: link.trim(), loc: loc);
@@ -322,6 +323,7 @@ class Api {
       if (custom != null) ...{'activity_label': custom.label, 'emoji': custom.emoji},
       if (networks != null) 'networks': networks,
       'loc_every': locEvery,
+      if (companions.isNotEmpty) 'with': companions,
       // Ende-zu-Ende: Link und Standort nur im Umschlag; älterer Server: wie bisher
       ...(sec ?? {'link': link, ...loc}),
     }));

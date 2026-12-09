@@ -153,6 +153,8 @@ final class Logic
     {
         $out = [];
         $name = $after['traveler_name'] ?? 'Mama';
+        // gemeinsame Tour: „Christoph + Brigitte, Anna“
+        if (!empty($after['companions'])) $name .= ' + ' . implode(', ', array_column($after['companions'], 'name'));
         $a = self::actOf($after);
         $a['label'] = self::label($after);
         $reason = trim((string) ($after['event_reason'] ?? ''));

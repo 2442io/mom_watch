@@ -551,6 +551,15 @@ check('Standort ausschalten löscht den letzten Punkt', $lm['lat'] === null && $
 check('Standort: ungültiger Modus = live', Checkins::locEvery(7) === 0);
 Checkins::finish($lm);
 
+// Gemeinsame Tour: Bruder ist mit dabei und darf beenden; Fremde (Anna nicht in Familie) werden ignoriert
+$sent = [];
+$gt = Checkins::start($chris, 'wandern', 120, null, ['networks' => [$fam['id']], 'with' => [$bro['id'], $friend['id'], $chris['id']]]);
+check('Gemeinsam: nur Leute aus dem Netzwerk dabei', array_column($gt['companions'], 'id') === [$bro['id']]);
+check('Gemeinsam: Mitreisender darf beenden', Checkins::canControl($gt, $bro) && !Checkins::canControl($gt, $mama));
+check('Gemeinsam: Meldung nennt beide', (bool) array_filter($sent, static fn($x) => str_contains(json_encode($x, JSON_UNESCAPED_UNICODE), 'Christoph + Bruder')));
+$gt = Checkins::finish($gt, 'Bruder');
+check('Gemeinsam: vom Mitreisenden beendet', $gt['status'] === 'done' && $gt['closed_by'] === 'Bruder');
+
 echo "\n$count Tests, $failures fehlgeschlagen\n";
 exec('rm -rf ' . escapeshellarg($tmp));
 exit($failures ? 1 : 0);

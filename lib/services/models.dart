@@ -159,6 +159,8 @@ class Checkin {
   final DateTime? locAt;
   /// Standort: 0 = live, N = alle N Minuten, -1 = nicht geteilt.
   final int locEvery;
+  /// Gemeinsame Tour: wer ist mit dabei (id, Name). Alle davon dürfen beenden und verlängern.
+  final List<(String id, String name)> companions;
   final String title;
   String? link;
   final String? secret; // Ende-zu-Ende: Umschlag mit Link und Standort
@@ -203,6 +205,7 @@ class Checkin {
     this.mapUrl,
     this.locAt,
     this.locEvery = 0,
+    this.companions = const [],
     this.title = '',
     this.link,
     this.secret,
@@ -229,6 +232,12 @@ class Checkin {
     final lat = s['lat'], lng = s['lng'];
     if (lat is num && lng is num) mapUrl = 'https://www.google.com/maps/search/?api=1&query=$lat,$lng';
   }
+  /// „Christoph + Brigitte, Anna“ (ich selbst als „du“)
+  String whoWith(String myId) => companions.isEmpty
+      ? traveler
+      : '$traveler + ${companions.map((x) => x.$1 == myId ? tr('du') : x.$2).join(', ')}';
+  bool withMe(String myId) => companions.any((x) => x.$1 == myId);
+
   /// „Standort live“, „Standort alle 15 Min.“, „Standort nicht geteilt“
   String get locLabel => locEvery < 0
       ? tr('Standort nicht geteilt')
@@ -258,6 +267,10 @@ class Checkin {
         mapUrl: j['map'] as String?,
         locAt: j['loc_at'] == null ? null : _ts(j['loc_at']),
         locEvery: (j['loc_every'] as num?)?.toInt() ?? 0,
+        companions: [
+          for (final x in (j['companions'] as List? ?? []))
+            if (x is Map) ('${x['id']}', '${x['name']}'),
+        ],
         title: j['title'] as String? ?? '',
         link: j['link'] as String?,
         secret: j['secret'] as String?,
