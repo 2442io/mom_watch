@@ -8,6 +8,7 @@ import 'admin_screen.dart';
 import 'help_screen.dart';
 import 'daily_settings_screen.dart';
 import 'stats_screen.dart';
+import 'safe_zones_screen.dart';
 import '../services/i18n.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -143,6 +144,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
               onPressed: () => Navigator.push(
                   context, MaterialPageRoute(builder: (_) => const AdminScreen())),
             ),
+          ListTile(
+            leading: const Icon(Icons.home_work_rounded),
+            title: Text(tr('Sichere Orte')),
+            subtitle: Text(tr('Beim Ankommen erinnern oder Meldung beenden')),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SafeZonesScreen())),
+          ),
           ListTile(
             leading: const Icon(Icons.translate_rounded),
             title: Text(tr('Sprache')),

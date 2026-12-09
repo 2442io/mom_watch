@@ -17,6 +17,7 @@ import 'services/battery_service.dart';
 import 'services/i18n.dart';
 import 'services/notification_service.dart';
 import 'services/outbox.dart';
+import 'services/safe_zones.dart';
 
 /// Für Bildschirme, die sich von selbst öffnen (täglicher Check-in).
 final appNavigator = GlobalKey<NavigatorState>();
@@ -27,6 +28,7 @@ Future<void> main() async {
   await Api.instance.load();
   Api.instance.registerOutbox();
   await Outbox.load(); // ohne Netz gespeicherte Meldungen
+  await SafeZones.load(); // sichere Orte (nur auf diesem Handy)
   await initLocalNotifications();
   initPush();
   initBatteryWatch();
