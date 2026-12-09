@@ -13,6 +13,7 @@ import 'location_service.dart';
 import 'models.dart';
 import 'i18n.dart';
 import 'outbox.dart';
+import 'fall_detector.dart';
 
 /// Server-Adresse, mit der die App gebaut wurde (beim Koppeln änderbar).
 const String kDefaultServer =
@@ -159,6 +160,7 @@ class Api {
     final live = mine != null && mine.startedAt.isBefore(DateTime.now().add(const Duration(minutes: 5)));
     if (mock == null) {
       LiveLocation.follow(live ? mine.id : null, (id, pos) => sendLocation(id, pos), every: mine?.locEvery ?? 0).catchError((_) {});
+      FallDetector.follow(mine != null && !mine.startedAt.isAfter(DateTime.now()));
     }
     dailyState.value = st.daily;
     appState.value = st;

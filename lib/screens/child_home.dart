@@ -19,6 +19,7 @@ import 'daily_board.dart';
 import 'offline_banner.dart';
 import 'loc_mode.dart';
 import '../services/outbox.dart';
+import '../services/fall_detector.dart';
 import 'help_screen.dart';
 import 'stats_screen.dart';
 import '../services/updater.dart';
@@ -855,6 +856,7 @@ class _MyTripCardState extends State<_MyTripCard> {
         Wrap(spacing: 14, runSpacing: 4, children: [
           _Meta(icon: acked.isNotEmpty ? Icons.done_all_rounded : Icons.visibility_off_outlined, text: acked.isNotEmpty ? tr('Gesehen von {who}', {'who': acked}) : tr('Noch nicht gesehen')),
           if (c.networks.isNotEmpty) _Meta(icon: Icons.groups_rounded, text: c.networks.join(', ')),
+          if (FallDetector.running.value) _Meta(icon: Icons.personal_injury_rounded, text: tr('Sturzerkennung an')),
         ]),
         const SizedBox(height: 12),
         // Deutlich sichtbar, ob und wie der Standort gerade geteilt wird; antippen zum Ändern
