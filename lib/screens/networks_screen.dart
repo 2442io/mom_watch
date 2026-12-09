@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/api.dart';
@@ -9,24 +8,28 @@ import 'emergency_screen.dart';
 import '../services/i18n.dart';
 import 'daily_settings_screen.dart';
 import 'help_screen.dart';
+import 'qr.dart';
 
 void _snack(BuildContext context, String text) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
 /// Fragt einen Text ab (Name eines Netzwerks, Einladungs-Link …).
 Future<String?> _ask(BuildContext context,
-    {required String title, String? label, String initial = '', String? hint, String? ok}) {
+    {required String title, String? label, String initial = '', String? hint, String? ok, Widget? extra}) {
   final c = TextEditingController(text: initial);
   return showDialog<String>(
     context: context,
     builder: (d) => AlertDialog(
       title: Text(title),
-      content: TextField(
-        controller: c,
-        autofocus: true,
-        decoration: InputDecoration(labelText: label ?? tr('Name'), hintText: hint),
-        onSubmitted: (v) => Navigator.pop(d, v.trim()),
-      ),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ?extra,
+        TextField(
+          controller: c,
+          autofocus: extra == null,
+          decoration: InputDecoration(labelText: label ?? tr('Name'), hintText: hint),
+          onSubmitted: (v) => Navigator.pop(d, v.trim()),
+        ),
+      ]),
       actions: [
         TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('Abbrechen'))),
         FilledButton(onPressed: () => Navigator.pop(d, c.text.trim()), child: Text(ok ?? tr('OK'))),
@@ -52,12 +55,24 @@ Future<bool> _confirm(BuildContext context, String text, String ok) async =>
 Future<bool> acceptInviteDialog(BuildContext context) async {
   final clip = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
   if (!context.mounted) return false;
-  final link = await _ask(context,
+  var link = await _ask(context,
       title: tr('Einladung annehmen'),
-      label: tr('Einladungs-Link'),
+      label: tr('oder Einladungs-Link einfügen'),
       hint: tr('…/einladung/…'),
       initial: clip.contains('/einladung/') ? clip.trim() : '',
-      ok: tr('Beitreten'));
+      ok: tr('Beitreten'),
+      extra: Builder(
+        builder: (d) => Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
+            icon: const Icon(Icons.qr_code_scanner_rounded),
+            label: Text(tr('QR-Code scannen')),
+            onPressed: () => Navigator.pop(d, '__scan__'),
+          ),
+        ),
+      ));
+  if (link == '__scan__' && context.mounted) link = await scanInviteQr(context);
   if (link == null || link.isEmpty || !context.mounted) return false;
   try {
     final r = await Api.instance.acceptInvite(link);
@@ -216,10 +231,11 @@ class _NetworkScreenState extends State<NetworkScreen> {
     final r = await _act('invite');
     final link = r?['link'] as String?;
     if (link == null || !mounted) return;
-    await SharePlus.instance.share(ShareParams(
-      subject: tr('Einladung: {n}', {'n': n.name}),
-      text: tr('Komm in unser Netzwerk „{n}“ bei Mom Watch. Dann siehst du, wenn jemand unterwegs ist, und bekommst einen Alarm, wenn sich jemand nicht zurückmeldet:\n{link}', {'n': n.name, 'link': link}),
-    ));
+    // QR-Code zum Scannen, darunter Teilen und Kopieren
+    await showInviteQr(context,
+        link: link,
+        network: n.name,
+        shareText: tr('Komm in unser Netzwerk „{n}“ bei Mom Watch. Dann siehst du, wenn jemand unterwegs ist, und bekommst einen Alarm, wenn sich jemand nicht zurückmeldet:\n{link}', {'n': n.name, 'link': link}));
   }
 
   Future<void> _showCode(String code, String name) async {
@@ -402,8 +418,8 @@ class _NetworkScreenState extends State<NetworkScreen> {
           if (n.canManage) ...[
             FilledButton.icon(
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
-              icon: const Icon(Icons.share_rounded),
-              label: Text(tr('Jemanden einladen'), style: TextStyle(fontSize: 18)),
+              icon: const Icon(Icons.qr_code_2_rounded),
+              label: Text(tr('Jemanden einladen (QR-Code oder Link)'), style: TextStyle(fontSize: 17)),
               onPressed: _busy ? null : _invite,
             ),
             const SizedBox(height: 8),

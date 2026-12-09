@@ -10,6 +10,7 @@ import '../services/notification_service.dart';
 import '../services/i18n.dart';
 import 'palette.dart';
 import 'ui.dart';
+import 'qr.dart';
 
 /// Erster Start: anmelden (oder registrieren) über das Konto im Browser, die App
 /// verbindet sich danach von selbst. Für die einfache App (Mama) weiter mit Code.
@@ -163,14 +164,24 @@ class _PairScreenState extends State<PairScreen> with WidgetsBindingObserver {
                 decoration: InputDecoration(
                   labelText: tr('Einladungs-Link (optional)'),
                   border: const OutlineInputBorder(),
-                  suffixIcon: IconButton(
-                    tooltip: tr('Einfügen'),
-                    icon: const Icon(Icons.content_paste_rounded),
-                    onPressed: () async {
-                      final t = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
-                      if (t.isNotEmpty) setState(() => _invite.text = t.trim());
-                    },
-                  ),
+                  suffixIcon: Row(mainAxisSize: MainAxisSize.min, children: [
+                    IconButton(
+                      tooltip: tr('QR-Code scannen'),
+                      icon: const Icon(Icons.qr_code_scanner_rounded),
+                      onPressed: () async {
+                        final t = await scanInviteQr(context);
+                        if (t != null && mounted) setState(() => _invite.text = t);
+                      },
+                    ),
+                    IconButton(
+                      tooltip: tr('Einfügen'),
+                      icon: const Icon(Icons.content_paste_rounded),
+                      onPressed: () async {
+                        final t = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
+                        if (t.isNotEmpty) setState(() => _invite.text = t.trim());
+                      },
+                    ),
+                  ]),
                 ),
               ),
               Padding(
