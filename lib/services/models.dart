@@ -177,6 +177,13 @@ class Checkin {
     return Activity.own(l, emoji ?? base.emoji);
   }
 
+  /// Kommt man von der Aktivität zurück (Garten, Wandern …)? Sonst (Reise, Besuch, Arbeitsweg, eigene) „angekommen“.
+  bool get roundTrip => (activityLabel ?? '').isEmpty && roundTripKeys.contains(activity);
+  static const roundTripKeys = {'garten', 'einkaufen', 'spazieren', 'arzt', 'wandern', 'rad'};
+
+  /// Text des Knopfs zum Beenden.
+  String get finishLabel => roundTrip ? tr('Bin zurück') : tr('Bin angekommen');
+
   Checkin({
     required this.id,
     required this.activity,

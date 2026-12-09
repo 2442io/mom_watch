@@ -199,7 +199,18 @@ class DailyMamaCard extends StatelessWidget {
 class DailyStrip extends StatelessWidget {
   final AppState state;
   final Future<void> Function(Future<AppState> Function()) run;
-  const DailyStrip({super.key, required this.state, required this.run});
+  /// null: alles; true: nur die dringenden Karten (Gelb/Rot/verpasst); false: nur die Zeile mit allen.
+  final bool? urgentOnly;
+  const DailyStrip({super.key, required this.state, required this.run, this.urgentOnly});
+
+  /// Wann braucht der tägliche Check-in als Nächstes etwas von mir? (zum Reihen auf der Übersicht)
+  static DateTime? nextAction(AppState s) {
+    final mine = s.daily;
+    if (mine?.open != null) return DateTime.fromMillisecondsSinceEpoch(0);
+    return mine?.next;
+  }
+
+  static bool hasUrgent(AppState s) => s.dailyBoard.any((x) => !x.isMe && x.needsAttention);
 
   @override
   Widget build(BuildContext context) {
@@ -211,7 +222,9 @@ class DailyStrip extends StatelessWidget {
     final open = mine?.open;
     final setUp = board.isNotEmpty || mine != null;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (final x in urgent) _UrgentCard(person: x, run: run),
+      if (urgentOnly != false)
+        for (final x in urgent) _UrgentCard(person: x, run: run),
+      if (urgentOnly != true)
       SoftCard(
         gradient: open != null ? p.brandGradient : null,
         onTap: () => homeTab.value = 1,

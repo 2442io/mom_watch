@@ -129,12 +129,22 @@ class _HelpScreenState extends State<HelpScreen> {
       padding: const EdgeInsets.only(bottom: 10),
       child: SoftCard(
         onTap: inbox ? () => _answer(q) : null,
+        // offen = deutlich (orange Rand), erledigt = abgehakt und ruhiger
+        tint: answered ? null : Colors.orange.withValues(alpha: .10),
+        child: Opacity(
+        opacity: answered && inbox ? .72 : 1,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
+            if (answered) ...[
+              Icon(Icons.check_circle_rounded, color: Colors.green.shade600, size: 20),
+              const SizedBox(width: 6),
+            ],
             Expanded(
               child: Text(inbox ? '${q['from'] ?? '?'} · $when' : when, style: TextStyle(color: p.muted, fontSize: 13)),
             ),
-            Pill(answered ? tr('beantwortet') : tr('offen'), color: answered ? Colors.green.shade700 : Colors.orange.shade800),
+            Pill(answered ? tr('erledigt') : tr('offen'),
+                color: answered ? Colors.green.shade700 : Colors.orange.shade800,
+                icon: answered ? Icons.done_rounded : Icons.mark_unread_chat_alt_rounded),
           ]),
           const SizedBox(height: 6),
           Text('${q['question']}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
@@ -152,6 +162,22 @@ class _HelpScreenState extends State<HelpScreen> {
           ] else if (inbox)
             Padding(padding: const EdgeInsets.only(top: 6), child: Text(tr('Antippen zum Antworten'), style: TextStyle(color: p.muted, fontSize: 13))),
         ]),
+        ),
+      ),
+    );
+  }
+
+  /// Erledigte Fragen eingeklappt: „Erledigt (3)“ antippen zeigt sie.
+  Widget _done(List<Map> done, {bool inbox = false}) {
+    if (done.isEmpty) return const SizedBox.shrink();
+    return Theme(
+      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+      child: ExpansionTile(
+        tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+        childrenPadding: EdgeInsets.zero,
+        leading: Icon(Icons.task_alt_rounded, color: Colors.green.shade600),
+        title: Text(tr('Erledigt ({n})', {'n': done.length}), style: const TextStyle(fontWeight: FontWeight.w700)),
+        children: [for (final q in done) _qa(q, inbox: inbox)],
       ),
     );
   }
@@ -169,7 +195,17 @@ class _HelpScreenState extends State<HelpScreen> {
           if (_d?['admin'] == true) ...[
             SectionTitle(open > 0 ? tr('Fragen an dich ({n} offen)', {'n': open}) : tr('Fragen an dich')),
             if (inbox.isEmpty) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(tr('Noch keine Fragen.'))),
-            for (final q in inbox.take(20)) _qa(q, inbox: true),
+            if (inbox.isNotEmpty && open == 0)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10, left: 4),
+                child: Row(children: [
+                  Icon(Icons.task_alt_rounded, color: Colors.green.shade600),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(tr('Alles beantwortet.'), style: const TextStyle(fontWeight: FontWeight.w600))),
+                ]),
+              ),
+            for (final q in inbox.where((q) => q['answer'] == null)) _qa(q, inbox: true),
+            _done(inbox.where((q) => q['answer'] != null).take(20).toList(), inbox: true),
           ],
           SectionTitle(tr('Häufige Fragen')),
           SoftCard(
@@ -212,7 +248,9 @@ class _HelpScreenState extends State<HelpScreen> {
           ],
           if (mine.isNotEmpty) ...[
             SectionTitle(tr('Deine Fragen')),
-            for (final q in mine) _qa(q),
+            for (final q in mine.where((q) => q['answer'] == null)) _qa(q),
+            // Beantwortete Fragen sind für dich wichtig: offen anzeigen, aber als erledigt markiert
+            for (final q in mine.where((q) => q['answer'] != null)) _qa(q),
           ],
         ]),
       ),

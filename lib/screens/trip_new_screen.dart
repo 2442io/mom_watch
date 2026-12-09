@@ -432,40 +432,89 @@ class _NetToggle extends StatelessWidget {
 }
 
 /// Fragt einen Grund ab (Verlängern / Abbrechen). Gibt null zurück, wenn abgebrochen.
-Future<(int, String)?> askReason(BuildContext context, {required bool extend}) {
+/// Beim Verlängern: +30 Min / +1 Std / +2 Std oder eigene Dauer bzw. „bis Uhrzeit“ ([deadline] = bisheriges Ende).
+Future<(int, String)?> askReason(BuildContext context, {required bool extend, DateTime? deadline}) {
   final ctrl = TextEditingController();
   int minutes = 60;
+  bool custom = false;
+  String dur(int m) => m < 60 ? '$m Min' : (m % 60 == 0 ? tr('{h} Std', {'h': m ~/ 60}) : tr('{h} Std {m} Min', {'h': m ~/ 60, 'm': m % 60}));
   return showDialog<(int, String)>(
     context: context,
     builder: (d) => StatefulBuilder(
-      builder: (d, set) => AlertDialog(
+      builder: (d, set) {
+        // ab dem späteren von „jetzt“ und bisherigem Ende (so rechnet auch der Server)
+        final now = DateTime.now();
+        final base = deadline != null && deadline.isAfter(now) ? deadline : now;
+        final newEnd = base.add(Duration(minutes: minutes));
+        return AlertDialog(
         title: Text(extend ? tr('Verlängern') : tr('Abbrechen')),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
           if (extend) ...[
             // drei gleich breite Knöpfe in einer Zeile (früher brach „+2 Std“ um)
             SizedBox(
               width: double.infinity,
               child: SegmentedButton<int>(
                 showSelectedIcon: false,
+                emptySelectionAllowed: true,
                 segments: [
                   for (final m in [30, 60, 120])
                     ButtonSegment(value: m, label: Text(m < 60 ? '+$m Min' : tr('+{h} Std', {'h': m ~/ 60}), maxLines: 1, softWrap: false)),
                 ],
-                selected: {minutes},
-                onSelectionChanged: (v) => set(() => minutes = v.first),
+                selected: custom ? <int>{} : {minutes},
+                onSelectionChanged: (v) {
+                  if (v.isNotEmpty) set(() {
+                      minutes = v.first;
+                      custom = false;
+                    });
+                },
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 6),
+            // eigene Zeit: Dauer oder Uhrzeit
+            Row(children: [
+              Expanded(
+                child: TextButton.icon(
+                  icon: const Icon(Icons.timelapse_rounded, size: 20),
+                  label: Text(tr('Andere Dauer'), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  onPressed: () async {
+                    final v = await pickDuration(d, Duration(minutes: minutes));
+                    if (v != null) set(() {
+                      minutes = v.inMinutes.clamp(5, 24 * 60);
+                      custom = true;
+                    });
+                  },
+                ),
+              ),
+              Expanded(
+                child: TextButton.icon(
+                  icon: const Icon(Icons.schedule_rounded, size: 20),
+                  label: Text(tr('Bis Uhrzeit'), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  onPressed: () async {
+                    final t = await showTimePicker(context: d, initialTime: TimeOfDay.fromDateTime(newEnd));
+                    if (t == null) return;
+                    var end = DateTime(base.year, base.month, base.day, t.hour, t.minute);
+                    if (!end.isAfter(base)) end = end.add(const Duration(days: 1)); // z. B. 1:00 = morgen früh
+                    set(() {
+                      minutes = end.difference(base).inMinutes.clamp(5, 24 * 60);
+                      custom = true;
+                    });
+                  },
+                ),
+              ),
+            ]),
+            Text(tr('Neu: bis {t} ({d} länger)', {'t': DateFormat('HH:mm').format(newEnd), 'd': dur(minutes)}),
+                style: TextStyle(color: Pal.of(d).muted, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 12),
           ],
           TextField(
             controller: ctrl,
-            autofocus: true,
+            autofocus: !extend,
             maxLength: 120,
             decoration: InputDecoration(
                 labelText: tr('Grund'),
                 hintText: extend ? tr('z. B. Hütte hat noch offen') : tr('z. B. Wetter schlägt um')),
           ),
-        ]),
+        ])),
         actions: [
           TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('Zurück'))),
           FilledButton(
@@ -476,7 +525,8 @@ Future<(int, String)?> askReason(BuildContext context, {required bool extend}) {
             child: Text(extend ? tr('Verlängern') : tr('Abbrechen')),
           ),
         ],
-      ),
+      );
+      },
     ),
   );
 }

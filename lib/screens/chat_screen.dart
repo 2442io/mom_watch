@@ -320,6 +320,46 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  /// Foto ohne Text: abgerundetes Bild, Uhrzeit als kleines dunkles Schild unten rechts.
+  Widget _imageOnly(ChatMessage m, ColorScheme cs, String time) {
+    final f = m.file!;
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 3),
+      constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .66),
+      child: Column(crossAxisAlignment: m.mine ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
+        if (!m.mine && widget.chat.isNetwork)
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 3),
+            child: Text(m.from, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: cs.primary)),
+          ),
+        GestureDetector(
+          onTap: () => _openFile(f),
+          child: Hero(
+            tag: 'chatimg-${f.id}',
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: Stack(children: [
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 320, minWidth: 120, minHeight: 80),
+                  child: _ChatImage(chat: widget.chat.key, file: f, fit: BoxFit.cover, error: cs.onSurfaceVariant),
+                ),
+                Positioned(
+                  right: 6,
+                  bottom: 6,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(color: Colors.black.withValues(alpha: .5), borderRadius: BorderRadius.circular(10)),
+                    child: Text(time, style: const TextStyle(fontSize: 11, color: Colors.white)),
+                  ),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+
   Widget _fileView(ChatMessage m, ColorScheme cs) {
     final f = m.file!;
     if (f.image) {
@@ -377,13 +417,15 @@ class _ChatScreenState extends State<ChatScreen> {
           child: Center(child: Text(day.format(d), style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant))),
         ));
       }
+      // Foto ohne Text: ohne Blase, nur das Bild mit Uhrzeit darauf (sonst war alles grün)
+      final imageOnly = m.file != null && m.file!.image && !m.locked && m.text.isEmpty;
       items.add(FadeSlideIn(child: Align(
         alignment: m.mine ? Alignment.centerRight : Alignment.centerLeft,
         child: Column(crossAxisAlignment: m.mine ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
         GestureDetector(
         onLongPress: () => _reactMenu(m),
         onDoubleTap: m.locked ? null : () => _react(m, '❤️'),
-        child: Container(
+        child: imageOnly ? _imageOnly(m, cs, time.format(d)) : Container(
           constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .78),
           margin: const EdgeInsets.symmetric(vertical: 3),
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
@@ -398,7 +440,8 @@ class _ChatScreenState extends State<ChatScreen> {
               bottomRight: Radius.circular(m.mine ? 4 : 16),
             ),
           ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          // nur so breit wie der Inhalt (früher zog die Uhrzeit die Blase über die ganze Breite)
+          child: IntrinsicWidth(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (!m.mine && widget.chat.isNetwork)
               Text(m.from, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: cs.primary)),
             if (m.file != null && !m.locked) Padding(padding: const EdgeInsets.only(top: 2, bottom: 4), child: _fileView(m, cs)),
@@ -410,7 +453,7 @@ class _ChatScreenState extends State<ChatScreen> {
               child: Text(time.format(d),
                   style: TextStyle(fontSize: 11, color: (m.mine ? cs.onPrimary : cs.onSurfaceVariant).withValues(alpha: .8))),
             ),
-          ]),
+          ])),
         ),
         ),
         // Reaktionen hängen direkt an der Blase (leicht überlappend)

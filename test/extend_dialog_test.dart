@@ -14,6 +14,8 @@ void main() {
     await t.pumpAndSettle();
     final ys = ['+30 Min', '+1 Std', '+2 Std'].map((s) => t.getCenter(find.text(s)).dy).toSet();
     expect(ys.length, 1);
+    expect(find.text('Andere Dauer'), findsOneWidget);
+    expect(find.text('Bis Uhrzeit'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 }

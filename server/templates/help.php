@@ -20,7 +20,7 @@ use MomWatch\Help;
   <h3>Deine Fragen</h3>
   <?php foreach ($mine as $h): ?>
     <section class="card">
-      <p><strong><?= V::e($h['question']) ?></strong></p>
+      <p><span class="chip" style="float:right;<?= $h['answer'] !== null ? 'color:var(--brand)' : 'color:var(--warn)' ?>"><?= $h['answer'] !== null ? '✓ erledigt' : 'offen' ?></span><strong><?= V::e($h['question']) ?></strong></p>
       <p class="muted small"><?= $h['answer'] !== null ? V::e($h['answer']) . ($h['by'] ? ' – ' . V::e($h['by']) : '') : 'Noch keine Antwort.' ?></p>
     </section>
   <?php endforeach; ?>

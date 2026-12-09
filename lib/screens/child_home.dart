@@ -125,7 +125,7 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
   }
 
   Future<void> _extend(Checkin c) async {
-    final r = await askReason(context, extend: true);
+    final r = await askReason(context, extend: true, deadline: c.deadline);
     if (r == null) return;
     await _do(() => api.extend(c.id, r.$1, r.$2));
     final mine = _s?.checkin;
@@ -145,6 +145,63 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
   Future<void> _finish(Checkin c) async {
     await cancelLocalReminders(c.id);
     await _do(() => api.finish(c.id));
+  }
+
+  /// Karten der Übersicht nach Dringlichkeit: eigene Tour, Touren der anderen, täglicher Check-in.
+  List<({DateTime at, String? title, Widget child})> _blocks(AppState s) {
+    final zero = DateTime.fromMillisecondsSinceEpoch(0);
+    DateTime due(Checkin c) => c.isAlarm ? zero : (c.isPlanned ? c.startedAt : c.deadline);
+    final items = <({DateTime at, String kind, Widget child})>[
+      if (s.checkin != null)
+        (
+          at: due(s.checkin!),
+          kind: 'me',
+          child: _MyTripCard(
+            checkin: s.checkin!,
+            onFinish: () => _finish(s.checkin!),
+            onExtend: () => _extend(s.checkin!),
+            onCancel: () => _cancel(s.checkin!),
+          ),
+        ),
+      for (final c in s.open)
+        (
+          at: due(c),
+          kind: 'open',
+          child: _OpenCard(
+            key: ValueKey(c.id),
+            checkin: c,
+            myId: s.myId,
+            onAck: () => _do(() => api.ack(c.id)),
+            onCare: () => _do(() => api.care(c.id)),
+            onClose: () => _do(() => api.close(c.id)),
+          ),
+        ),
+      (
+        at: DailyStrip.nextAction(s) ?? DateTime(9999),
+        kind: 'daily',
+        child: DailyStrip(state: s, run: _do, urgentOnly: false),
+      ),
+    ];
+    // stabil sortieren (bei Gleichstand bleibt die Reihenfolge oben)
+    final sorted = [for (final (k, x) in items.indexed) (k, x)]
+      ..sort((a, b) {
+        final c = a.$2.at.compareTo(b.$2.at);
+        return c != 0 ? c : a.$1.compareTo(b.$1);
+      });
+    String? prev;
+    final out = <({DateTime at, String? title, Widget child})>[];
+    for (final (_, x) in sorted) {
+      final title = x.kind == prev
+          ? null
+          : switch (x.kind) {
+              'me' => tr('Du'),
+              'open' => tr('Unterwegs in deinen Netzwerken'),
+              _ => null,
+            };
+      prev = x.kind;
+      out.add((at: x.at, title: title, child: x.child));
+    }
+    return out;
   }
 
   @override
@@ -211,7 +268,7 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
                         ]),
                       ),
                     ),
-                  FadeSlideIn(index: i++, child: DailyStrip(state: s, run: _do)),
+                  if (DailyStrip.hasUrgent(s)) FadeSlideIn(index: i++, child: DailyStrip(state: s, run: _do, urgentOnly: true)),
                   for (final inv in s.invites)
                     FadeSlideIn(index: i++, child: _InviteCard(invite: inv, onAnswer: (ok) => _answerInvite(inv, ok))),
                   if (s.networks.isEmpty && s.invites.isEmpty)
@@ -234,31 +291,11 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
                         ]),
                       ),
                     ),
-                  if (s.checkin != null) ...[
-                    SectionTitle(tr('Du')),
-                    FadeSlideIn(
-                      index: i++,
-                      child: _MyTripCard(
-                        checkin: s.checkin!,
-                        onFinish: () => _finish(s.checkin!),
-                        onExtend: () => _extend(s.checkin!),
-                        onCancel: () => _cancel(s.checkin!),
-                      ),
-                    ),
+                  // Gereiht nach dem, was als Nächstes etwas braucht: Alarm/fällig zuerst, dann die nächste Frist
+                  for (final b in _blocks(s)) ...[
+                    if (b.title != null) SectionTitle(b.title!),
+                    FadeSlideIn(index: i++, child: b.child),
                   ],
-                  if (s.open.isNotEmpty) SectionTitle(tr('Unterwegs in deinen Netzwerken')),
-                  for (final c in s.open)
-                    FadeSlideIn(
-                      index: i++,
-                      child: _OpenCard(
-                        key: ValueKey(c.id),
-                        checkin: c,
-                        myId: s.myId,
-                        onAck: () => _do(() => api.ack(c.id)),
-                        onCare: () => _do(() => api.care(c.id)),
-                        onClose: () => _do(() => api.close(c.id)),
-                      ),
-                    ),
                   if (s.recent.isNotEmpty) ...[
                     SectionTitle(tr('Verlauf'),
                         trailing: TextButton(
@@ -336,10 +373,25 @@ class _StatusHero extends StatelessWidget {
             ? (
                 p.brandGradient,
                 'out',
-                out.length == 1 ? tr('{name} ist unterwegs', {'name': out.first.traveler}) : tr('{n} sind unterwegs', {'n': out.length}),
+                state.checkin != null
+                    ? (out.length == 1
+                        ? tr('Du und {name} seid unterwegs', {'name': out.first.traveler})
+                        : tr('Du und {n} weitere seid unterwegs', {'n': out.length}))
+                    : out.length == 1
+                        ? tr('{name} ist unterwegs', {'name': out.first.traveler})
+                        : tr('{n} sind unterwegs', {'n': out.length}),
                 tr('Alles im Zeitplan. Du wirst informiert, falls nicht.'),
               )
-            : (
+            : state.checkin != null
+                ? (
+                    p.brandGradient,
+                    'out',
+                    tr('Du bist unterwegs'),
+                    state.networks.isEmpty
+                        ? tr('Sonst ist niemand unterwegs.')
+                        : tr('Sonst ist niemand aus {n} unterwegs.', {'n': state.networks.map((n) => n.name).join(', ')}),
+                  )
+                : (
                 p.brandGradient,
                 'home',
                 tr('Alle sind zu Hause'),
@@ -362,7 +414,7 @@ class _StatusHero extends StatelessWidget {
           right: -10,
           bottom: -8,
           child: scene == 'out'
-              ? CyclingStatusScene(kinds: out.map((c) => c.activity).toSet().toList(), size: 140)
+              ? CyclingStatusScene(kinds: (out.isNotEmpty ? out : [state.checkin!]).map((c) => c.activity).toSet().toList(), size: 140)
               : StatusScene(kind: scene, size: 140),
         ),
         Padding(
@@ -371,7 +423,7 @@ class _StatusHero extends StatelessWidget {
             Row(children: [
               PulseDot(color: Colors.white, size: 9),
               const SizedBox(width: 4),
-              Text(alarm.isNotEmpty ? tr('ALARM') : (out.isNotEmpty ? tr('LIVE') : tr('RUHIG')),
+              Text(alarm.isNotEmpty ? tr('ALARM') : (out.isNotEmpty || state.checkin != null ? tr('LIVE') : tr('RUHIG')),
                   style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12.5, letterSpacing: 1.4)),
             ]),
             const SizedBox(height: 8),
@@ -732,7 +784,7 @@ class _MyTripCardState extends State<_MyTripCard> {
           if (c.networks.isNotEmpty) _Meta(icon: Icons.groups_rounded, text: c.networks.join(', ')),
         ]),
         const SizedBox(height: 16),
-        BrandButton(label: tr('Bin zurück'), icon: Icons.home_rounded, onPressed: widget.onFinish),
+        BrandButton(label: c.finishLabel, icon: c.roundTrip ? Icons.home_rounded : Icons.where_to_vote_rounded, onPressed: widget.onFinish),
         const SizedBox(height: 10),
         Row(children: [
           Expanded(child: OutlinedButton.icon(icon: const Icon(Icons.more_time_rounded), label: Text(tr('Verlängern')), onPressed: widget.onExtend)),
