@@ -74,7 +74,11 @@ final class Site
     /** Spenden-Knopf für App und Web: null, wenn kein Link eingetragen ist. */
     public static function donate(): ?array
     {
-        $s = self::settings();
+        try {
+            $s = self::settings();
+        } catch (\Throwable) {
+            return null; // z. B. noch keine Datenbank (Einrichtung)
+        }
         if ($s['donate_url'] === '') return null;
         return ['url' => $s['donate_url'], 'text' => $s['donate_text'] !== '' ? $s['donate_text'] : self::DONATE_DEFAULT];
     }

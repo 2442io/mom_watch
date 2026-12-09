@@ -518,11 +518,10 @@ Future<(int, String)?> askReason(BuildContext context, {required bool extend, Da
             ),
             const SizedBox(height: 6),
             // eigene Zeit: Dauer oder Uhrzeit
-            Row(children: [
-              Expanded(
-                child: TextButton.icon(
+            Wrap(alignment: WrapAlignment.center, children: [
+              TextButton.icon(
                   icon: const Icon(Icons.timelapse_rounded, size: 20),
-                  label: Text(tr('Andere Dauer'), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  label: Text(tr('Andere Dauer')),
                   onPressed: () async {
                     final v = await pickDuration(d, Duration(minutes: minutes));
                     if (v != null) set(() {
@@ -531,11 +530,9 @@ Future<(int, String)?> askReason(BuildContext context, {required bool extend, Da
                     });
                   },
                 ),
-              ),
-              Expanded(
-                child: TextButton.icon(
+              TextButton.icon(
                   icon: const Icon(Icons.schedule_rounded, size: 20),
-                  label: Text(tr('Bis Uhrzeit'), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  label: Text(tr('Bis Uhrzeit')),
                   onPressed: () async {
                     final t = await showTimePicker(context: d, initialTime: TimeOfDay.fromDateTime(newEnd));
                     if (t == null) return;
@@ -547,7 +544,6 @@ Future<(int, String)?> askReason(BuildContext context, {required bool extend, Da
                     });
                   },
                 ),
-              ),
             ]),
             Text(tr('Neu: bis {t} ({d} länger)', {'t': DateFormat('HH:mm').format(newEnd), 'd': dur(minutes)}),
                 style: TextStyle(color: Pal.of(d).muted, fontWeight: FontWeight.w600)),
