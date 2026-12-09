@@ -99,7 +99,8 @@ final class Checkins
             'status' => 'active', 'started_at' => $start, 'deadline' => $until, 'updated_at' => $now, 'created_at' => $now,
             'title' => self::text($opt['title'] ?? null, 80), 'link' => self::url($opt['link'] ?? null), 'note' => self::text($opt['note'] ?? null, 300),
             'activity_label' => $custom['label'] ?? null, 'emoji' => $custom['emoji'] ?? null,
-        ] + self::locFields($loc);
+            'loc_every' => self::locEvery($opt['loc_every'] ?? 0),
+        ] + (self::locEvery($opt['loc_every'] ?? 0) < 0 ? [] : self::locFields($loc));
         if ($custom) Activities::remember($member['id'], $custom);
         // Ende-zu-Ende ersetzt Klartext-Link und -Standort
         Db::insert('checkins', array_merge($row, self::secretFields($opt['secret'] ?? null, !empty($opt['secret_loc']))));
@@ -131,6 +132,27 @@ final class Checkins
         return self::change($c, ['status' => 'done', 'ended_at' => $end, 'closed_by' => $closedBy, 'end_kind' => 'back']);
     }
 
+    /** Standort-Modus: 0 = live, 5/15/30/60 = alle N Minuten, -1 = nicht teilen. */
+    public static function locEvery(mixed $v): int
+    {
+        $v = (int) $v;
+        return in_array($v, [-1, 0, 5, 15, 30, 60], true) ? $v : 0;
+    }
+
+    /** Standort-Modus während der Tour ändern. „Nicht teilen“ löscht den zuletzt geteilten Standort;
+     *  bei Ende-zu-Ende schickt die App dazu einen neuen Umschlag nur mit dem Tour-Link ($secret, '' = keiner). */
+    public static function setLocEvery(array $c, mixed $every, ?string $secret = null): array
+    {
+        $e = self::locEvery($every);
+        $f = ['loc_every' => $e, 'updated_at' => time()];
+        if ($e < 0) {
+            $f += ['lat' => null, 'lng' => null, 'acc' => null, 'loc_at' => null];
+            if ($secret !== null) $f['secret'] = $secret === '' ? null : E2e::normalize($secret);
+        }
+        Db::update('checkins', $f, 'id = ?', [$c['id']]);
+        return self::load($c['id']);
+    }
+
     /** Abbrechen (mit Grund) – z. B. Wanderung wegen Wetter abgesagt. */
     public static function cancel(array $c, string $reason, ?array $by = null): array
     {
@@ -146,6 +168,7 @@ final class Checkins
      */
     public static function location(array $c, array $loc, ?string $secret = null, ?int $ts = null): array
     {
+        if ((int) ($c['loc_every'] ?? 0) < 0) return $c; // „Standort nicht teilen“
         $f = $secret !== null ? self::secretFields($secret, true) : self::locFields($loc);
         if (!$f) return $c;
         $now = time();

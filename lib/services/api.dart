@@ -157,7 +157,9 @@ class Api {
     // Live-Standort, solange die eigene Meldung läuft (geplante erst ab 5 Min. vor Start)
     final mine = st.checkin;
     final live = mine != null && mine.startedAt.isBefore(DateTime.now().add(const Duration(minutes: 5)));
-    if (mock == null) LiveLocation.follow(live ? mine.id : null, (id, pos) => sendLocation(id, pos)).catchError((_) {});
+    if (mock == null) {
+      LiveLocation.follow(live ? mine.id : null, (id, pos) => sendLocation(id, pos), every: mine?.locEvery ?? 0).catchError((_) {});
+    }
     dailyState.value = st.daily;
     appState.value = st;
     if (j['chat_unread'] is num) chatUnread.value = (j['chat_unread'] as num).toInt();
@@ -304,8 +306,9 @@ class Api {
     String link = '',
     String note = '',
     List<String>? networks,
+    int locEvery = 0,
   }) async {
-    final loc = await _loc();
+    final loc = locEvery < 0 ? <String, dynamic>{} : await _loc();
     final sec = await _secret(networks != null ? 'networks=${networks.join(',')}' : '', link: link.trim(), loc: loc);
     return _state(await _call('POST', '/checkins', {
       'activity': activity,
@@ -316,9 +319,23 @@ class Api {
       'note': note,
       if (custom != null) ...{'activity_label': custom.label, 'emoji': custom.emoji},
       if (networks != null) 'networks': networks,
+      'loc_every': locEvery,
       // Ende-zu-Ende: Link und Standort nur im Umschlag; älterer Server: wie bisher
       ...(sec ?? {'link': link, ...loc}),
     }));
+  }
+
+  /// Standort während der Tour: 0 live, N alle N Min., -1 nicht teilen. Beim Ausschalten bleibt der Tour-Link (neuer Umschlag ohne Standort).
+  Future<AppState> setLocMode(Checkin c, int every) async {
+    Map<String, dynamic> extra = {};
+    if (every < 0 && c.secret != null) {
+      final link = c.link ?? '';
+      final sec = link.isEmpty ? <String, dynamic>{} : await _secret('checkin=${c.id}', link: link);
+      extra = {'secret': sec?['secret'] ?? ''};
+    }
+    final s = await _state(await _call('POST', '/checkins/${c.id}/locmode', {'every': every, ...extra}));
+    if (every >= 0) sendLocation(c.id).catchError((_) {});
+    return s;
   }
 
   Future<AppState> cancel(String id, String reason) async => _offline(

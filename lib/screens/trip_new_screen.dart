@@ -10,6 +10,7 @@ import 'motion.dart';
 import 'palette.dart';
 import 'ui.dart';
 import 'help_screen.dart';
+import 'loc_mode.dart';
 
 /// „Ich bin unterwegs“: Aktivität, Tour-Link, Zeitfenster, Netzwerke.
 class TripNewScreen extends StatefulWidget {
@@ -27,6 +28,7 @@ class _TripNewScreenState extends State<TripNewScreen> {
   final _link = TextEditingController();
   final _note = TextEditingController();
   bool _later = false;
+  int _locEvery = 0; // Standort: 0 live, N alle N Min., -1 aus
   late DateTime _start;
   late DateTime _until;
   late Set<String> _nets;
@@ -123,6 +125,7 @@ class _TripNewScreenState extends State<TripNewScreen> {
         link: _link.text.trim(),
         note: _note.text.trim(),
         networks: _nets.toList(),
+        locEvery: _locEvery,
       );
       final c = s.checkin;
       if (c != null) {
@@ -280,6 +283,11 @@ class _TripNewScreenState extends State<TripNewScreen> {
                 ],
               ]),
             ),
+          ),
+          SectionTitle(tr('Standort teilen')),
+          FadeSlideIn(
+            index: i++,
+            child: SoftCard(child: LocModePicker(value: _locEvery, onChanged: (m) => setState(() => _locEvery = m))),
           ),
           SectionTitle(tr('Details (optional)')),
           FadeSlideIn(

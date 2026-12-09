@@ -183,6 +183,7 @@ final class Api
                 'networks' => isset($in['networks']) && is_array($in['networks']) ? $in['networks'] : null,
                 'secret' => $in['secret'] ?? null, 'secret_loc' => !empty($in['secret_loc']),
                 'activity_label' => $in['activity_label'] ?? null, 'emoji' => $in['emoji'] ?? null,
+                'loc_every' => $in['loc_every'] ?? 0,
             ]);
             self::state($me);
             return;
@@ -199,12 +200,13 @@ final class Api
             self::state($me);
             return;
         }
-        if ($method === 'POST' && preg_match('#^/checkins/([a-f0-9]{16})/(extend|finish|cancel|location)$#', $path, $m)) {
+        if ($method === 'POST' && preg_match('#^/checkins/([a-f0-9]{16})/(extend|finish|cancel|location|locmode)$#', $path, $m)) {
             $c = Checkins::load($m[1]);
             if (!$c || $c['member_id'] !== $me['id']) { View::json(['error' => 'Nicht gefunden'], 404); return; }
             match ($m[2]) {
                 'extend' => Checkins::extend($c, (int) ($in['minutes'] ?? 15), (string) ($in['reason'] ?? ''), $me),
                 'finish' => Checkins::finish($c, null, isset($in['at']) ? (int) $in['at'] : null),
+                'locmode' => Checkins::setLocEvery($c, $in['every'] ?? 0, array_key_exists('secret', $in) ? (string) ($in['secret'] ?? '') : null),
                 'cancel' => Checkins::cancel($c, (string) ($in['reason'] ?? ''), $me),
                 'location' => isset($in['secret'])
                     ? Checkins::location($c, [], (string) $in['secret'], is_numeric($in['loc_ts'] ?? null) ? (int) $in['loc_ts'] : null)
@@ -392,6 +394,7 @@ final class Api
             'acks' => array_map(static fn($a) => ['id' => $a['member_id'], 'name' => $a['name']], $c['acks']),
             'map' => Logic::mapsUrl($c),
             'loc_at' => $c['loc_at'] !== null ? (int) $c['loc_at'] : null,
+            'loc_every' => (int) ($c['loc_every'] ?? 0),
             'title' => Logic::label($c),
             'link' => $c['link'] ?? null,
             'secret' => $c['secret'] ?? null,

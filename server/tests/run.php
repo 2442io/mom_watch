@@ -538,6 +538,19 @@ check('Bin zurück vs. angekommen', Logic::finishLabel(['activity' => 'wandern']
     && Logic::finishLabel(['activity' => 'reise']) === 'Bin angekommen'
     && Logic::finishLabel(['activity' => 'wandern', 'activity_label' => 'Arbeitsweg']) === 'Bin angekommen');
 
+// Standort pro Tour: live / alle N Min. / aus
+$lm = Checkins::start($mama, 'wandern', 60, ['lat' => 47.1, 'lng' => 15.1], ['loc_every' => -1]);
+check('Standort aus: kein Standort beim Start', $lm['lat'] === null && (int) $lm['loc_every'] === -1);
+$lm = Checkins::location($lm, ['lat' => 47.2, 'lng' => 15.2]);
+check('Standort aus: Updates werden ignoriert', $lm['lat'] === null);
+$lm = Checkins::setLocEvery($lm, 15);
+$lm = Checkins::location($lm, ['lat' => 47.2, 'lng' => 15.2]);
+check('Standort alle 15 Min.: Update gespeichert', (float) $lm['lat'] === 47.2 && (int) $lm['loc_every'] === 15);
+$lm = Checkins::setLocEvery($lm, -1);
+check('Standort ausschalten löscht den letzten Punkt', $lm['lat'] === null && $lm['loc_at'] === null);
+check('Standort: ungültiger Modus = live', Checkins::locEvery(7) === 0);
+Checkins::finish($lm);
+
 echo "\n$count Tests, $failures fehlgeschlagen\n";
 exec('rm -rf ' . escapeshellarg($tmp));
 exit($failures ? 1 : 0);

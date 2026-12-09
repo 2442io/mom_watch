@@ -17,6 +17,7 @@ import 'palette.dart';
 import 'ui.dart';
 import 'daily_board.dart';
 import 'offline_banner.dart';
+import 'loc_mode.dart';
 import '../services/outbox.dart';
 import 'help_screen.dart';
 import 'stats_screen.dart';
@@ -161,6 +162,12 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
     await _do(() => api.cancel(c.id, r.$2));
   }
 
+  Future<void> _locMode(Checkin c) async {
+    final m = await pickLocMode(context, c.locEvery);
+    if (m == null || m == c.locEvery) return;
+    await _do(() => api.setLocMode(c, m));
+  }
+
   Future<void> _finish(Checkin c) async {
     await cancelLocalReminders(c.id);
     await _do(() => api.finish(c.id, label: c.finishLabel));
@@ -180,6 +187,7 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
             onFinish: () => _finish(s.checkin!),
             onExtend: () => _extend(s.checkin!),
             onCancel: () => _cancel(s.checkin!),
+            onLocMode: () => _locMode(s.checkin!),
           ),
         ),
       for (final c in s.open)
@@ -637,6 +645,7 @@ class _OpenCard extends StatelessWidget {
           if (c.networks.isNotEmpty) _Meta(icon: Icons.groups_rounded, text: c.networks.join(', ')),
           if (c.extensions > 0) _Meta(icon: Icons.more_time_rounded, text: tr('{n}× verlängert', {'n': c.extensions})),
           if (c.locAt != null) _Meta(icon: Icons.my_location_rounded, text: tr('Standort von {t}', {'t': t.format(c.locAt!)})),
+          if (c.locEvery != 0) _Meta(icon: c.locEvery < 0 ? Icons.location_off_rounded : Icons.timer_outlined, text: c.locLabel),
         ]),
         if (c.handledBy != null)
           Padding(
@@ -691,6 +700,47 @@ class _OpenCard extends StatelessWidget {
   }
 }
 
+/// Leiste „Standort wird live geteilt ●“ (pulsiert) bzw. „Standort wird nicht geteilt“.
+class _LocShareBar extends StatelessWidget {
+  final Checkin checkin;
+  final VoidCallback onTap;
+  const _LocShareBar({required this.checkin, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    final c = checkin;
+    final off = c.locEvery < 0;
+    final planned = c.isPlanned;
+    final color = off ? p.muted : p.brand;
+    final text = off
+        ? tr('Standort wird nicht geteilt')
+        : planned
+            ? tr('Standort wird ab dem Start geteilt ({m})', {'m': locModeLabel(c.locEvery)})
+            : c.locEvery == 0
+                ? tr('Dein Standort wird live geteilt')
+                : tr('Dein Standort wird alle {n} Min. geteilt', {'n': c.locEvery});
+    return Material(
+      color: color.withValues(alpha: .10),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(children: [
+            Icon(off ? Icons.location_off_rounded : Icons.my_location_rounded, color: color, size: 20),
+            const SizedBox(width: 8),
+            Expanded(child: Text(text, style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 14))),
+            if (!off && !planned) ...[PulseDot(color: color, size: 8), const SizedBox(width: 8)],
+            Text(tr('Ändern'), style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 13)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
 class _Meta extends StatelessWidget {
   final IconData icon;
   final String text;
@@ -736,11 +786,13 @@ class _MyTripCard extends StatefulWidget {
   final VoidCallback onFinish;
   final VoidCallback onExtend;
   final VoidCallback onCancel;
+  final VoidCallback onLocMode;
   const _MyTripCard({
     required this.checkin,
     required this.onFinish,
     required this.onExtend,
     required this.onCancel,
+    required this.onLocMode,
   });
 
   @override
@@ -804,6 +856,9 @@ class _MyTripCardState extends State<_MyTripCard> {
           _Meta(icon: acked.isNotEmpty ? Icons.done_all_rounded : Icons.visibility_off_outlined, text: acked.isNotEmpty ? tr('Gesehen von {who}', {'who': acked}) : tr('Noch nicht gesehen')),
           if (c.networks.isNotEmpty) _Meta(icon: Icons.groups_rounded, text: c.networks.join(', ')),
         ]),
+        const SizedBox(height: 12),
+        // Deutlich sichtbar, ob und wie der Standort gerade geteilt wird; antippen zum Ändern
+        _LocShareBar(checkin: c, onTap: widget.onLocMode),
         const SizedBox(height: 16),
         if (pending != null) ...[
           Container(

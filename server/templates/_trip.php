@@ -104,6 +104,8 @@ $cardUrl = '/m/' . $c['id'];
     <?php endif; ?>
     <?php if ($own && !empty($c['link'])): ?><a class="chip" href="<?= V::e($c['link']) ?>" target="_blank" rel="noopener" style="color:inherit;text-decoration:none"><?= V::icon('link', 14) ?> Tour</a><?php endif; ?>
     <?php if ($own && !empty($c['secret'])): ?><span data-secret="<?= V::e($c['secret']) ?>" data-btn="chip" style="display:contents"></span><?php endif; ?>
+    <?php $le = (int) ($c['loc_every'] ?? 0); ?>
+    <span class="chip"><?= V::icon('map', 14) ?> <?= $le < 0 ? 'Standort nicht geteilt' : ($le === 0 ? 'Standort live' : "Standort alle $le Min.") ?></span>
     <?php foreach ($c['networks'] as $n): ?><span class="chip"><?= V::icon('users', 14) ?> <?= V::e($n['name']) ?></span><?php endforeach; ?>
   </div>
 

@@ -157,6 +157,8 @@ class Checkin {
   final List<Ack> acks;
   String? mapUrl; // bei Ende-zu-Ende erst nach dem Entschlüsseln gesetzt
   final DateTime? locAt;
+  /// Standort: 0 = live, N = alle N Minuten, -1 = nicht geteilt.
+  final int locEvery;
   final String title;
   String? link;
   final String? secret; // Ende-zu-Ende: Umschlag mit Link und Standort
@@ -200,6 +202,7 @@ class Checkin {
     required this.acks,
     this.mapUrl,
     this.locAt,
+    this.locEvery = 0,
     this.title = '',
     this.link,
     this.secret,
@@ -226,6 +229,13 @@ class Checkin {
     final lat = s['lat'], lng = s['lng'];
     if (lat is num && lng is num) mapUrl = 'https://www.google.com/maps/search/?api=1&query=$lat,$lng';
   }
+  /// „Standort live“, „Standort alle 15 Min.“, „Standort nicht geteilt“
+  String get locLabel => locEvery < 0
+      ? tr('Standort nicht geteilt')
+      : locEvery == 0
+          ? tr('Standort live')
+          : tr('Standort alle {n} Min.', {'n': locEvery});
+
   bool get isAlarm =>
       status == 'due' || status == 'escalated' || status == 'sos';
 
@@ -247,6 +257,7 @@ class Checkin {
             .toList(),
         mapUrl: j['map'] as String?,
         locAt: j['loc_at'] == null ? null : _ts(j['loc_at']),
+        locEvery: (j['loc_every'] as num?)?.toInt() ?? 0,
         title: j['title'] as String? ?? '',
         link: j['link'] as String?,
         secret: j['secret'] as String?,
