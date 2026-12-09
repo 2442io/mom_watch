@@ -4,6 +4,23 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.23.0
+- Behoben: **Banner „Alle sind zu Hause“, obwohl du unterwegs bist.** Die eigene Meldung zählt jetzt mit: „Du bist unterwegs · sonst ist niemand aus … unterwegs“ bzw. „Du und Brigitte seid unterwegs“.
+- Behoben: **Reihenfolge auf der Übersicht.** Was als Nächstes etwas von dir braucht, steht oben: Alarme und fälliger Check-in zuerst, dann nach Frist (eigene Tour, Touren der anderen, täglicher Check-in nach seinem nächsten Termin).
+- Behoben: **Beantwortete Hilfe-Fragen sahen aus wie offene.** Offene stehen oben (orange), beantwortete sind abgehakt „erledigt“ und eingeklappt unter „Erledigt (n)“. Im Web ebenso markiert.
+- Behoben: **Fotos im Chat waren in einer riesigen grünen Blase.** Fotos ohne Text stehen jetzt ohne Blase da (Uhrzeit auf dem Bild), Text-Blasen sind nur so breit wie der Text.
+- **Verlängern mit eigener Zeit:** neben +30 Min / +1 Std / +2 Std jetzt „Andere Dauer“ und „Bis Uhrzeit“, mit Anzeige der neuen Endzeit. Im Web: „Bis Uhrzeit“.
+- **„Bin angekommen“ statt „Bin zurück“** bei Reise, Besuch, Unterwegs und eigenen Aktivitäten (z. B. Arbeitsweg). Bei Garten, Einkaufen, Spazieren, Arzt, Wandern und Rad bleibt „Bin zurück“. Push und ntfy sagen entsprechend „ist angekommen“.
+- Neu: **Ohne Netz.** „Bin zurück“, Verlängern, Abbrechen, täglicher Check-in, Notruf und Chat-Texte werden auf dem Handy gespeichert und automatisch gesendet, sobald wieder Netz da ist (auch nach einem Neustart der App). Oben steht orange „Kein Netz · 2 Meldungen warten“ mit Liste, danach grün „nachträglich gesendet“. Wartende Chat-Nachrichten stehen grau mit Uhr im Chat, die Tour-Karte zeigt „wird gesendet, sobald Netz da ist“. Zeit von „Bin zurück“ und Check-in wird mitgeschickt (höchstens 12 Std. zurück).
+- Neu: **Einladung per QR-Code.** „Jemanden einladen“ zeigt einen QR-Code (plus Teilen/Kopieren). Das andere Handy scannt ihn mit der Kamera (öffnet die Einladung im Browser) oder in Mom Watch unter „Einladung annehmen › QR-Code scannen“ bzw. beim Anmelden.
+- Neu: **Standort pro Tour wählbar:** live, alle 5/15/30 Min. oder aus. Während der Tour gut sichtbar („Dein Standort wird alle 15 Min. geteilt ●“) und mit „Ändern“ umstellbar. Das Netzwerk sieht, wie geteilt wird (App und Web).
+- Neu: **Sichere Orte** (Einstellungen): z. B. Zuhause speichern. Kommst du während einer Tour dort an (nachdem du weg warst), erinnert die App „Bist du angekommen?“ oder beendet die Meldung automatisch (einstellbar). Die Orte bleiben nur auf dem Handy.
+- Neu: **Sturzerkennung** (Einstellungen, standardmäßig aus): während einer Unterwegs-Meldung erkennt das Handy Sturz oder harten Aufprall mit anschließendem Stillliegen, fragt „Bist du gestürzt?“ und schickt ohne Antwort nach 45 Sekunden einen Notruf mit Standort.
+- Neu: **Gemeinsame Tour:** beim Melden „Wer ist mit dabei?“ wählen. Alle Mitreisenden sehen „Du bist dabei“ und dürfen beenden oder verlängern (App und Web). Push nennt alle („Christoph + Brigitte“).
+- Neu: **Spenden-Link (optional):** unter System › Webseite einen https-Link eintragen (z. B. PayPal.me), dann erscheint „☕ Mom Watch unterstützen“ in den App-Einstellungen, in der Web-Fußzeile und auf der Webseite. Leer = nichts sichtbar.
+- Hilfe: neue Fragen zu ohne Netz, Standort, sicheren Orten, Sturzerkennung und gemeinsamer Tour (App und Web).
+- Datenbank: Migrationen `014_loc_every` (Spalte `loc_every` in `checkins`) und `015_companions` (Tabelle `checkin_companions`). Server- **und** Webseiten-Upload nötig. Die App braucht neu die Kamera (nur zum Scannen).
+
 ## 0.22.2
 - **Hilfe mit den neuen Funktionen:** In der App erklären neue Fragen den schnellen Check-in aus der Erinnerung, eigene Aktivitäten und Dauer, den Live-Standort, Reaktionen im Chat und was zu tun ist, wenn das Update nicht fertig lädt (alles auch auf Englisch). Im Web (`/hilfe`) zwei neue Fragen zu Reaktionen und eigenen Aktivitäten.
 - Server-Upload genügt, die Webseite ist unverändert. Keine Datenbankänderung.

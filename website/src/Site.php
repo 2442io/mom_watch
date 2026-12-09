@@ -13,6 +13,7 @@ final class Site
         'lead' => 'Mom Watch ist die einfache Check-in-App für unterwegs. Du sagst, wohin du gehst und bis wann du zurück bist. Meldest du dich nicht, bekommt dein Netzwerk einen Alarm.',
         'contact' => '', 'impressum' => '', 'privacy' => '',
         'badge_en' => '', 'title1_en' => '', 'title2_en' => '', 'lead_en' => '', 'privacy_en' => '',
+        'donate_url' => '', 'donate_text' => '',
     ];
     private const CACHE_SECONDS = 300;
 

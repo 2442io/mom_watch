@@ -192,4 +192,8 @@ return [
     'Auf Nachrichten reagieren: lange drücken und einen Smiley wählen, er hängt dann direkt an der Nachricht.' => 'React to messages: long-press and pick an emoji, it sticks right to the message.',
     'Live-Standort' => 'Live location',
     'Während einer Tour sieht dein Netzwerk, wo du gerade bist, auch bei geschlossener App.' => 'During a trip your network sees where you are, even with the app closed.',
+    'Mom Watch unterstützen' => 'Support Mom Watch',
+    'Mom Watch ist kostenlos und ohne Werbung. Wenn du magst, hilf mit, die Serverkosten zu decken. Danke!' => 'Mom Watch is free and ad-free. If you like, help cover the server costs. Thank you!',
+    'Spenden' => 'Donate',
+    'Unterstützen' => 'Support',
 ];

@@ -60,11 +60,22 @@ class LiveLocation {
   static const _minGap = Duration(seconds: 30);
   static const _maxGap = Duration(minutes: 2);
 
-  /// Passend zum Stand: [checkinId] = eigene offene Meldung oder null.
-  static Future<void> follow(String? checkinId, Future<void> Function(String id, Position pos) send) async {
+  /// Standort-Modus der laufenden Meldung: 0 live, N alle N Minuten, -1 aus.
+  static final mode = ValueNotifier<int?>(null); // null = es läuft nichts
+  static int _every = 0;
+  static Duration get _minGapNow => _every > 0 ? Duration(minutes: _every) : _minGap;
+  static Duration get _maxGapNow => _every > 0 ? Duration(minutes: _every) : _maxGap;
+
+  /// Ruft jeder neue Standort auf (auch wenn nichts gesendet wird), z. B. für sichere Orte.
+  static void Function(String id, Position pos)? onPosition;
+
+  /// Passend zum Stand: [checkinId] = eigene offene Meldung oder null; [every] = Standort-Modus.
+  static Future<void> follow(String? checkinId, Future<void> Function(String id, Position pos) send, {int every = 0}) async {
     _send = send;
-    if (checkinId == _id) return;
+    if (every < 0) checkinId = null; // „nicht teilen“: gar nicht messen
+    if (checkinId == _id && every == _every) return;
     await stop();
+    _every = every;
     if (checkinId == null || kIsWeb) return;
     if (!await LocationService.ensurePermission()) return;
     _id = checkinId;
@@ -76,7 +87,9 @@ class LiveLocation {
             intervalDuration: const Duration(seconds: 15),
             foregroundNotificationConfig: ForegroundNotificationConfig(
               notificationTitle: tr('Mom Watch: du bist unterwegs'),
-              notificationText: tr('Dein Netzwerk sieht deinen aktuellen Standort, bis du zurück bist.'),
+              notificationText: every > 0
+                  ? tr('Dein Netzwerk sieht deinen Standort alle {n} Minuten, bis du die Meldung beendest.', {'n': every})
+                  : tr('Dein Netzwerk sieht deinen aktuellen Standort, bis du die Meldung beendest.'),
               notificationIcon: const AndroidResource(name: 'ic_launcher', defType: 'mipmap'),
               enableWakeLock: true,
               setOngoing: true,
@@ -87,6 +100,8 @@ class LiveLocation {
       _sub = Geolocator.getPositionStream(locationSettings: settings).listen(
         (p) {
           _last = p;
+          final id = _id;
+          if (id != null) onPosition?.call(id, p);
           _maybeSend(force: false);
         },
         onError: (e) => debugPrint('Live-Standort: $e'),
@@ -96,6 +111,7 @@ class LiveLocation {
     }
     // Steht man still, kommt kein neuer Punkt: dann den letzten Punkt mit neuer Messung bestätigen.
     _beat = Timer.periodic(const Duration(seconds: 30), (_) => _maybeSend(force: false, beat: true));
+    mode.value = every;
     // gleich zu Beginn einmal frisch messen
     final now = await LocationService.current();
     if (now != null) {
@@ -121,14 +137,14 @@ class LiveLocation {
     if (id == null || send == null || _busy) return;
     final since = DateTime.now().difference(_sentAt);
     if (beat) {
-      if (since < _maxGap) return;
+      if (since < _maxGapNow) return;
       // stillstehend: neuer Fix (oder der letzte, mit seiner echten Zeit)
       p = await LocationService.current() ?? p;
       if (p != null) _last = p;
     } else if (!force) {
-      if (p == null || since < _minGap) return;
+      if (p == null || since < _minGapNow) return;
       final moved = _sent == null ? 9999 : Geolocator.distanceBetween(_sent!.latitude, _sent!.longitude, p.latitude, p.longitude);
-      if (moved < 15 && since < _maxGap) return;
+      if (moved < 15 && since < _maxGapNow) return;
     }
     if (p == null || id != _id) return;
     _busy = true;
@@ -145,6 +161,7 @@ class LiveLocation {
 
   static Future<void> stop() async {
     _id = null;
+    mode.value = null;
     _beat?.cancel();
     _beat = null;
     await _sub?.cancel();

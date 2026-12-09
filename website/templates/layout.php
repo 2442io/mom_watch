@@ -67,6 +67,7 @@ $desc = V::t('Mom Watch: kurz Bescheid sagen, wenn du unterwegs bist, und tägli
     <nav aria-label="<?= V::e(V::t('Rechtliches')) ?>">
       <?php if ($s['impressum'] !== ''): ?><a href="<?= V::url('/impressum') ?>"><?= V::e(V::t('Impressum')) ?></a><?php endif; ?>
       <a href="<?= V::url('/datenschutz') ?>"><?= V::e(V::t('Datenschutz')) ?></a>
+      <?php if (($s['donate_url'] ?? '') !== ''): ?><a href="<?= V::e($s['donate_url']) ?>" target="_blank" rel="noopener">☕ <?= V::e(V::t('Unterstützen')) ?></a><?php endif; ?>
       <a href="<?= V::e($d['backend'] . '/anmelden') ?>"><?= V::e(V::t('Mein Konto')) ?></a>
       <span class="langs" aria-label="<?= V::e(V::t('Sprache')) ?>"><?php foreach (['de' => 'Deutsch', 'en' => 'English'] as $code => $name): ?><a href="?lang=<?= $code ?>"<?= V::lang() === $code ? ' aria-current="true"' : '' ?> hreflang="<?= $code ?>" lang="<?= $code ?>"><?= $name ?></a><?php endforeach; ?></span>
       <span class="ver" title="<?= V::e(V::t('Webseite')) ?><?= $d['server'] ? ' · Server ' . V::e($d['server']['release'] . ' (' . $d['server']['version'] . ')') : '' ?>"><?= V::e(MWW_RELEASE) ?> (<?= V::e(MWW_VERSION) ?>)</span>

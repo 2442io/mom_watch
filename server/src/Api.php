@@ -183,6 +183,8 @@ final class Api
                 'networks' => isset($in['networks']) && is_array($in['networks']) ? $in['networks'] : null,
                 'secret' => $in['secret'] ?? null, 'secret_loc' => !empty($in['secret_loc']),
                 'activity_label' => $in['activity_label'] ?? null, 'emoji' => $in['emoji'] ?? null,
+                'loc_every' => $in['loc_every'] ?? 0,
+                'with' => $in['with'] ?? null,
             ]);
             self::state($me);
             return;
@@ -199,12 +201,18 @@ final class Api
             self::state($me);
             return;
         }
-        if ($method === 'POST' && preg_match('#^/checkins/([a-f0-9]{16})/(extend|finish|cancel|location)$#', $path, $m)) {
+        if ($method === 'POST' && preg_match('#^/checkins/([a-f0-9]{16})/(extend|finish|cancel|location|locmode)$#', $path, $m)) {
             $c = Checkins::load($m[1]);
-            if (!$c || $c['member_id'] !== $me['id']) { View::json(['error' => 'Nicht gefunden'], 404); return; }
+            // Mitreisende dürfen beenden, verlängern und abbrechen; Standort und Standort-Modus nur die meldende Person
+            $own = $c && $c['member_id'] === $me['id'];
+            if (!$c || !($own || (Checkins::canControl($c, $me) && in_array($m[2], ['extend', 'finish', 'cancel'], true)))) {
+                View::json(['error' => 'Nicht gefunden'], 404);
+                return;
+            }
             match ($m[2]) {
                 'extend' => Checkins::extend($c, (int) ($in['minutes'] ?? 15), (string) ($in['reason'] ?? ''), $me),
-                'finish' => Checkins::finish($c),
+                'finish' => Checkins::finish($c, $own ? null : $me['name'], isset($in['at']) ? (int) $in['at'] : null),
+                'locmode' => Checkins::setLocEvery($c, $in['every'] ?? 0, array_key_exists('secret', $in) ? (string) ($in['secret'] ?? '') : null),
                 'cancel' => Checkins::cancel($c, (string) ($in['reason'] ?? ''), $me),
                 'location' => isset($in['secret'])
                     ? Checkins::location($c, [], (string) $in['secret'], is_numeric($in['loc_ts'] ?? null) ? (int) $in['loc_ts'] : null)
@@ -259,7 +267,8 @@ final class Api
     {
         if ($method === 'POST' && $path === '/daily/answer') {
             if (!RateLimit::hit('daily:' . $me['id'], 30, 600)) { View::json(['error' => 'Zu viele Meldungen. Bitte kurz warten.'], 429); return; }
-            $r = Daily::answer($me, (string) ($in['code'] ?? ''), (string) ($in['note'] ?? ''), $loc, isset($in['secret']) ? (string) $in['secret'] : null);
+            $r = Daily::answer($me, (string) ($in['code'] ?? ''), (string) ($in['note'] ?? ''), $loc, isset($in['secret']) ? (string) $in['secret'] : null,
+                null, isset($in['at']) ? (int) $in['at'] : null);
             if (isset($r['error'])) { View::json(['error' => $r['error']], 400); return; }
             self::state(Members::get($me['id']));
             return;
@@ -361,6 +370,7 @@ final class Api
             'low_battery' => $me['role'] === 'mama' ? [] : Battery::lowPeers($me),
             'activities' => array_map(static fn($k, $v) => ['key' => $k, 'label' => $v[0], 'emoji' => $v[1]], array_keys(Logic::ACTIVITIES), Logic::ACTIVITIES),
             'my_activities' => Activities::mine($me['id']),
+            'donate' => Site::donate(),
         ];
         if ($me['role'] !== 'mama') {
             $out['open'] = array_values(array_map([self::class, 'checkin'],
@@ -390,6 +400,8 @@ final class Api
             'acks' => array_map(static fn($a) => ['id' => $a['member_id'], 'name' => $a['name']], $c['acks']),
             'map' => Logic::mapsUrl($c),
             'loc_at' => $c['loc_at'] !== null ? (int) $c['loc_at'] : null,
+            'loc_every' => (int) ($c['loc_every'] ?? 0),
+            'companions' => array_map(static fn($x) => ['id' => $x['id'], 'name' => $x['name']], $c['companions'] ?? []),
             'title' => Logic::label($c),
             'link' => $c['link'] ?? null,
             'secret' => $c['secret'] ?? null,

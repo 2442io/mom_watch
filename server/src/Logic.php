@@ -45,6 +45,20 @@ final class Logic
         return $a;
     }
 
+    /** Aktivitäten, von denen man zurückkommt („Bin zurück“). Sonst – Reise, Besuch, Arbeitsweg, eigene – „Bin angekommen“. */
+    public const ROUND_TRIP = ['garten', 'einkaufen', 'spazieren', 'arzt', 'wandern', 'rad'];
+
+    public static function roundTrip(array $c): bool
+    {
+        return empty($c['activity_label']) && in_array((string) ($c['activity'] ?? ''), self::ROUND_TRIP, true);
+    }
+
+    /** Text des Knopfs zum Beenden: „Bin zurück“ oder „Bin angekommen“. */
+    public static function finishLabel(array $c): string
+    {
+        return self::roundTrip($c) ? 'Bin zurück' : 'Bin angekommen';
+    }
+
     /** Titel einer Meldung: eigener Titel oder die Aktivität. */
     public static function label(array $c): string
     {
@@ -139,6 +153,8 @@ final class Logic
     {
         $out = [];
         $name = $after['traveler_name'] ?? 'Mama';
+        // gemeinsame Tour: „Christoph + Brigitte, Anna“
+        if (!empty($after['companions'])) $name .= ' + ' . implode(', ', array_column($after['companions'], 'name'));
         $a = self::actOf($after);
         $a['label'] = self::label($after);
         $reason = trim((string) ($after['event_reason'] ?? ''));
@@ -151,7 +167,7 @@ final class Logic
             if ($now === 'active' && $prev === null) {
                 $planned = (int) $after['started_at'] > (int) ($after['created_at'] ?? 0 ?: $after['started_at']) + 120;
                 $out[] = self::msg('kids', 'checkin', 4, false, "{$a['emoji']} $name: {$a['label']}",
-                    ($planned ? 'Geplant ' . self::window($after) . '. ' : 'Zurück bis ca. ' . self::hhmm($deadline) . '. ')
+                    ($planned ? 'Geplant ' . self::window($after) . '. ' : (self::roundTrip($after) ? 'Zurück' : 'Angekommen') . ' bis ca. ' . self::hhmm($deadline) . '. ')
                     . (!empty($after['link']) ? $after['link'] . ' ' : (!empty($after['secret']) ? 'Details (verschlüsselt) in der App. ' : '')) . 'Bitte mit „Gesehen“ bestätigen.');
             } elseif ($now === 'active' && $wasAlarm) {
                 $out[] = self::msg('kids', 'extended', $prev === 'due' ? 2 : 4, false,
@@ -160,7 +176,7 @@ final class Logic
                 $out[] = self::msg('traveler', 'stop', 1, false, '', '');
             } elseif ($now === 'due') {
                 // Mamas Handy klingelt schon durch den eigenen Wecker – das hier ist die Absicherung vom Server.
-                $out[] = self::msg('traveler', 'due', 5, true, '⏰ Zeit ist um!', 'Alles in Ordnung? Bitte „Bin zurück“ oder „+15 Min“ drücken.');
+                $out[] = self::msg('traveler', 'due', 5, true, '⏰ Zeit ist um!', 'Alles in Ordnung? Bitte „' . self::finishLabel($after) . '“ oder „+15 Min“ drücken.');
                 $out[] = self::msg('kids', 'due', 2, false, "⏰ $name: Zeit abgelaufen",
                     "Der Alarm läuft gerade bei $name. Meldet sie sich nicht innerhalb von " . self::ESCALATE_AFTER_MIN . ' Min, kommt ein Alarm.');
             } elseif ($now === 'escalated') {
@@ -176,7 +192,7 @@ final class Logic
                 $out[] = self::msg('traveler', 'stop', 1, false, '', '');
             } elseif ($now === 'done') {
                 $out[] = self::msg('kids', 'done', $wasAlarm ? 4 : 2, false,
-                    $wasAlarm ? "✅ $name: alles in Ordnung" : "🏠 $name ist zurück",
+                    $wasAlarm ? "✅ $name: alles in Ordnung" : (self::roundTrip($after) ? "🏠 $name ist zurück" : "📍 $name ist angekommen"),
                     !empty($after['closed_by']) ? "Beendet von {$after['closed_by']}." : "{$a['label']} beendet.");
                 $out[] = self::msg('traveler', 'stop', 1, false, '', '');
             }

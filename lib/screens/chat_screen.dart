@@ -11,6 +11,8 @@ import 'package:share_plus/share_plus.dart';
 import '../services/api.dart';
 import '../services/i18n.dart';
 import '../services/models.dart';
+import '../services/outbox.dart';
+import 'offline_banner.dart';
 import 'emoji_sheet.dart';
 import 'motion.dart';
 import 'palette.dart';
@@ -139,10 +141,16 @@ class _ChatScreenState extends State<ChatScreen> {
     super.initState();
     _load();
     _poll = Timer.periodic(const Duration(seconds: 4), (_) => _load());
+    Outbox.items.addListener(_outboxChanged);
+  }
+
+  void _outboxChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    Outbox.items.removeListener(_outboxChanged);
     _poll?.cancel();
     _text.dispose();
     _scroll.dispose();
@@ -204,6 +212,11 @@ class _ChatScreenState extends State<ChatScreen> {
       final list = await Api.instance.chat(widget.chat.key, send: t, fileName: fileName, fileBytes: bytes);
       _text.clear();
       if (mounted) _merge(list);
+    } on QueuedOffline {
+      _text.clear(); // steht jetzt als „wartet auf Netz“ unten im Chat
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      });
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
     } finally {
@@ -320,6 +333,46 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  /// Foto ohne Text: abgerundetes Bild, Uhrzeit als kleines dunkles Schild unten rechts.
+  Widget _imageOnly(ChatMessage m, ColorScheme cs, String time) {
+    final f = m.file!;
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 3),
+      constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .66),
+      child: Column(crossAxisAlignment: m.mine ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
+        if (!m.mine && widget.chat.isNetwork)
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 3),
+            child: Text(m.from, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: cs.primary)),
+          ),
+        GestureDetector(
+          onTap: () => _openFile(f),
+          child: Hero(
+            tag: 'chatimg-${f.id}',
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: Stack(children: [
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 320, minWidth: 120, minHeight: 80),
+                  child: _ChatImage(chat: widget.chat.key, file: f, fit: BoxFit.cover, error: cs.onSurfaceVariant),
+                ),
+                Positioned(
+                  right: 6,
+                  bottom: 6,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(color: Colors.black.withValues(alpha: .5), borderRadius: BorderRadius.circular(10)),
+                    child: Text(time, style: const TextStyle(fontSize: 11, color: Colors.white)),
+                  ),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+
   Widget _fileView(ChatMessage m, ColorScheme cs) {
     final f = m.file!;
     if (f.image) {
@@ -377,13 +430,15 @@ class _ChatScreenState extends State<ChatScreen> {
           child: Center(child: Text(day.format(d), style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant))),
         ));
       }
+      // Foto ohne Text: ohne Blase, nur das Bild mit Uhrzeit darauf (sonst war alles grün)
+      final imageOnly = m.file != null && m.file!.image && !m.locked && m.text.isEmpty;
       items.add(FadeSlideIn(child: Align(
         alignment: m.mine ? Alignment.centerRight : Alignment.centerLeft,
         child: Column(crossAxisAlignment: m.mine ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
         GestureDetector(
         onLongPress: () => _reactMenu(m),
         onDoubleTap: m.locked ? null : () => _react(m, '❤️'),
-        child: Container(
+        child: imageOnly ? _imageOnly(m, cs, time.format(d)) : Container(
           constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .78),
           margin: const EdgeInsets.symmetric(vertical: 3),
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
@@ -398,7 +453,8 @@ class _ChatScreenState extends State<ChatScreen> {
               bottomRight: Radius.circular(m.mine ? 4 : 16),
             ),
           ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          // nur so breit wie der Inhalt (früher zog die Uhrzeit die Blase über die ganze Breite)
+          child: IntrinsicWidth(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (!m.mine && widget.chat.isNetwork)
               Text(m.from, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: cs.primary)),
             if (m.file != null && !m.locked) Padding(padding: const EdgeInsets.only(top: 2, bottom: 4), child: _fileView(m, cs)),
@@ -410,7 +466,7 @@ class _ChatScreenState extends State<ChatScreen> {
               child: Text(time.format(d),
                   style: TextStyle(fontSize: 11, color: (m.mine ? cs.onPrimary : cs.onSurfaceVariant).withValues(alpha: .8))),
             ),
-          ]),
+          ])),
         ),
         ),
         // Reaktionen hängen direkt an der Blase (leicht überlappend)
@@ -428,6 +484,32 @@ class _ChatScreenState extends State<ChatScreen> {
         ]),
       )));
     }
+    // Ohne Netz geschrieben: grau mit Uhr, bis der Postausgang sie gesendet hat
+    for (final o in Outbox.items.value.where((o) => o.kind == 'chat' && o.args['chat'] == widget.chat.key)) {
+      items.add(Align(
+        alignment: Alignment.centerRight,
+        child: Container(
+          constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .78),
+          margin: const EdgeInsets.symmetric(vertical: 3),
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+          decoration: BoxDecoration(
+            color: cs.surfaceContainerHighest,
+            border: Border.all(color: const Color(0xFFB26A00).withValues(alpha: .5)),
+            borderRadius: const BorderRadius.only(topLeft: Radius.circular(16), topRight: Radius.circular(16), bottomLeft: Radius.circular(16), bottomRight: Radius.circular(4)),
+          ),
+          child: IntrinsicWidth(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('${o.args['text']}', style: TextStyle(fontSize: 16, color: cs.onSurface)),
+              Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                Text(tr('wartet auf Netz · {t}', {'t': time.format(o.at)}), style: const TextStyle(fontSize: 11, color: Color(0xFFB26A00))),
+                const SizedBox(width: 4),
+                const Icon(Icons.schedule_rounded, size: 13, color: Color(0xFFB26A00)),
+              ]),
+            ]),
+          ),
+        ),
+      ));
+    }
     return Scaffold(
       appBar: AppBar(
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -439,9 +521,10 @@ class _ChatScreenState extends State<ChatScreen> {
         ]),
       ),
       body: Column(children: [
-        if (_error != null) MaterialBanner(content: Text(_error!), actions: [TextButton(onPressed: _load, child: Text(tr('Nochmal')))]),
+        const Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: OfflineBanner()),
+        if (_error != null && Outbox.online.value) MaterialBanner(content: Text(_error!), actions: [TextButton(onPressed: _load, child: Text(tr('Nochmal')))]),
         Expanded(
-          child: !_loaded
+          child: !_loaded && _error == null
               ? const Center(child: CircularProgressIndicator())
               : _msgs.isEmpty
                   ? Center(child: Text(tr('Noch keine Nachrichten. Schreib die erste.')))

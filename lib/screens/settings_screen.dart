@@ -4,10 +4,12 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/api.dart';
 import '../services/notification_service.dart';
 import '../services/updater.dart';
+import '../services/fall_detector.dart';
 import 'admin_screen.dart';
 import 'help_screen.dart';
 import 'daily_settings_screen.dart';
 import 'stats_screen.dart';
+import 'safe_zones_screen.dart';
 import '../services/i18n.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -143,6 +145,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
               onPressed: () => Navigator.push(
                   context, MaterialPageRoute(builder: (_) => const AdminScreen())),
             ),
+          ValueListenableBuilder<bool>(
+            valueListenable: FallDetector.enabled,
+            builder: (c, on, _) => SwitchListTile(
+              secondary: const Icon(Icons.personal_injury_rounded),
+              title: Text(tr('Sturzerkennung')),
+              subtitle: Text(tr('Während du unterwegs gemeldet bist: Erkennt das Handy einen Sturz oder harten Aufprall und reagierst du 45 Sekunden nicht, geht ein Notruf an dein Netzwerk.')),
+              value: on,
+              onChanged: (v) async {
+                await FallDetector.setEnabled(v);
+                FallDetector.follow(api.last?.checkin != null);
+              },
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.home_work_rounded),
+            title: Text(tr('Sichere Orte')),
+            subtitle: Text(tr('Beim Ankommen erinnern oder Meldung beenden')),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SafeZonesScreen())),
+          ),
           ListTile(
             leading: const Icon(Icons.translate_rounded),
             title: Text(tr('Sprache')),
@@ -159,6 +181,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
               },
             ),
           ),
+          if (api.last?.donate != null)
+            ListTile(
+              leading: const Text('☕', style: TextStyle(fontSize: 24)),
+              title: Text(tr('Mom Watch unterstützen')),
+              subtitle: Text(api.last!.donate!.text),
+              trailing: const Icon(Icons.open_in_new_rounded),
+              onTap: () => launchUrl(Uri.parse(api.last!.donate!.url), mode: LaunchMode.externalApplication),
+            ),
           ListTile(
             title: Text(tr('Version')),
             subtitle: Text('App $appVersionLabel'

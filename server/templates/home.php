@@ -11,7 +11,9 @@ $calm = array_values(array_filter($others, static fn($c) => !in_array($c['status
 
 <?php foreach ($alarm as $c): ?><?php require __DIR__ . '/_trip.php'; ?><?php endforeach; ?>
 
-<?php require __DIR__ . '/_daily.php'; ?>
+<?php // Was als Nächstes etwas braucht, steht oben: fälliger Check-in vor der eigenen Tour, sonst die Tour zuerst
+$dailyFirst = !empty($dailyMine['open']); ?>
+<?php if ($dailyFirst) require __DIR__ . '/_daily.php'; ?>
 
 <?php if ($mine): ?>
   <h3>Du</h3>
@@ -19,6 +21,8 @@ $calm = array_values(array_filter($others, static fn($c) => !in_array($c['status
 <?php else: ?>
   <a class="btn xl block fab" href="<?= V::url('/unterwegs') ?>" style="margin-top:12px"><?= V::icon('plus-circle', 24) ?> Ich bin unterwegs</a>
 <?php endif; ?>
+
+<?php if (!$dailyFirst) require __DIR__ . '/_daily.php'; ?>
 
 <?php if ($calm): ?>
   <h3>Unterwegs in deinen Netzwerken</h3>

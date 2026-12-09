@@ -244,4 +244,11 @@ $faq = [
     </div>
   </div>
 </section>
+<?php if ($s['donate_url'] !== ''): ?>
+<section class="wrap donate" id="unterstuetzen">
+  <h2 class="center">☕ <?= V::e(V::t('Mom Watch unterstützen')) ?></h2>
+  <p class="center"><?= V::e($s['donate_text'] !== '' ? $s['donate_text'] : V::t('Mom Watch ist kostenlos und ohne Werbung. Wenn du magst, hilf mit, die Serverkosten zu decken. Danke!')) ?></p>
+  <p class="center"><a class="btn lg" href="<?= V::e($s['donate_url']) ?>" target="_blank" rel="noopener"><?= V::e(V::t('Spenden')) ?></a></p>
+</section>
+<?php endif; ?>
 </main>

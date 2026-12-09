@@ -7,7 +7,9 @@ $now = time();
 $a = L::actOf($c);
 $label = L::label($c);
 $own = $c['member_id'] === $me['id'];
+$ctl = \MomWatch\Checkins::canControl($c, $me); // eigene Tour oder mit dabei
 $who = $own ? 'Du' : $c['traveler_name'];
+if (!empty($c['companions'])) $who .= ' + ' . implode(', ', array_map(static fn($x) => $x['id'] === $me['id'] ? 'du' : $x['name'], $c['companions']));
 $planned = (int) $c['started_at'] > $now;
 $left = intdiv((int) $c['deadline'] - $now, 60);
 $total = max(1, (int) $c['deadline'] - (int) $c['started_at']);
@@ -21,8 +23,8 @@ $cls = match ($c['status']) { 'sos', 'escalated' => 'alarm', 'due' => 'warn', de
 [$eyebrow, $headline] = match ($c['status']) {
     'sos' => ['Notruf', $own ? 'Notruf ist ausgelöst' : $who . ' braucht Hilfe'],
     'escalated' => ['Alarm', $own ? 'Dein Netzwerk ist alarmiert' : 'Keine Rückmeldung von ' . $who],
-    'due' => ['Zeit abgelaufen', $own ? 'Bist du zurück?' : $who . ' – Zeit ist um'],
-    default => [$label, $planned ? ($own ? 'Geplant' : $who . ' plant') : ($own ? 'Du bist unterwegs' : $who . ' ist unterwegs')],
+    'due' => ['Zeit abgelaufen', $own ? (L::roundTrip($c) ? 'Bist du zurück?' : 'Bist du angekommen?') : $who . ' – Zeit ist um'],
+    default => [$label, $planned ? ($own ? 'Geplant' : $who . ' plant') : ($own && empty($c['companions']) ? 'Du bist unterwegs' : $who . (empty($c['companions']) ? ' ist' : ' sind') . ' unterwegs')],
 };
 $cardUrl = '/m/' . $c['id'];
 ?>
@@ -51,8 +53,8 @@ $cardUrl = '/m/' . $c['id'];
   <?php if ($c['handled_by_name']): ?><p class="chip" style="margin-top:10px"><?= V::icon('run', 16) ?> <?= V::e($c['handled_by_name']) ?> kümmert sich</p><?php endif; ?>
 
   <div class="stack">
-    <?php if ($own): ?>
-      <?= V::form($cardUrl, $me) ?><input type="hidden" name="do" value="finish"><button class="btn xl block"><?= V::icon('home', 22) ?> <?= $isAlarm ? 'Alles gut – ich bin zurück' : 'Bin zurück' ?></button></form>
+    <?php if ($ctl): ?>
+      <?= V::form($cardUrl, $me) ?><input type="hidden" name="do" value="finish"><button class="btn xl block"><?= V::icon('home', 22) ?> <?= $isAlarm ? (L::roundTrip($c) ? 'Alles gut – ich bin zurück' : 'Alles gut – ich bin angekommen') : L::finishLabel($c) ?></button></form>
       <details class="more" style="margin-top:4px"<?= $c['status'] === 'due' && $detail ? ' open' : '' ?>>
         <summary>Verlängern</summary>
         <?= V::form($cardUrl, $me) ?><input type="hidden" name="do" value="extend">
@@ -61,6 +63,8 @@ $cardUrl = '/m/' . $c['id'];
               <label class="pick"><input type="radio" name="minutes" value="<?= $min ?>"<?= $min === 30 ? ' checked' : '' ?>><span><?= $lab ?></span></label>
             <?php endforeach; ?>
           </div>
+          <label class="pick" style="margin-top:8px;display:flex;align-items:center;gap:10px"><input type="radio" name="minutes" value="until"><span>Bis Uhrzeit</span>
+            <input type="time" name="until" step="300" value="<?= V::time((int) $c['deadline'] + 3600) ?>" onfocus="this.form.querySelector('input[value=until]').checked=true" style="flex:1"></label>
           <label>Grund <span class="hint">Sieht dein Netzwerk, z. B. „Hütte, Pause“.</span><input name="reason" required maxlength="200"></label>
           <div class="form-actions"><button class="btn block">Verlängern</button></div>
         </form>
@@ -102,6 +106,8 @@ $cardUrl = '/m/' . $c['id'];
     <?php endif; ?>
     <?php if ($own && !empty($c['link'])): ?><a class="chip" href="<?= V::e($c['link']) ?>" target="_blank" rel="noopener" style="color:inherit;text-decoration:none"><?= V::icon('link', 14) ?> Tour</a><?php endif; ?>
     <?php if ($own && !empty($c['secret'])): ?><span data-secret="<?= V::e($c['secret']) ?>" data-btn="chip" style="display:contents"></span><?php endif; ?>
+    <?php $le = (int) ($c['loc_every'] ?? 0); ?>
+    <span class="chip"><?= V::icon('map', 14) ?> <?= $le < 0 ? 'Standort nicht geteilt' : ($le === 0 ? 'Standort live' : "Standort alle $le Min.") ?></span>
     <?php foreach ($c['networks'] as $n): ?><span class="chip"><?= V::icon('users', 14) ?> <?= V::e($n['name']) ?></span><?php endforeach; ?>
   </div>
 

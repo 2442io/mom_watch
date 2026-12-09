@@ -157,6 +157,10 @@ class Checkin {
   final List<Ack> acks;
   String? mapUrl; // bei Ende-zu-Ende erst nach dem Entschlüsseln gesetzt
   final DateTime? locAt;
+  /// Standort: 0 = live, N = alle N Minuten, -1 = nicht geteilt.
+  final int locEvery;
+  /// Gemeinsame Tour: wer ist mit dabei (id, Name). Alle davon dürfen beenden und verlängern.
+  final List<(String id, String name)> companions;
   final String title;
   String? link;
   final String? secret; // Ende-zu-Ende: Umschlag mit Link und Standort
@@ -177,6 +181,13 @@ class Checkin {
     return Activity.own(l, emoji ?? base.emoji);
   }
 
+  /// Kommt man von der Aktivität zurück (Garten, Wandern …)? Sonst (Reise, Besuch, Arbeitsweg, eigene) „angekommen“.
+  bool get roundTrip => (activityLabel ?? '').isEmpty && roundTripKeys.contains(activity);
+  static const roundTripKeys = {'garten', 'einkaufen', 'spazieren', 'arzt', 'wandern', 'rad'};
+
+  /// Text des Knopfs zum Beenden.
+  String get finishLabel => roundTrip ? tr('Bin zurück') : tr('Bin angekommen');
+
   Checkin({
     required this.id,
     required this.activity,
@@ -193,6 +204,8 @@ class Checkin {
     required this.acks,
     this.mapUrl,
     this.locAt,
+    this.locEvery = 0,
+    this.companions = const [],
     this.title = '',
     this.link,
     this.secret,
@@ -219,6 +232,19 @@ class Checkin {
     final lat = s['lat'], lng = s['lng'];
     if (lat is num && lng is num) mapUrl = 'https://www.google.com/maps/search/?api=1&query=$lat,$lng';
   }
+  /// „Christoph + Brigitte, Anna“ (ich selbst als „du“)
+  String whoWith(String myId) => companions.isEmpty
+      ? traveler
+      : '$traveler + ${companions.map((x) => x.$1 == myId ? tr('du') : x.$2).join(', ')}';
+  bool withMe(String myId) => companions.any((x) => x.$1 == myId);
+
+  /// „Standort live“, „Standort alle 15 Min.“, „Standort nicht geteilt“
+  String get locLabel => locEvery < 0
+      ? tr('Standort nicht geteilt')
+      : locEvery == 0
+          ? tr('Standort live')
+          : tr('Standort alle {n} Min.', {'n': locEvery});
+
   bool get isAlarm =>
       status == 'due' || status == 'escalated' || status == 'sos';
 
@@ -240,6 +266,11 @@ class Checkin {
             .toList(),
         mapUrl: j['map'] as String?,
         locAt: j['loc_at'] == null ? null : _ts(j['loc_at']),
+        locEvery: (j['loc_every'] as num?)?.toInt() ?? 0,
+        companions: [
+          for (final x in (j['companions'] as List? ?? []))
+            if (x is Map) ('${x['id']}', '${x['name']}'),
+        ],
         title: j['title'] as String? ?? '',
         link: j['link'] as String?,
         secret: j['secret'] as String?,
@@ -515,6 +546,7 @@ class AppState {
   final DailyMine? daily; // mein täglicher Check-in
   final List<DailyPerson> dailyBoard; // Check-in heute im Netzwerk
   final List<Activity> myActivities; // eigene Aktivitäten, zuletzt benutzte zuerst
+  final ({String url, String text})? donate; // Spenden-Link (vom Verwalter eingetragen) oder null
 
   AppState({
     required this.myId,
@@ -536,6 +568,7 @@ class AppState {
     this.daily,
     this.dailyBoard = const [],
     this.myActivities = const [],
+    this.donate,
   });
 
   bool get isMama => role == 'mama';
@@ -545,7 +578,9 @@ class AppState {
     List<Checkin> list(dynamic v) => ((v as List?) ?? [])
         .map((e) => Checkin.fromJson(e as Map<String, dynamic>))
         .toList();
+    final don = j['donate'] is Map ? (j['donate'] as Map) : null;
     return AppState(
+      donate: don != null && '${don['url'] ?? ''}'.startsWith('https://') ? (url: '${don['url']}', text: '${don['text'] ?? ''}') : null,
       myId: me['id'] as String? ?? '',
       myName: me['name'] as String? ?? '',
       role: me['role'] as String? ?? 'kind',

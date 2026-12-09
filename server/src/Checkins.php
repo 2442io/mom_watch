@@ -21,7 +21,26 @@ final class Checkins
             WHERE cn.checkin_id = ? ORDER BY n.name', [$id]);
         $c['events'] = Db::all('SELECT e.*, m.name FROM {checkin_events} e LEFT JOIN {members} m ON m.id = e.member_id
             WHERE e.checkin_id = ? ORDER BY e.at', [$id]);
+        $c['companions'] = Db::all('SELECT m.id, m.name FROM {checkin_companions} cc JOIN {members} m ON m.id = cc.member_id
+            WHERE cc.checkin_id = ? ORDER BY m.name', [$id]);
         return $c;
+    }
+
+    /** Eigene Meldung oder als Mitreisende/r dabei: darf beenden, verlängern, abbrechen. */
+    public static function canControl(array $c, array $member): bool
+    {
+        return $c['member_id'] === $member['id'] || in_array($member['id'], array_column($c['companions'] ?? [], 'id'), true);
+    }
+
+    /** Mitreisende: nur Leute aus den gewählten Netzwerken (nicht man selbst), höchstens 20. */
+    private static function companions(string $checkinId, string $ownerId, array $nets, mixed $with): void
+    {
+        if (!is_array($with) || !$nets) return;
+        $ok = array_column(Db::all('SELECT DISTINCT nm.member_id FROM {network_members} nm WHERE nm.network_id IN ('
+            . implode(',', array_fill(0, count($nets), '?')) . ')', $nets), 'member_id');
+        foreach (array_slice(array_unique(array_map('strval', $with)), 0, 20) as $m) {
+            if ($m !== $ownerId && in_array($m, $ok, true)) Db::insert('checkin_companions', ['checkin_id' => $checkinId, 'member_id' => $m]);
+        }
     }
 
     /** Wer bekommt die Meldungen? Alle in den Netzwerken der Meldung, ohne die Person selbst. */
@@ -99,11 +118,13 @@ final class Checkins
             'status' => 'active', 'started_at' => $start, 'deadline' => $until, 'updated_at' => $now, 'created_at' => $now,
             'title' => self::text($opt['title'] ?? null, 80), 'link' => self::url($opt['link'] ?? null), 'note' => self::text($opt['note'] ?? null, 300),
             'activity_label' => $custom['label'] ?? null, 'emoji' => $custom['emoji'] ?? null,
-        ] + self::locFields($loc);
+            'loc_every' => self::locEvery($opt['loc_every'] ?? 0),
+        ] + (self::locEvery($opt['loc_every'] ?? 0) < 0 ? [] : self::locFields($loc));
         if ($custom) Activities::remember($member['id'], $custom);
         // Ende-zu-Ende ersetzt Klartext-Link und -Standort
         Db::insert('checkins', array_merge($row, self::secretFields($opt['secret'] ?? null, !empty($opt['secret_loc']))));
         foreach ($nets as $n) Db::insert('checkin_networks', ['checkin_id' => $id, 'network_id' => $n]);
+        self::companions($id, $member['id'], $nets, $opt['with'] ?? null);
         self::event($id, $member['id'], 'start');
         $after = self::load($id);
         self::notify(null, $after);
@@ -122,10 +143,34 @@ final class Checkins
         ], null, $reason);
     }
 
-    public static function finish(array $c, ?string $closedBy = null): array
+    /** Beenden. [$at]: ohne Netz gedrückt und später gesendet → echte Zeit (höchstens 12 Std. zurück, nicht vor dem Start). */
+    public static function finish(array $c, ?string $closedBy = null, ?int $at = null): array
     {
+        $now = time();
+        $end = $at !== null && $at < $now && $at > max($now - 12 * 3600, (int) $c['started_at']) ? $at : $now;
         self::event($c['id'], null, 'finish', null, $closedBy);
-        return self::change($c, ['status' => 'done', 'ended_at' => time(), 'closed_by' => $closedBy, 'end_kind' => 'back']);
+        return self::change($c, ['status' => 'done', 'ended_at' => $end, 'closed_by' => $closedBy, 'end_kind' => 'back']);
+    }
+
+    /** Standort-Modus: 0 = live, 5/15/30/60 = alle N Minuten, -1 = nicht teilen. */
+    public static function locEvery(mixed $v): int
+    {
+        $v = (int) $v;
+        return in_array($v, [-1, 0, 5, 15, 30, 60], true) ? $v : 0;
+    }
+
+    /** Standort-Modus während der Tour ändern. „Nicht teilen“ löscht den zuletzt geteilten Standort;
+     *  bei Ende-zu-Ende schickt die App dazu einen neuen Umschlag nur mit dem Tour-Link ($secret, '' = keiner). */
+    public static function setLocEvery(array $c, mixed $every, ?string $secret = null): array
+    {
+        $e = self::locEvery($every);
+        $f = ['loc_every' => $e, 'updated_at' => time()];
+        if ($e < 0) {
+            $f += ['lat' => null, 'lng' => null, 'acc' => null, 'loc_at' => null];
+            if ($secret !== null) $f['secret'] = $secret === '' ? null : E2e::normalize($secret);
+        }
+        Db::update('checkins', $f, 'id = ?', [$c['id']]);
+        return self::load($c['id']);
     }
 
     /** Abbrechen (mit Grund) – z. B. Wanderung wegen Wetter abgesagt. */
@@ -143,6 +188,7 @@ final class Checkins
      */
     public static function location(array $c, array $loc, ?string $secret = null, ?int $ts = null): array
     {
+        if ((int) ($c['loc_every'] ?? 0) < 0) return $c; // „Standort nicht teilen“
         $f = $secret !== null ? self::secretFields($secret, true) : self::locFields($loc);
         if (!$f) return $c;
         $now = time();

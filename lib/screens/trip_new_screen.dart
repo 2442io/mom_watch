@@ -10,6 +10,7 @@ import 'motion.dart';
 import 'palette.dart';
 import 'ui.dart';
 import 'help_screen.dart';
+import 'loc_mode.dart';
 
 /// „Ich bin unterwegs“: Aktivität, Tour-Link, Zeitfenster, Netzwerke.
 class TripNewScreen extends StatefulWidget {
@@ -27,6 +28,9 @@ class _TripNewScreenState extends State<TripNewScreen> {
   final _link = TextEditingController();
   final _note = TextEditingController();
   bool _later = false;
+  int _locEvery = 0; // Standort: 0 live, N alle N Min., -1 aus
+  final _with = <String>{}; // gemeinsame Tour: wer ist mit dabei
+  List<NetworkDetail> _details = const [];
   late DateTime _start;
   late DateTime _until;
   late Set<String> _nets;
@@ -35,6 +39,10 @@ class _TripNewScreenState extends State<TripNewScreen> {
   @override
   void initState() {
     super.initState();
+    // Mitglieder der Netzwerke für „Wer ist dabei?“ (ohne Netz einfach leer)
+    Api.instance.networks().then((d) {
+      if (mounted) setState(() => _details = d);
+    }, onError: (_) {});
     final now = DateTime.now();
     final q = DateTime(now.year, now.month, now.day, now.hour, (now.minute ~/ 15 + 1) * 15);
     _start = q.add(const Duration(hours: 1));
@@ -123,6 +131,8 @@ class _TripNewScreenState extends State<TripNewScreen> {
         link: _link.text.trim(),
         note: _note.text.trim(),
         networks: _nets.toList(),
+        locEvery: _locEvery,
+        companions: _with.where((id) => _people.any((m) => m.id == id)).toList(),
       );
       final c = s.checkin;
       if (c != null) {
@@ -136,6 +146,16 @@ class _TripNewScreenState extends State<TripNewScreen> {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
       }
     }
+  }
+
+  /// Leute aus den gewählten Netzwerken (ohne mich und ohne Mama), je einmal.
+  List<NetMember> get _people {
+    final seen = <String>{};
+    return [
+      for (final n in _details.where((n) => _nets.contains(n.id)))
+        for (final m in n.members)
+          if (!m.me && m.kind != 'mama' && seen.add(m.id)) m,
+    ];
   }
 
   @override
@@ -280,6 +300,33 @@ class _TripNewScreenState extends State<TripNewScreen> {
                 ],
               ]),
             ),
+          ),
+          if (_people.isNotEmpty) ...[
+            SectionTitle(tr('Wer ist mit dabei? (optional)')),
+            FadeSlideIn(
+              index: i++,
+              child: SoftCard(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(tr('Z. B. die Wandergruppe. Alle, die dabei sind, können die Meldung beenden oder verlängern.'),
+                      style: TextStyle(color: p.muted, fontSize: 13.5)),
+                  const SizedBox(height: 10),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final m in _people)
+                      FilterChip(
+                        avatar: Avatar(m.name, size: 24),
+                        label: Text(m.name),
+                        selected: _with.contains(m.id),
+                        onSelected: (v) => setState(() => v ? _with.add(m.id) : _with.remove(m.id)),
+                      ),
+                  ]),
+                ]),
+              ),
+            ),
+          ],
+          SectionTitle(tr('Standort teilen')),
+          FadeSlideIn(
+            index: i++,
+            child: SoftCard(child: LocModePicker(value: _locEvery, onChanged: (m) => setState(() => _locEvery = m))),
           ),
           SectionTitle(tr('Details (optional)')),
           FadeSlideIn(
@@ -432,40 +479,85 @@ class _NetToggle extends StatelessWidget {
 }
 
 /// Fragt einen Grund ab (Verlängern / Abbrechen). Gibt null zurück, wenn abgebrochen.
-Future<(int, String)?> askReason(BuildContext context, {required bool extend}) {
+/// Beim Verlängern: +30 Min / +1 Std / +2 Std oder eigene Dauer bzw. „bis Uhrzeit“ ([deadline] = bisheriges Ende).
+Future<(int, String)?> askReason(BuildContext context, {required bool extend, DateTime? deadline}) {
   final ctrl = TextEditingController();
   int minutes = 60;
+  bool custom = false;
+  String dur(int m) => m < 60 ? '$m Min' : (m % 60 == 0 ? tr('{h} Std', {'h': m ~/ 60}) : tr('{h} Std {m} Min', {'h': m ~/ 60, 'm': m % 60}));
   return showDialog<(int, String)>(
     context: context,
     builder: (d) => StatefulBuilder(
-      builder: (d, set) => AlertDialog(
+      builder: (d, set) {
+        // ab dem späteren von „jetzt“ und bisherigem Ende (so rechnet auch der Server)
+        final now = DateTime.now();
+        final base = deadline != null && deadline.isAfter(now) ? deadline : now;
+        final newEnd = base.add(Duration(minutes: minutes));
+        return AlertDialog(
         title: Text(extend ? tr('Verlängern') : tr('Abbrechen')),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
           if (extend) ...[
             // drei gleich breite Knöpfe in einer Zeile (früher brach „+2 Std“ um)
             SizedBox(
               width: double.infinity,
               child: SegmentedButton<int>(
                 showSelectedIcon: false,
+                emptySelectionAllowed: true,
                 segments: [
                   for (final m in [30, 60, 120])
                     ButtonSegment(value: m, label: Text(m < 60 ? '+$m Min' : tr('+{h} Std', {'h': m ~/ 60}), maxLines: 1, softWrap: false)),
                 ],
-                selected: {minutes},
-                onSelectionChanged: (v) => set(() => minutes = v.first),
+                selected: custom ? <int>{} : {minutes},
+                onSelectionChanged: (v) {
+                  if (v.isNotEmpty) set(() {
+                      minutes = v.first;
+                      custom = false;
+                    });
+                },
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 6),
+            // eigene Zeit: Dauer oder Uhrzeit
+            Wrap(alignment: WrapAlignment.center, children: [
+              TextButton.icon(
+                  icon: const Icon(Icons.timelapse_rounded, size: 20),
+                  label: Text(tr('Andere Dauer')),
+                  onPressed: () async {
+                    final v = await pickDuration(d, Duration(minutes: minutes));
+                    if (v != null) set(() {
+                      minutes = v.inMinutes.clamp(5, 24 * 60);
+                      custom = true;
+                    });
+                  },
+                ),
+              TextButton.icon(
+                  icon: const Icon(Icons.schedule_rounded, size: 20),
+                  label: Text(tr('Bis Uhrzeit')),
+                  onPressed: () async {
+                    final t = await showTimePicker(context: d, initialTime: TimeOfDay.fromDateTime(newEnd));
+                    if (t == null) return;
+                    var end = DateTime(base.year, base.month, base.day, t.hour, t.minute);
+                    if (!end.isAfter(base)) end = end.add(const Duration(days: 1)); // z. B. 1:00 = morgen früh
+                    set(() {
+                      minutes = end.difference(base).inMinutes.clamp(5, 24 * 60);
+                      custom = true;
+                    });
+                  },
+                ),
+            ]),
+            Text(tr('Neu: bis {t} ({d} länger)', {'t': DateFormat('HH:mm').format(newEnd), 'd': dur(minutes)}),
+                style: TextStyle(color: Pal.of(d).muted, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 12),
           ],
           TextField(
             controller: ctrl,
-            autofocus: true,
+            autofocus: !extend,
             maxLength: 120,
             decoration: InputDecoration(
                 labelText: tr('Grund'),
                 hintText: extend ? tr('z. B. Hütte hat noch offen') : tr('z. B. Wetter schlägt um')),
           ),
-        ]),
+        ])),
         actions: [
           TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('Zurück'))),
           FilledButton(
@@ -476,7 +568,8 @@ Future<(int, String)?> askReason(BuildContext context, {required bool extend}) {
             child: Text(extend ? tr('Verlängern') : tr('Abbrechen')),
           ),
         ],
-      ),
+      );
+      },
     ),
   );
 }

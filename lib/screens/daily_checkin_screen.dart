@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../services/api.dart';
+import '../services/outbox.dart';
 import '../services/i18n.dart';
 import '../services/models.dart';
 import '../services/notification_service.dart';
@@ -86,6 +87,7 @@ class _DailyCheckinScreenState extends State<DailyCheckinScreen> {
   late Timer _clock;
   DateTime _now = DateTime.now();
   String? _done; // gemeldeter Code
+  bool _queued = false; // ohne Netz gespeichert, wird später gesendet
   bool _busy = false;
   String? _error;
 
@@ -118,6 +120,18 @@ class _DailyCheckinScreenState extends State<DailyCheckinScreen> {
       setState(() => _done = code);
       if (code != 'alarm') {
         await Future.delayed(const Duration(milliseconds: 1800));
+        if (mounted) Navigator.of(context).maybePop();
+      }
+    } on QueuedOffline {
+      // Ohne Netz: auf dem Handy gespeichert, geht automatisch raus. Klar sagen, dass das Netzwerk es noch nicht weiß.
+      await stopDailyAlarms();
+      if (!mounted) return;
+      setState(() {
+        _done = code;
+        _queued = true;
+      });
+      if (code != 'alarm') {
+        await Future.delayed(const Duration(milliseconds: 3500));
         if (mounted) Navigator.of(context).maybePop();
       }
     } catch (e) {
@@ -238,8 +252,20 @@ class _DailyCheckinScreenState extends State<DailyCheckinScreen> {
           const Spacer(),
           Text(DailyColors.emoji(code), style: const TextStyle(fontSize: 72)),
           const SizedBox(height: 18),
+          if (_queued) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(color: Colors.black.withValues(alpha: .25), borderRadius: BorderRadius.circular(99)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.cloud_upload_rounded, color: white),
+                const SizedBox(width: 8),
+                Text(tr('Kein Netz – auf dem Handy gespeichert'), style: const TextStyle(color: white, fontWeight: FontWeight.w700)),
+              ]),
+            ),
+            const SizedBox(height: 14),
+          ],
           Text(
-            switch (code) {
+            _queued ? tr('Wird gesendet, sobald Netz da ist.') : switch (code) {
               'ok' => tr('Danke! Schönen Tag.'),
               'problem' => tr('Dein Netzwerk weiß Bescheid.'),
               _ => tr('Alarm ist gesendet.'),
@@ -249,7 +275,11 @@ class _DailyCheckinScreenState extends State<DailyCheckinScreen> {
           ),
           const SizedBox(height: 10),
           Text(
-            switch (code) {
+            _queued
+                ? (code == 'alarm'
+                    ? tr('Dein Netzwerk bekommt den Alarm erst mit Netz. Ruf jetzt 144 oder 112 an, das geht oft auch ohne eigenes Netz.')
+                    : tr('Dein Netzwerk sieht deine Meldung, sobald dein Handy wieder Netz hat. Die Uhrzeit von jetzt wird mitgeschickt.'))
+                : switch (code) {
               'ok' => tr('Grün ist gemeldet.'),
               'problem' => tr('Jemand meldet sich gleich bei dir.'),
               _ => tr('Alle in deinem Netzwerk werden alarmiert, mit deinem Standort.'),

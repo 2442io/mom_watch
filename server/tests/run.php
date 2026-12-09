@@ -518,6 +518,48 @@ check('Webseite: speichern', \MomWatch\Site::save(['impressum' => "Christoph Mus
 $ss = \MomWatch\Site::settings();
 check('Webseite: Impressum mit Zeilen, leere Überschrift = Standard', $ss['impressum'] === "Christoph Muster\nWien" && $ss['title1'] === \MomWatch\Site::DEFAULTS['title1'] && $ss['contact'] === 'info@example.at');
 
+// Spenden-Link: optional, nur https
+check('Spenden: ohne Link kein Knopf', \MomWatch\Site::donate() === null);
+check('Spenden: http abgelehnt', \MomWatch\Site::save(['donate_url' => 'http://paypal.me/x']) !== null);
+check('Spenden: https gespeichert, Standardtext', \MomWatch\Site::save(['donate_url' => 'https://paypal.me/x']) === null
+    && (\MomWatch\Site::donate()['text'] ?? '') === \MomWatch\Site::DONATE_DEFAULT);
+
+// Ohne Netz gemeldet: echte Zeit wird übernommen (höchstens 12 Std. zurück)
+$late = Checkins::start($mama, 'garten', 60);
+$t0 = time() - 600;
+Db::run('UPDATE {checkins} SET started_at = ? WHERE id = ?', [time() - 3600, $late['id']]);
+$late = Checkins::load($late['id']);
+Checkins::finish($late, null, $t0);
+check('Offline beendet: Endzeit = Zeit des Drückens', (int) Checkins::load($late['id'])['ended_at'] === $t0);
+$late2 = Checkins::start($mama, 'garten', 60);
+Checkins::finish($late2, null, time() - 86400);
+check('Offline beendet: zu alte Zeit wird ignoriert', (int) Checkins::load($late2['id'])['ended_at'] >= time() - 5);
+check('Bin zurück vs. angekommen', Logic::finishLabel(['activity' => 'wandern']) === 'Bin zurück'
+    && Logic::finishLabel(['activity' => 'reise']) === 'Bin angekommen'
+    && Logic::finishLabel(['activity' => 'wandern', 'activity_label' => 'Arbeitsweg']) === 'Bin angekommen');
+
+// Standort pro Tour: live / alle N Min. / aus
+$lm = Checkins::start($mama, 'wandern', 60, ['lat' => 47.1, 'lng' => 15.1], ['loc_every' => -1]);
+check('Standort aus: kein Standort beim Start', $lm['lat'] === null && (int) $lm['loc_every'] === -1);
+$lm = Checkins::location($lm, ['lat' => 47.2, 'lng' => 15.2]);
+check('Standort aus: Updates werden ignoriert', $lm['lat'] === null);
+$lm = Checkins::setLocEvery($lm, 15);
+$lm = Checkins::location($lm, ['lat' => 47.2, 'lng' => 15.2]);
+check('Standort alle 15 Min.: Update gespeichert', (float) $lm['lat'] === 47.2 && (int) $lm['loc_every'] === 15);
+$lm = Checkins::setLocEvery($lm, -1);
+check('Standort ausschalten löscht den letzten Punkt', $lm['lat'] === null && $lm['loc_at'] === null);
+check('Standort: ungültiger Modus = live', Checkins::locEvery(7) === 0);
+Checkins::finish($lm);
+
+// Gemeinsame Tour: Bruder ist mit dabei und darf beenden; Fremde (Anna nicht in Familie) werden ignoriert
+$sent = [];
+$gt = Checkins::start($chris, 'wandern', 120, null, ['networks' => [$fam['id']], 'with' => [$bro['id'], $friend['id'], $chris['id']]]);
+check('Gemeinsam: nur Leute aus dem Netzwerk dabei', array_column($gt['companions'], 'id') === [$bro['id']]);
+check('Gemeinsam: Mitreisender darf beenden', Checkins::canControl($gt, $bro) && !Checkins::canControl($gt, $mama));
+check('Gemeinsam: Meldung nennt beide', (bool) array_filter($sent, static fn($x) => str_contains(json_encode($x, JSON_UNESCAPED_UNICODE), 'Christoph + Bruder')));
+$gt = Checkins::finish($gt, 'Bruder');
+check('Gemeinsam: vom Mitreisenden beendet', $gt['status'] === 'done' && $gt['closed_by'] === 'Bruder');
+
 echo "\n$count Tests, $failures fehlgeschlagen\n";
 exec('rm -rf ' . escapeshellarg($tmp));
 exit($failures ? 1 : 0);

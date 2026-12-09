@@ -28,8 +28,18 @@ const helpFaq = <(String, String)>[
       'Nachricht im Chat lange drücken und einen Smiley wählen, oder doppelt tippen für ❤️. Nochmal antippen nimmt die Reaktion zurück. Lange drücken auf eine Reaktion zeigt, wer reagiert hat.'),
   ('Wer sieht meine Meldungen?',
       'Nur die Leute in den Netzwerken, die du beim Melden auswählst. Netzwerke legst du unter „Netzwerke“ an; dort lädst du auch Leute ein.'),
+  ('Was passiert ohne Netz?',
+      'Meldungen, „Bin zurück“, Verlängern, Abbrechen, der tägliche Check-in, Notruf und Chat-Nachrichten bleiben auf dem Handy und werden automatisch gesendet, sobald wieder Netz da ist. Oben steht dann orange „Kein Netz“ mit allem, was wartet, danach grün „nachträglich gesendet“. Achtung: Dein Netzwerk sieht es erst dann. Läuft vorher deine Zeit ab, bekommt es einen Alarm.'),
+  ('Wie teile ich meinen Standort nur ab und zu?',
+      'Beim Melden unter „Standort teilen“ live, alle 5, 15 oder 30 Minuten oder „Aus“ wählen. Während der Tour auf der Karte auf „Ändern“ tippen.'),
+  ('Was sind sichere Orte?',
+      'Einstellungen › Sichere Orte: z. B. Zuhause speichern, wenn du dort bist. Kommst du während einer Tour dort an, erinnert dich die App oder beendet die Meldung von selbst. Die Orte bleiben nur auf deinem Handy.'),
+  ('Wie funktioniert die Sturzerkennung?',
+      'Einstellungen › Sturzerkennung. Während du unterwegs gemeldet bist, achtet das Handy auf einen Sturz oder harten Aufprall. Dann fragt es „Bist du gestürzt?“. Tippst du 45 Sekunden nichts, geht ein Notruf mit Standort an dein Netzwerk.'),
+  ('Kann ich mit anderen gemeinsam unterwegs sein?',
+      'Ja, beim Melden unter „Wer ist mit dabei?“ Leute auswählen. Alle davon sehen „Du bist dabei“ und können die Meldung beenden oder verlängern.'),
   ('Wie lade ich jemanden ein?',
-      'Netzwerke › Netzwerk öffnen › Einladen. Du kannst eine E-Mail-Adresse angeben (die Einladung erscheint dann direkt in der App) oder einen Link teilen.'),
+      'Netzwerke › Netzwerk öffnen › Einladen. Du bekommst einen QR-Code, den das andere Handy mit der Kamera scannt, und kannst den Link teilen. Oder per E-Mail (die Einladung erscheint dann direkt in der App).'),
   ('Wie kopple ich das Handy von Mama?',
       'Netzwerke › Familie › „Jemanden ohne eigenes Konto dazunehmen“. Du bekommst einen Code. Auf Mamas Handy die App installieren und den Code eingeben. Wichtig: Benachrichtigungen, Wecker und Vollbild erlauben und den Akku auf „Nicht eingeschränkt“ stellen.'),
   ('Warum bekomme ich keine Benachrichtigungen?',
@@ -129,12 +139,22 @@ class _HelpScreenState extends State<HelpScreen> {
       padding: const EdgeInsets.only(bottom: 10),
       child: SoftCard(
         onTap: inbox ? () => _answer(q) : null,
+        // offen = deutlich (orange Rand), erledigt = abgehakt und ruhiger
+        tint: answered ? null : Colors.orange.withValues(alpha: .10),
+        child: Opacity(
+        opacity: answered && inbox ? .72 : 1,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
+            if (answered) ...[
+              Icon(Icons.check_circle_rounded, color: Colors.green.shade600, size: 20),
+              const SizedBox(width: 6),
+            ],
             Expanded(
               child: Text(inbox ? '${q['from'] ?? '?'} · $when' : when, style: TextStyle(color: p.muted, fontSize: 13)),
             ),
-            Pill(answered ? tr('beantwortet') : tr('offen'), color: answered ? Colors.green.shade700 : Colors.orange.shade800),
+            Pill(answered ? tr('erledigt') : tr('offen'),
+                color: answered ? Colors.green.shade700 : Colors.orange.shade800,
+                icon: answered ? Icons.done_rounded : Icons.mark_unread_chat_alt_rounded),
           ]),
           const SizedBox(height: 6),
           Text('${q['question']}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
@@ -152,6 +172,22 @@ class _HelpScreenState extends State<HelpScreen> {
           ] else if (inbox)
             Padding(padding: const EdgeInsets.only(top: 6), child: Text(tr('Antippen zum Antworten'), style: TextStyle(color: p.muted, fontSize: 13))),
         ]),
+        ),
+      ),
+    );
+  }
+
+  /// Erledigte Fragen eingeklappt: „Erledigt (3)“ antippen zeigt sie.
+  Widget _done(List<Map> done, {bool inbox = false}) {
+    if (done.isEmpty) return const SizedBox.shrink();
+    return Theme(
+      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+      child: ExpansionTile(
+        tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+        childrenPadding: EdgeInsets.zero,
+        leading: Icon(Icons.task_alt_rounded, color: Colors.green.shade600),
+        title: Text(tr('Erledigt ({n})', {'n': done.length}), style: const TextStyle(fontWeight: FontWeight.w700)),
+        children: [for (final q in done) _qa(q, inbox: inbox)],
       ),
     );
   }
@@ -169,7 +205,17 @@ class _HelpScreenState extends State<HelpScreen> {
           if (_d?['admin'] == true) ...[
             SectionTitle(open > 0 ? tr('Fragen an dich ({n} offen)', {'n': open}) : tr('Fragen an dich')),
             if (inbox.isEmpty) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(tr('Noch keine Fragen.'))),
-            for (final q in inbox.take(20)) _qa(q, inbox: true),
+            if (inbox.isNotEmpty && open == 0)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10, left: 4),
+                child: Row(children: [
+                  Icon(Icons.task_alt_rounded, color: Colors.green.shade600),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(tr('Alles beantwortet.'), style: const TextStyle(fontWeight: FontWeight.w600))),
+                ]),
+              ),
+            for (final q in inbox.where((q) => q['answer'] == null)) _qa(q, inbox: true),
+            _done(inbox.where((q) => q['answer'] != null).take(20).toList(), inbox: true),
           ],
           SectionTitle(tr('Häufige Fragen')),
           SoftCard(
@@ -212,7 +258,9 @@ class _HelpScreenState extends State<HelpScreen> {
           ],
           if (mine.isNotEmpty) ...[
             SectionTitle(tr('Deine Fragen')),
-            for (final q in mine) _qa(q),
+            for (final q in mine.where((q) => q['answer'] == null)) _qa(q),
+            // Beantwortete Fragen sind für dich wichtig: offen anzeigen, aber als erledigt markiert
+            for (final q in mine.where((q) => q['answer'] != null)) _qa(q),
           ],
         ]),
       ),

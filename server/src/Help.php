@@ -13,12 +13,14 @@ final class Help
         ['Was ist der tägliche Check-in?', 'Zu festen Zeiten (z. B. 9:00 und 20:00) meldet eine Person Grün (alles gut), Gelb (Problem) oder Rot (Alarm). Die Erinnerung kommt immer wieder, bis ein Code kommt. Meldet sich jemand nicht, bekommt das Netzwerk nach der eingestellten Frist eine Meldung, nach der doppelten Frist einen Alarm.'],
         ['Wie melde ich mich auf dem iPhone?', 'Die Erinnerung kommt über ntfy. Tippe auf „Jetzt melden“ oder oben auf „Check-in“ und wähle Grün, Gelb oder Rot. Melden kannst du dich jederzeit, auch ohne Erinnerung.'],
         ['Wer richtet den Check-in ein?', 'In der Android-App unter „Check-in“ › „Einrichten“. Für sich selbst jede Person, für andere (z. B. Mama) die Gründer und Moderatoren des Netzwerks.'],
-        ['Wie sage ich Bescheid, dass ich unterwegs bin?', 'Auf der Übersicht „Ich bin unterwegs“ antippen, Aktivität und Rückkehrzeit wählen, Netzwerke auswählen und melden. Zurück? „Bin zurück“ antippen.'],
+        ['Wie sage ich Bescheid, dass ich unterwegs bin?', 'Auf der Übersicht „Ich bin unterwegs“ antippen, Aktivität und Rückkehrzeit wählen, Netzwerke auswählen und melden. Zurück? „Bin zurück“ (bzw. „Bin angekommen“ bei Reise, Besuch oder eigener Aktivität) antippen. Beim Verlängern kannst du auch eine eigene Dauer oder „bis Uhrzeit“ wählen.'],
         ['Was passiert, wenn ich mich nicht zurückmelde?', 'Ist die Zeit um, bekommst du zuerst selbst eine Erinnerung. Meldest du dich 5 Minuten lang nicht, bekommen alle in den gewählten Netzwerken einen Alarm. Wer sich kümmert, tippt „Ich kümmere mich“.'],
         ['Wie reagiere ich auf eine Nachricht?', 'Im Chat unter der Nachricht auf „☺︎+“ tippen und einen Smiley wählen. Nochmal antippen nimmt die Reaktion zurück.'],
         ['Kann ich eine eigene Aktivität oder Dauer wählen?', 'Ja. Unter „Unterwegs“ bei „Was?“ „Eigenes …“ wählen und einen Namen eingeben, oder die Dauer selbst einstellen (bis 24 Stunden).'],
         ['Warum bekomme ich keine Meldungen?', 'Prüfe unter „Handy“, ob ntfy eingerichtet ist, und schick dir eine Test-Meldung. In den iPhone-Einstellungen muss ntfy Mitteilungen senden dürfen.'],
-        ['Wie lade ich jemanden ein?', 'Netzwerke › Netzwerk öffnen › Einladen: per E-Mail oder als Link.'],
+        ['Wie lade ich jemanden ein?', 'Netzwerke › Netzwerk öffnen › Einladen: per E-Mail, als Link oder als QR-Code, den das andere Handy mit der Kamera scannt.'],
+        ['Kann ich mit anderen gemeinsam unterwegs sein?', 'Ja. In der App beim Melden unter „Wer ist mit dabei?“ Leute aus dem Netzwerk auswählen. Alle, die dabei sind, können die Meldung beenden oder verlängern, auch hier im Web.'],
+        ['Sieht mein Netzwerk immer, wo ich bin?', 'Nein. Nur während einer Unterwegs-Meldung, und du wählst: live, alle 5, 15 oder 30 Minuten oder gar nicht. Auf der Karte steht, wie der Standort geteilt wird.'],
     ];
 
     public static function ask(array $me, string $q): ?string
