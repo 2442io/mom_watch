@@ -158,6 +158,22 @@ $faq = [
   </div>
 </section>
 
+<section class="wrap feature" id="wetter">
+  <div class="f-copy">
+    <p class="eyebrow"><?= V::e(V::t('Jahreszeit und Wetter')) ?></p>
+    <h2><?= V::e(V::t('Schirm mitnehmen? Die App sagt es dir.')) ?></h2>
+    <ul class="bul">
+      <li><?= V::e(V::t('Hinweis auf der Übersicht, wenn Regen, Schnee, Glätte, Gewitter, Sturm, Nebel oder Hitze kommt. Auch auf Mamas Handy, in großer Schrift.')) ?></li>
+      <li><?= V::e(V::t('Die Statuskarte zeigt eine bewegte Landschaft je nach Jahreszeit: Tulpen im Frühling, Sonne im Sommer, Blätter im Herbst, Schneemann im Winter.')) ?></li>
+      <li><?= V::e(V::t('Zu Advent, Silvester und Ostern mit Christbaum, Feuerwerk und Osterhase, und das echte Wetter liegt darüber.')) ?></li>
+      <li><?= V::e(V::t('Kostenloser Wetterdienst Open-Meteo, nur der ungefähre Ort wird gesendet. Abschaltbar.')) ?></li>
+    </ul>
+  </div>
+  <div class="f-art">
+    <img class="f-shot" src="<?= V::asset('/shot-season-' . (V::lang() === 'en' ? 'en' : 'de') . '.webp') ?>" alt="<?= V::e(V::t('Statuskarte zu Weihnachten im Regen, im Frühling, im Sommer bei Hitze, im Herbst bei Sturm und im Winter bei Schnee')) ?>" width="420" height="909" loading="lazy">
+  </div>
+</section>
+
 <section class="wrap feature">
   <div class="f-copy">
     <p class="eyebrow"><?= V::e(V::t('Statistik')) ?></p>
@@ -166,6 +182,7 @@ $faq = [
       <li><?= V::e(V::t('Touren, Stunden unterwegs und wie oft alle pünktlich zurück waren.')) ?></li>
       <li><?= V::e(V::t('Wie schnell das Netzwerk auf Alarme reagiert.')) ?></li>
       <li><?= V::e(V::t('Nach Woche, Wochentag, Person und Aktivität.')) ?></li>
+      <li><?= V::e(V::t('Verlauf aller Touren nach Woche, Monat oder Jahr, ältere werden beim Scrollen nachgeladen.')) ?></li>
     </ul>
   </div>
   <div class="f-art" aria-hidden="true">
@@ -182,7 +199,7 @@ $faq = [
   <h2 class="center"><?= V::e(V::t('Ruhig, wenn alles gut ist. Deutlich, wenn nicht.')) ?></h2>
   <div class="gallery" tabindex="0" aria-label="<?= V::e(V::t('Bilder der App')) ?>">
     <?php $gl = V::lang() === 'en' ? 'en' : 'de';
-    foreach ([['home', V::t('Übersicht: wer unterwegs ist, mit Animation je nach Aktivität')], ['trip', V::t('Unterwegs melden: Aktivität, Zeit, Netzwerke')], ['chat', V::t('Chat mit Fotos, Dateien und Smileys')], ['help', V::t('Hilfe mit häufigen Fragen und direkter Frage an die Verwalter')]] as [$k, $cap]): ?>
+    foreach ([['home', V::t('Übersicht: wer unterwegs ist, mit Landschaft der Jahreszeit und Wetter-Hinweis')], ['history', V::t('Verlauf nach Woche, Monat oder Jahr')], ['trip', V::t('Unterwegs melden: Aktivität, Zeit, Netzwerke')], ['chat', V::t('Chat mit Fotos, Dateien und Smileys')], ['help', V::t('Hilfe mit häufigen Fragen und direkter Frage an die Verwalter')]] as [$k, $cap]): ?>
       <figure><img src="<?= V::asset('/shot-' . $k . '-' . $gl . '.webp') ?>" alt="<?= V::e($cap) ?>" width="420" height="909" loading="lazy"><figcaption><?= V::e($cap) ?></figcaption></figure>
     <?php endforeach; ?>
   </div>
