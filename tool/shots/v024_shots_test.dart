@@ -76,7 +76,7 @@ Widget card(Season s, String scene, {WeatherKind? w, String label = ''}) => Cont
         seasonOverride = s;
         return Stack(children: [
           Positioned.fill(child: SeasonLayer(weather: w, now: DateTime(2026, 1, 1, 12), sky: scene != 'home')),
-          Positioned(right: -8, bottom: -8, child: StatusScene(kind: scene, size: 130, now: DateTime(2026, 1, 1, 12))),
+          Positioned(right: -8, bottom: -8, child: StatusScene(kind: scene, size: 130, now: DateTime(2026, 1, 1, 12), sky: clearSky(w))),
           Padding(
             padding: const EdgeInsets.all(18),
             child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
@@ -140,6 +140,26 @@ void main() {
         ]),
       ),
     ));
+
+    Widget grid(List<Widget> cards) => Scaffold(body: SafeArea(child: ListView(padding: const EdgeInsets.all(14), children: cards)));
+    await base.shot(t, 'v024-9-weihnachten-wetter-1', grid([
+      card(Season.christmas, 'home', w: WeatherKind.clear, label: 'Klar'),
+      card(Season.christmas, 'home', w: WeatherKind.cloudy, label: 'Bewölkt'),
+      card(Season.christmas, 'home', w: WeatherKind.rain, label: 'Regen'),
+      card(Season.christmas, 'home', w: WeatherKind.snow, label: 'Schnee'),
+    ]));
+    await base.shot(t, 'v024-9-weihnachten-wetter-2', grid([
+      card(Season.christmas, 'home', w: WeatherKind.fog, label: 'Nebel'),
+      card(Season.christmas, 'home', w: WeatherKind.ice, label: 'Glätte'),
+      card(Season.christmas, 'home', w: WeatherKind.wind, label: 'Sturm'),
+      card(Season.christmas, 'home', w: WeatherKind.storm, label: 'Gewitter'),
+    ]));
+    await base.shot(t, 'v024-9-jahreszeit-wetter', grid([
+      card(Season.summer, 'rad', w: WeatherKind.heat, label: 'Sommer · Hitze'),
+      card(Season.easter, 'garten', w: WeatherKind.rain, label: 'Ostern · Regen'),
+      card(Season.autumn, 'spazieren', w: WeatherKind.wind, label: 'Herbst · Sturm'),
+      card(Season.newYear, 'home', w: WeatherKind.snow, label: 'Neujahr · Schnee'),
+    ]));
 
     seasonOverride = Season.christmas;
     weatherNow.value = parseWeather({

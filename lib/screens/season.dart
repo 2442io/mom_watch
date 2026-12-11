@@ -40,29 +40,44 @@ Season? seasonOverride;
 
 Season currentSeason([DateTime? now]) => seasonOverride ?? seasonFor(now ?? DateTime.now());
 
-/// Hintergrund der Statuskarte je nach Jahreszeit/Fest; echtes Wetter (Regen, Gewitter, Schnee) geht vor.
+/// Hintergrund der Statuskarte: Farben der Jahreszeit bzw. des Festes, vom Wetter eingefärbt
+/// (Regen grauer, Hitze wärmer …), damit z. B. Weihnachten auch im Regen noch nach Weihnachten aussieht.
 LinearGradient seasonGradient(Season s, [WeatherKind? w]) {
-  List<Color> c;
-  switch (w) {
-    case WeatherKind.rain || WeatherKind.heavyRain:
-      c = const [Color(0xFF3D5A80), Color(0xFF6C8EAD)];
-    case WeatherKind.storm:
-      c = const [Color(0xFF2B2D42), Color(0xFF5C5F7A)];
-    case WeatherKind.snow || WeatherKind.ice:
-      c = const [Color(0xFF4A78B5), Color(0xFF9CC3E6)];
-    default:
-      c = switch (s) {
-        Season.spring => const [Color(0xFFE57A9E), Color(0xFFF7B267)],
-        Season.summer => const [Color(0xFF1E88E5), Color(0xFF4FC3F7)],
-        Season.autumn => const [Color(0xFFC0532B), Color(0xFFE9A23B)],
-        Season.winter => const [Color(0xFF1F3A68), Color(0xFF4F7CAC)],
-        Season.christmas => const [Color(0xFF7A1C2E), Color(0xFF173F5F)],
-        Season.newYear => const [Color(0xFF1B1446), Color(0xFF5B2C83)],
-        Season.easter => const [Color(0xFF7EC8A4), Color(0xFFF6D365)],
-      };
+  final base = switch (s) {
+    Season.spring => const [Color(0xFFE57A9E), Color(0xFFF7B267)],
+    Season.summer => const [Color(0xFF1E88E5), Color(0xFF4FC3F7)],
+    Season.autumn => const [Color(0xFFC0532B), Color(0xFFE9A23B)],
+    Season.winter => const [Color(0xFF1F3A68), Color(0xFF4F7CAC)],
+    Season.christmas => const [Color(0xFF7A1C2E), Color(0xFF173F5F)],
+    Season.newYear => const [Color(0xFF1B1446), Color(0xFF5B2C83)],
+    Season.easter => const [Color(0xFF7EC8A4), Color(0xFFF6D365)],
+  };
+  final (Color tone, double k) = switch (w) {
+    WeatherKind.cloudy => (const Color(0xFF7F8C9A), .3),
+    WeatherKind.fog => (const Color(0xFFA7B1BC), .62),
+    WeatherKind.rain => (const Color(0xFF4A5A6A), .5),
+    WeatherKind.heavyRain => (const Color(0xFF3A4756), .62),
+    WeatherKind.storm => (const Color(0xFF23253A), .7),
+    WeatherKind.snow => (const Color(0xFF8FB3D9), .45),
+    WeatherKind.ice => (const Color(0xFF7FB3D5), .5),
+    WeatherKind.heat => (const Color(0xFFF57C00), .4),
+    WeatherKind.wind => (const Color(0xFF607D8B), .25),
+    _ => (Colors.transparent, 0.0),
+  };
+  // Hitze: warme Farben (Blau mit Orange gemischt würde grau)
+  if (w == WeatherKind.heat) {
+    return LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [
+      Color.lerp(const Color(0xFFF4511E), base[0], .15)!,
+      Color.lerp(const Color(0xFFFFB300), base[1], .15)!,
+    ]);
   }
-  return LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: c);
+  return LinearGradient(
+      begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [for (final c in base) k == 0 ? c : Color.lerp(c, tone, k)!]);
 }
+
+/// Darf das Bild rechts Sonne bzw. Mond zeigen? Nicht bei Regen, Gewitter, Schnee oder Nebel.
+bool clearSky(WeatherKind? w) => !(w == WeatherKind.rain || w == WeatherKind.heavyRain || w == WeatherKind.storm ||
+    w == WeatherKind.snow || w == WeatherKind.fog);
 
 /// Gezeichnete, bewegte Landschaft über die ganze Statuskarte: Hügel, Bäume, Sonne/Mond, Wolken, Vögel,
 /// Schneemann, Christbaum, Skyline mit Feuerwerk, Osterhase … plus Blüten, Blätter, Schnee oder Regen.
@@ -139,96 +154,247 @@ class _SeasonPainter extends CustomPainter {
   bool get _wet => weather == WeatherKind.rain || weather == WeatherKind.heavyRain || weather == WeatherKind.storm;
   bool get _snowy => weather == WeatherKind.snow || weather == WeatherKind.ice;
 
+  bool get _fine => weather == null || weather == WeatherKind.clear || weather == WeatherKind.cloudy || weather == WeatherKind.heat;
+  bool get _cold => season == Season.winter || season == Season.christmas || season == Season.newYear;
+
+  /// Wie stark Bäume, Blumen und Schnee im Wind schwingen.
+  double get _sway => weather == WeatherKind.wind ? 3.5 : (weather == WeatherKind.storm ? 2.5 : 1);
+
+  /// Boden: weiß bei Schnee/Glätte oder im Winter (außer es regnet oder ist heiß), sonst je nach Jahreszeit.
+  bool get _snowGround => _snowy || (_cold && !_wet && weather != WeatherKind.heat);
+
   @override
   void paint(Canvas c, Size s) {
     final t = a.value;
-    // Himmel: Sonne oder Mond (nicht bei Regen)
-    if (!_wet && sky) {
-      final dark = night || season == Season.newYear || season == Season.christmas || season == Season.winter && night;
-      if (dark) {
-        _moonStars(c, s, t);
-      } else if (!_snowy) {
-        _sun(c, Offset(s.width * .62, s.height * .22), season == Season.summer ? 17 : 13, t);
+    // 1) Himmel: das Wetter bestimmt Sonne/Mond, Wolken, Nebel
+    _sky(c, s, t);
+    // 2) Motiv der Jahreszeit bzw. des Festes, bleibt bei jedem Wetter
+    _motif(c, s, t);
+    // 3) Wetter im Vordergrund, sonst Teilchen der Jahreszeit
+    switch (weather) {
+      case WeatherKind.storm:
+        _rain(c, s, t, 40);
+        _flash(c, s, t);
+      case WeatherKind.heavyRain:
+        _rain(c, s, t, 44);
+        _puddles(c, s, t);
+      case WeatherKind.rain:
+        _rain(c, s, t, 24);
+        _puddles(c, s, t);
+      case WeatherKind.snow:
+        _snow(c, s, t, 40);
+      case WeatherKind.ice:
+        _icicles(c, s, t);
+        _glints(c, s, t);
+      case WeatherKind.fog:
+        _fog(c, s, t);
+      case WeatherKind.wind:
+        _wind(c, s, t, strong: true);
+        _blownLeaves(c, s, t);
+      case WeatherKind.heat:
+        _shimmer(c, s, t);
+      case WeatherKind.clear || WeatherKind.cloudy || null:
+        switch (season) {
+          case Season.spring || Season.easter:
+            _petals(c, s, t);
+          case Season.summer:
+            _sparkles(c, s, t);
+          case Season.autumn:
+            _leaves(c, s, t);
+          case Season.winter || Season.christmas:
+            // Bei bekanntem klarem Wetter kein Schneefall, nur ein paar glitzernde Flocken in der Luft
+            weather == null ? _snow(c, s, t, season == Season.winter ? 28 : 22) : _snow(c, s, t, 6);
+          case Season.newYear:
+            break;
+        }
+    }
+    if (season == Season.christmas) _lights(c, s, t);
+  }
+
+  void _sky(Canvas c, Size s, double t) {
+    final dark = night || season == Season.newYear || season == Season.christmas;
+    final sunAt = Offset(s.width * .62, s.height * .22);
+    if (sky) {
+      switch (weather) {
+        case WeatherKind.rain || WeatherKind.heavyRain || WeatherKind.storm || WeatherKind.snow:
+          break;
+        case WeatherKind.fog:
+          if (!dark) c.drawCircle(sunAt, 14, _fill(.35, const Color(0xFFFFF8E1)));
+        case WeatherKind.heat:
+          dark ? _moonStars(c, s, t) : _sun(c, sunAt, 22, t, hot: true);
+        default:
+          dark ? _moonStars(c, s, t) : _sun(c, sunAt, season == Season.summer ? 17 : 13, t);
       }
     }
-    // Wolken ziehen
-    final clouds = _wet ? 4 : (season == Season.summer || season == Season.newYear ? 1 : 2);
-    for (var i = 0; i < clouds; i++) {
+    // Wolken: Anzahl, Farbe und Tempo je nach Wetter
+    final (int n, double o, Color col, double speed) = switch (weather) {
+      WeatherKind.cloudy => (4, .5, _w, .6),
+      WeatherKind.rain || WeatherKind.heavyRain => (6, .55, const Color(0xFFCFD8DC), .6),
+      WeatherKind.storm => (6, .6, const Color(0xFF90A4AE), .9),
+      WeatherKind.snow => (5, .55, _w, .4),
+      WeatherKind.wind => (3, .4, _w, 2.4),
+      WeatherKind.fog || WeatherKind.heat => (0, 0.0, _w, 0.0),
+      _ => (season == Season.summer || season == Season.newYear ? 1 : 2, .22, _w, .6),
+    };
+    for (var i = 0; i < n; i++) {
       final (_, sp, r) = _seeds[30 + i];
-      final x = ((t * (.5 + sp * .5) + r) % 1) * (s.width + 120) - 60;
-      _cloud(c, Offset(x, s.height * (.12 + r * .22)), 34 + sp * 22, _wet ? .32 : .22);
+      final x = ((t * (speed + sp * .5) + r) % 1) * (s.width + 140) - 70;
+      _cloud(c, Offset(x, s.height * (.1 + ((r + i * .17) % 1) * .25)), 36 + sp * 28, o, col);
     }
+    if (_fine && weather != WeatherKind.heat || weather == null) {
+      if (season == Season.spring || season == Season.summer) _birds(c, s, t);
+    }
+  }
+
+  void _motif(Canvas c, Size s, double t) {
+    final g = _snowGround ? _w : null;
     switch (season) {
       case Season.spring:
-        if (!_wet && !_snowy) _birds(c, s, t);
-        _hills(c, s, const Color(0xFFB8F2C8), .35, .78);
+        _hills(c, s, g ?? const Color(0xFFB8F2C8), .35, .78);
         _tulips(c, s, t);
-        _hills(c, s, const Color(0xFFDFFFE6), .25, .88, phase: 1.3);
+        _hills(c, s, g ?? const Color(0xFFDFFFE6), .25, .88, phase: 1.3);
       case Season.summer:
-        if (!_wet && !_snowy) _birds(c, s, t);
-        _hills(c, s, const Color(0xFFFFF3B0), .3, .80);
+        _hills(c, s, g ?? (weather == WeatherKind.heat ? const Color(0xFFFFE082) : const Color(0xFFFFF3B0)), .3, .80);
         _roundTree(c, Offset(s.width * .30, s.height - 30), 34, const Color(0xFFB9F6CA), t);
-        _hills(c, s, const Color(0xFFFFFFFF), .18, .9, phase: 1.3);
-        if (!_wet && !_snowy) _butterfly(c, s, t);
+        _hills(c, s, g ?? _w, .18, .9, phase: 1.3);
+        if (_fine) _butterfly(c, s, t);
       case Season.autumn:
-        _hills(c, s, const Color(0xFFFFD08A), .3, .80);
+        _hills(c, s, g ?? const Color(0xFFFFD08A), .3, .80);
         _roundTree(c, Offset(s.width * .30, s.height - 28), 34, const Color(0xFFFFB74D), t);
         _roundTree(c, Offset(s.width * .46, s.height - 18), 24, const Color(0xFFFF8A65), t + .3);
-        _hills(c, s, const Color(0xFFFFE0B2), .22, .9, phase: 1.3);
-        _wind(c, s, t);
+        _hills(c, s, g ?? const Color(0xFFFFE0B2), .22, .9, phase: 1.3);
+        if (_fine) _wind(c, s, t);
       case Season.winter:
-        _hills(c, s, _w, .35, .78);
-        _pine(c, Offset(s.width * .24, s.height - 26), 44, snow: true);
-        _pine(c, Offset(s.width * .32, s.height - 16), 30, snow: true);
-        _snowman(c, Offset(s.width * .46, s.height - 10), 1, t);
-        _hills(c, s, _w, .5, .92, phase: 1.3);
+        _hills(c, s, g ?? const Color(0xFFB0BEC5), .35, .78);
+        _pine(c, Offset(s.width * .24, s.height - 26), 44, snow: _snowGround);
+        _pine(c, Offset(s.width * .32, s.height - 16), 30, snow: _snowGround);
+        if (_snowGround) _snowman(c, Offset(s.width * .46, s.height - 10), 1, t);
+        _hills(c, s, g ?? const Color(0xFFCFD8DC), .5, .92, phase: 1.3);
       case Season.christmas:
-        _sleigh(c, s, t);
-        _hills(c, s, _w, .3, .80);
+        if (!_wet) _sleigh(c, s, t);
+        _hills(c, s, g ?? const Color(0xFF9CB8A6), .32, .80);
         _xmasTree(c, Offset(s.width * .3, s.height - 14), 58, t);
         _gifts(c, Offset(s.width * .38, s.height - 8));
-        _hills(c, s, _w, .5, .93, phase: 1.3);
-        _lights(c, s, t);
+        if (_wet) _umbrella(c, Offset(s.width * .3, s.height - 74), t);
+        _hills(c, s, g ?? const Color(0xFFB7CBBE), .5, .93, phase: 1.3);
       case Season.newYear:
-        _fireworks(c, s, t);
+        if (!_wet && weather != WeatherKind.fog) _fireworks(c, s, t);
         _skyline(c, s, t);
+        if (_snowGround) c.drawRect(Rect.fromLTWH(0, s.height - 5, s.width, 5), _fill(.8));
       case Season.easter:
-        _hills(c, s, const Color(0xFFB9F6CA), .4, .80);
+        _hills(c, s, g ?? const Color(0xFFB9F6CA), .4, .80);
         _tulips(c, s, t);
         _eggs(c, s, t);
         _bunny(c, s, t);
-        _hills(c, s, _w, .25, .92, phase: 1.3);
+        if (_wet) _umbrella(c, Offset(s.width * .05 + s.width * .45 * ((t * 1.5) % 1) + 6, s.height - 62), t, small: true);
+        _hills(c, s, g ?? _w, .25, .92, phase: 1.3);
     }
-    // Niederschlag und fliegende Teilchen zuletzt
-    if (weather == WeatherKind.storm) {
-      _rain(c, s, t, 34);
-      _flash(c, s, t);
-    } else if (_wet) {
-      _rain(c, s, t, weather == WeatherKind.heavyRain ? 40 : 24);
-    } else if (_snowy) {
-      _snow(c, s, t, 36);
-    } else {
-      switch (season) {
-        case Season.spring || Season.easter:
-          _petals(c, s, t);
-        case Season.summer:
-          _sparkles(c, s, t);
-        case Season.autumn:
-          _leaves(c, s, t);
-        case Season.winter:
-          _snow(c, s, t, 28);
-        case Season.christmas:
-          _snow(c, s, t, 22);
-        case Season.newYear:
-          break;
+  }
+
+  // ───────── Wetter ─────────
+
+  // Regenschirm über dem Motiv (Christbaum im Regen, Hase mit Schirm)
+  void _umbrella(Canvas c, Offset top, double t, {bool small = false}) {
+    final k = small ? .6 : 1.0;
+    c.save();
+    c.translate(top.dx, top.dy);
+    c.rotate(.08 * _wave(t, 3));
+    c.scale(k);
+    final canopy = Path()
+      ..moveTo(-26, 0)
+      ..quadraticBezierTo(0, -26, 26, 0)
+      ..quadraticBezierTo(19.5, -4, 13, 0)
+      ..quadraticBezierTo(6.5, -4, 0, 0)
+      ..quadraticBezierTo(-6.5, -4, -13, 0)
+      ..quadraticBezierTo(-19.5, -4, -26, 0)
+      ..close();
+    c.drawPath(canopy, _fill(.95, const Color(0xFFFF5252)));
+    c.drawLine(const Offset(0, 0), const Offset(0, 22), _line(.9, 2, const Color(0xFF424242)));
+    c.drawArc(const Rect.fromLTWH(-6, 18, 6, 8), 0, math.pi, false, _line(.9, 2, const Color(0xFF424242)));
+    c.restore();
+  }
+
+  void _puddles(Canvas c, Size s, double t) {
+    for (var i = 0; i < 3; i++) {
+      final (x, _, r) = _seeds[20 + i];
+      final p = (t * 6 + r) % 1;
+      final at = Offset(s.width * (.1 + x * .55), s.height - 6 - r * 8);
+      c.drawOval(Rect.fromCenter(center: at, width: 8 + p * 22, height: 2 + p * 6), _line(.5 * (1 - p), 1.2));
+    }
+  }
+
+  void _fog(Canvas c, Size s, double t) {
+    // Weiche Nebelschwaden: senkrecht verlaufend, damit keine harten Kanten entstehen
+    for (var i = 0; i < 5; i++) {
+      final y = s.height * (.22 + i * .16);
+      final h = 34.0 + i * 6;
+      final dx = 50 * _wave(t, 1, i * .2);
+      final r = Rect.fromLTWH(-80 + dx, y - h / 2, s.width + 160, h);
+      final o = .22 + i * .06;
+      final p = Paint()
+        ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [
+          _w.withValues(alpha: 0),
+          _w.withValues(alpha: o),
+          _w.withValues(alpha: 0),
+        ]).createShader(r);
+      c.drawRect(r, p);
+    }
+  }
+
+  void _icicles(Canvas c, Size s, double t) {
+    final n = (s.width / 22).floor();
+    for (var i = 0; i < n; i++) {
+      final x = 8 + i * 22.0 + (i.isEven ? 0 : 5);
+      final len = 8 + (i * 7 % 13).toDouble();
+      final tip = Path()..moveTo(x - 4, 0)..lineTo(x + 4, 0)..lineTo(x, len)..close();
+      c.drawPath(tip, _fill(.75, const Color(0xFFE1F5FE)));
+      // Tropfen fällt ab und zu
+      final p = (t * 3 + i * .23) % 1;
+      if (p < .3) c.drawCircle(Offset(x, len + p * 60), 1.3, _fill(.7 * (1 - p / .3), const Color(0xFFE1F5FE)));
+    }
+  }
+
+  void _glints(Canvas c, Size s, double t) {
+    c.drawRect(Rect.fromLTWH(0, s.height - 7, s.width, 7), _fill(.45, const Color(0xFFE1F5FE)));
+    for (var i = 0; i < 10; i++) {
+      final (x, sp, r) = _seeds[i];
+      final o = .9 * math.max(0, _wave(t, 4 + sp * 3, r));
+      final at = Offset(x * s.width, s.height - 4 - r * 26);
+      c.drawLine(at - Offset(4 * o, 0), at + Offset(4 * o, 0), _line(o, 1.2));
+      c.drawLine(at - Offset(0, 4 * o), at + Offset(0, 4 * o), _line(o, 1.2));
+    }
+  }
+
+  void _shimmer(Canvas c, Size s, double t) {
+    for (var i = 0; i < 4; i++) {
+      final y = s.height * (.55 + i * .1);
+      final p = Path()..moveTo(0, y);
+      for (double x = 0; x <= s.width; x += 8) {
+        p.lineTo(x, y + 2.5 * math.sin(x / 14 + t * 2 * math.pi * 3 + i));
       }
+      c.drawPath(p, _line(.1, 1.2, const Color(0xFFFFF3E0)));
+    }
+  }
+
+  void _blownLeaves(Canvas c, Size s, double t) {
+    const colors = [Color(0xFFFFC46B), Color(0xFFFF7043), Color(0xFFB9F6CA)];
+    for (var i = 0; i < 10; i++) {
+      final (x, sp, r) = _seeds[i];
+      final p = (t * (4 + sp * 2) + r) % 1;
+      final at = Offset(p * (s.width + 40) - 20, s.height * (.25 + x * .6) + 10 * _wave(p, 2, r));
+      c.save();
+      c.translate(at.dx, at.dy);
+      c.rotate(t * 20 + r * 6);
+      c.drawOval(Rect.fromCenter(center: Offset.zero, width: 9, height: 4.5), _fill(.85, colors[i % 3]));
+      c.restore();
     }
   }
 
   // ───────── Himmel ─────────
 
-  void _sun(Canvas c, Offset m, double r, double t) {
-    c.drawCircle(m, r * 2.1, _fill(.08, const Color(0xFFFFF59D)));
+  void _sun(Canvas c, Offset m, double r, double t, {bool hot = false}) {
+    c.drawCircle(m, r * 2.1, _fill(hot ? .2 : .08, const Color(0xFFFFF59D)));
+    if (hot) c.drawCircle(m, r * 3, _fill(.08 * (1 + _wave(t, 2)), const Color(0xFFFFCC80)));
     c.drawCircle(m, r, _fill(.95, const Color(0xFFFFEE58)));
     c.save();
     c.translate(m.dx, m.dy);
@@ -267,8 +433,8 @@ class _SeasonPainter extends CustomPainter {
     }
   }
 
-  void _cloud(Canvas c, Offset m, double w, double o) {
-    final p = _fill(o);
+  void _cloud(Canvas c, Offset m, double w, double o, [Color col = _w]) {
+    final p = _fill(o, col);
     c.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: m, width: w, height: w * .32), Radius.circular(w)), p);
     c.drawCircle(m + Offset(-w * .15, -w * .14), w * .2, p);
     c.drawCircle(m + Offset(w * .12, -w * .18), w * .25, p);
@@ -307,7 +473,7 @@ class _SeasonPainter extends CustomPainter {
   }
 
   void _roundTree(Canvas c, Offset base, double h, Color leaves, double t) {
-    final sway = 2 * _wave(t, 2);
+    final sway = 2 * _sway * _wave(t, 2 + _sway);
     c.drawLine(base, base - Offset(0, h * .55), _line(.6, 4, const Color(0xFF8D6E63)));
     final top = base - Offset(-sway, h * .85);
     c.drawCircle(top, h * .38, _fill(.75, leaves));
@@ -400,7 +566,7 @@ class _SeasonPainter extends CustomPainter {
     for (var i = 0; i < 7; i++) {
       final x = s.width * (.06 + i * .085);
       final base = Offset(x, s.height - 6);
-      final sway = 3 * _wave(t, 2, i * .15);
+      final sway = 3 * _sway * _wave(t, 2 + _sway, i * .15);
       final top = base - Offset(-sway, 18 + (i % 3) * 5);
       c.drawLine(base, top, _line(.7, 1.6, const Color(0xFFB9F6CA)));
       final cup = Path()
@@ -426,12 +592,12 @@ class _SeasonPainter extends CustomPainter {
     }
   }
 
-  void _wind(Canvas c, Size s, double t) {
-    for (var i = 0; i < 3; i++) {
-      final p = (t * 2 + i / 3) % 1;
-      final x = p * (s.width + 80) - 40, y = s.height * (.4 + i * .1);
+  void _wind(Canvas c, Size s, double t, {bool strong = false}) {
+    for (var i = 0; i < (strong ? 6 : 3); i++) {
+      final p = (t * (strong ? 5 : 2) + i / (strong ? 6 : 3)) % 1;
+      final x = p * (s.width + 80) - 40, y = s.height * (.3 + (i % 4) * .12);
       final w = Path()..moveTo(x, y)..quadraticBezierTo(x + 20, y - 6, x + 40, y)..quadraticBezierTo(x + 50, y + 4, x + 44, y + 8);
-      c.drawPath(w, _line(.35 * math.sin(p * math.pi), 1.4));
+      c.drawPath(w, _line((strong ? .6 : .35) * math.sin(p * math.pi), strong ? 1.8 : 1.4));
     }
   }
 

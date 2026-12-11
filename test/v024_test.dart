@@ -52,6 +52,15 @@ void main() {
     expect(hot.level, 1);
     expect(parseWeather(om(3, 2, codes: [3, 66, 3]))!.level, 2);
     expect(parseWeather({'nix': 1}), isNull);
+    final windy = parseWeather({
+      'current': {'temperature_2m': 8, 'weather_code': 2, 'wind_gusts_10m': 70},
+      'hourly': {'temperature_2m': [8], 'precipitation': [0], 'weather_code': [2], 'wind_gusts_10m': [75]},
+    })!;
+    expect(windy.warn, WeatherKind.wind);
+    expect(windy.now, WeatherKind.wind);
+    expect(windy.level, 2);
+    expect(parseWeather(om(45, 4))!.warn, WeatherKind.fog);
+    expect(parseWeather(om(45, 4))!.now, WeatherKind.fog);
   });
 
   test('Update-Fenster: einmal pro Version, nach „Später“ in 3 Tagen wieder', () {

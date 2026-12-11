@@ -23,6 +23,8 @@ class WeatherCard extends StatelessWidget {
             WeatherKind.snow => '❄️',
             WeatherKind.heavyRain || WeatherKind.rain => '☂️',
             WeatherKind.heat => '🥤',
+            WeatherKind.wind => '💨',
+            WeatherKind.fog => '🌫️',
             _ => w.emoji,
           };
           return SoftCard(

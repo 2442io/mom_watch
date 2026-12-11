@@ -679,4 +679,6 @@ const en = <String, String>{
   'Vom kostenlosen Wetterdienst Open-Meteo, für deinen ungefähren Ort (auf etwa 1 km gerundet) und die nächsten 12 Stunden. Er erscheint nur, wenn Regen, Schnee, Glätte, Gewitter oder Hitze kommt. Abschalten: Einstellungen › Wetter-Hinweise.': 'From the free weather service Open-Meteo, for your approximate location (rounded to about 1 km) and the next 12 hours. It only shows when rain, snow, ice, thunderstorms or heat are coming. To turn it off: Settings › Weather tips.',
   'Wie sehe ich ältere Touren?': 'How do I see older trips?',
   'Übersicht › Verlauf › „Alle“. Oben Woche, Monat oder Jahr wählen. Nach unten scrollen lädt ältere Zeiträume nach.': 'Overview › History › “All”. Choose week, month or year at the top. Scrolling down loads older periods.',
+  'Sturm mit Böen bis {v} km/h. Vorsicht vor herabfallenden Ästen.': 'Storm with gusts up to {v} km/h. Watch out for falling branches.',
+  'Dichter Nebel. Hell anziehen und langsam fahren.': 'Dense fog. Wear bright clothes and drive slowly.',
 };

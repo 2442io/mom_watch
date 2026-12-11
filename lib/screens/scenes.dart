@@ -12,7 +12,9 @@ class StatusScene extends StatefulWidget {
   final String kind;
   final double size;
   final DateTime? now;
-  const StatusScene({super.key, required this.kind, this.size = 150, this.now});
+  /// false bei Regen, Nebel, Schnee: dann zeigt das Haus keine Sonne bzw. keinen Mond.
+  final bool sky;
+  const StatusScene({super.key, required this.kind, this.size = 150, this.now, this.sky = true});
 
   @override
   State<StatusScene> createState() => _StatusSceneState();
@@ -50,7 +52,7 @@ class _StatusSceneState extends State<StatusScene> with SingleTickerProviderStat
             child: CustomPaint(
               key: ValueKey(widget.kind),
               size: Size.square(widget.size),
-              painter: _ScenePainter(_c, widget.kind, night: hour < 6 || hour >= 20),
+              painter: _ScenePainter(_c, widget.kind, night: hour < 6 || hour >= 20, sky: widget.sky),
             ),
           ),
         ),
@@ -98,7 +100,8 @@ class _ScenePainter extends CustomPainter {
   final Animation<double> a;
   final String kind;
   final bool night;
-  _ScenePainter(this.a, this.kind, {required this.night}) : super(repaint: a);
+  final bool sky;
+  _ScenePainter(this.a, this.kind, {required this.night, this.sky = true}) : super(repaint: a);
 
   static const _w = Colors.white;
   Paint _fill(double o) => Paint()..color = _w.withValues(alpha: o);
@@ -158,6 +161,7 @@ class _ScenePainter extends CustomPainter {
       final p = (t * 2 + i / 3) % 1;
       c.drawCircle(Offset(66 + 6 * _wave(p, 1) + p * 6, 34 - p * 26), 2.5 + p * 4, _fill(.22 * (1 - p)));
     }
+    if (!sky) return;
     if (night) {
       final moon = Path.combine(PathOperation.difference,
           Path()..addOval(Rect.fromCircle(center: const Offset(24, 20), radius: 10)),
@@ -385,5 +389,5 @@ class _ScenePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_ScenePainter o) => o.kind != kind || o.night != night;
+  bool shouldRepaint(_ScenePainter o) => o.kind != kind || o.night != night || o.sky != sky;
 }

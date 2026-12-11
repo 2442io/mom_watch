@@ -467,7 +467,7 @@ class _StatusHero extends StatelessWidget {
           bottom: -8,
           child: scene == 'out'
               ? CyclingStatusScene(kinds: (out.isNotEmpty ? out : [state.checkin!]).map((c) => c.activity).toSet().toList(), size: 140)
-              : StatusScene(kind: scene, size: 140),
+              : StatusScene(kind: scene, size: 140, sky: scene == 'alarm' || clearSky(w?.now)),
         ),
         Padding(
           // Unten ein Streifen für die Landschaft der Jahreszeit (nicht bei Alarm)

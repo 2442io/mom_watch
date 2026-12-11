@@ -11,7 +11,7 @@ import 'i18n.dart';
 /// Wetter für den Hinweis auf der Übersicht („Schirm mitnehmen“, „Glättegefahr“) und die Animation.
 /// Quelle: Open-Meteo (kostenlos, ohne Konto). Geschickt wird nur der ungefähre Ort (auf etwa 1 km gerundet),
 /// und nur wenn die App den Standort schon darf. Abschaltbar in den Einstellungen.
-enum WeatherKind { clear, cloudy, fog, rain, heavyRain, storm, snow, ice, heat }
+enum WeatherKind { clear, cloudy, fog, rain, heavyRain, storm, snow, ice, heat, wind }
 
 class Weather {
   final double temp;
@@ -19,7 +19,8 @@ class Weather {
   final WeatherKind? warn; // was in den nächsten Stunden kommt (für den Hinweis)
   final double maxTemp;
   final double minTemp;
-  const Weather({required this.temp, required this.now, this.warn, required this.maxTemp, required this.minTemp});
+  final double gusts; // stärkste Böe in km/h
+  const Weather({required this.temp, required this.now, this.warn, required this.maxTemp, required this.minTemp, this.gusts = 0});
 
   String get emoji => switch (now) {
         WeatherKind.clear => '☀️',
@@ -31,6 +32,7 @@ class Weather {
         WeatherKind.snow => '🌨️',
         WeatherKind.ice => '🧊',
         WeatherKind.heat => '☀️',
+        WeatherKind.wind => '💨',
       };
 
   /// Kurzer Hinweis, oder null wenn nichts Besonderes kommt.
@@ -41,12 +43,14 @@ class Weather {
         WeatherKind.heavyRain => tr('Starkregen erwartet. Schirm mitnehmen!'),
         WeatherKind.rain => tr('Regen möglich. Schirm mitnehmen.'),
         WeatherKind.heat => tr('Heiß heute (bis {t} °C). Genug trinken und Sonne meiden.', {'t': maxTemp.round()}),
+        WeatherKind.wind => tr('Sturm mit Böen bis {v} km/h. Vorsicht vor herabfallenden Ästen.', {'v': gusts.round()}),
+        WeatherKind.fog => tr('Dichter Nebel. Hell anziehen und langsam fahren.'),
         _ => null,
       };
 
   /// Wie ernst? 2 = Warnung (rot/orange), 1 = Hinweis.
   int get level => switch (warn) {
-        WeatherKind.ice || WeatherKind.storm || WeatherKind.heavyRain => 2,
+        WeatherKind.ice || WeatherKind.storm || WeatherKind.heavyRain || WeatherKind.wind => 2,
         null => 0,
         _ => 1,
       };
@@ -70,6 +74,7 @@ Weather? parseWeather(Map<String, dynamic> j) {
   if (cur is! Map) return null;
   final temp = (cur['temperature_2m'] as num?)?.toDouble() ?? 0;
   final code = (cur['weather_code'] as num?)?.toInt() ?? 0;
+  final gustNow = (cur['wind_gusts_10m'] as num?)?.toDouble() ?? 0;
   final h = j['hourly'] is Map ? j['hourly'] as Map : const {};
   List<num> nums(String k) => [for (final v in (h[k] as List? ?? const [])) if (v is num) v];
   final temps = nums('temperature_2m').map((e) => e.toDouble()).toList()..add(temp);
@@ -80,12 +85,16 @@ Weather? parseWeather(Map<String, dynamic> j) {
   final sum = rain.fold<double>(0, (a, b) => a + b);
   final peak = rain.fold<double>(0, (a, b) => a > b ? a : b);
   final kinds = codes.map((c) => kindOf(c, temp)).toSet();
+  final gusts = [gustNow, ...nums('wind_gusts_10m').map((e) => e.toDouble())].reduce((a, b) => a > b ? a : b);
+  final fogHours = codes.where((c) => c == 45 || c == 48).length;
 
   WeatherKind? warn;
   if (kinds.contains(WeatherKind.ice) || (minT <= 1 && sum >= .2)) {
     warn = WeatherKind.ice;
   } else if (kinds.contains(WeatherKind.storm)) {
     warn = WeatherKind.storm;
+  } else if (gusts >= 60) {
+    warn = WeatherKind.wind;
   } else if (kinds.contains(WeatherKind.snow)) {
     warn = WeatherKind.snow;
   } else if (kinds.contains(WeatherKind.heavyRain) || peak >= 4) {
@@ -94,8 +103,16 @@ Weather? parseWeather(Map<String, dynamic> j) {
     warn = WeatherKind.rain;
   } else if (maxT >= 30) {
     warn = WeatherKind.heat;
+  } else if (code == 45 || code == 48 || fogHours >= 3) {
+    warn = WeatherKind.fog;
   }
-  return Weather(temp: temp, now: kindOf(code, temp), warn: warn, maxTemp: maxT, minTemp: minT);
+  // Jetzt: Wettercode, bei trockenem Wetter mit kräftigen Böen „Wind“, bei Frost nach Niederschlag „Glätte“
+  var now = kindOf(code, temp);
+  if (gustNow >= 45 && (now == WeatherKind.clear || now == WeatherKind.cloudy || now == WeatherKind.heat)) now = WeatherKind.wind;
+  if (now == WeatherKind.clear || now == WeatherKind.cloudy) {
+    if (temp <= 0 && warn == WeatherKind.ice) now = WeatherKind.ice;
+  }
+  return Weather(temp: temp, now: now, warn: warn, maxTemp: maxT, minTemp: minT, gusts: gusts);
 }
 
 /// Aktuelles Wetter (null = unbekannt oder abgeschaltet).
@@ -140,7 +157,7 @@ class WeatherService {
       final lat = pos.latitude.toStringAsFixed(2), lng = pos.longitude.toStringAsFixed(2);
       final r = await http
           .get(Uri.parse('https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lng'
-              '&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation,weather_code&forecast_hours=12&timezone=auto'))
+              '&current=temperature_2m,weather_code,wind_gusts_10m&hourly=temperature_2m,precipitation,weather_code,wind_gusts_10m&forecast_hours=12&timezone=auto'))
           .timeout(const Duration(seconds: 15));
       if (r.statusCode != 200) return;
       final w = parseWeather(jsonDecode(r.body) as Map<String, dynamic>);
