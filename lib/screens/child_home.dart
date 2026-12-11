@@ -466,10 +466,10 @@ class _StatusHero extends StatelessWidget {
           right: -10,
           bottom: -8,
           child: scene == 'out'
-              ? CyclingStatusScene(kinds: (out.isNotEmpty ? out : [state.checkin!]).map((c) => c.activity).toSet().toList(), size: 140)
+              ? CyclingStatusScene(kinds: (out.isNotEmpty ? out : [state.checkin!]).map((c) => c.activity).toSet().toList(), size: 140, solid: true)
               : scene == 'home'
                   ? const SizedBox.shrink() // das Haus zeichnet die Landschaft
-                  : StatusScene(kind: scene, size: 140, sky: clearSky(w?.now)),
+                  : StatusScene(kind: scene, size: 140, sky: clearSky(w?.now), solid: true),
         ),
         Padding(
           // Unten ein Streifen für die Landschaft der Jahreszeit (nicht bei Alarm)

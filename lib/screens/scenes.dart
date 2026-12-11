@@ -14,7 +14,9 @@ class StatusScene extends StatefulWidget {
   final DateTime? now;
   /// false bei Regen, Nebel, Schnee: dann zeigt das Haus keine Sonne bzw. keinen Mond.
   final bool sky;
-  const StatusScene({super.key, required this.kind, this.size = 150, this.now, this.sky = true});
+  /// Kräftig und farbig statt weiß-durchsichtig (auf dem Banner der Jahreszeit).
+  final bool solid;
+  const StatusScene({super.key, required this.kind, this.size = 150, this.now, this.sky = true, this.solid = false});
 
   @override
   State<StatusScene> createState() => _StatusSceneState();
@@ -52,7 +54,7 @@ class _StatusSceneState extends State<StatusScene> with SingleTickerProviderStat
             child: CustomPaint(
               key: ValueKey(widget.kind),
               size: Size.square(widget.size),
-              painter: _ScenePainter(_c, widget.kind, night: hour < 6 || hour >= 20, sky: widget.sky),
+              painter: _ScenePainter(_c, widget.kind, night: hour < 6 || hour >= 20, sky: widget.sky, solid: widget.solid),
             ),
           ),
         ),
@@ -65,7 +67,8 @@ class _StatusSceneState extends State<StatusScene> with SingleTickerProviderStat
 class CyclingStatusScene extends StatefulWidget {
   final List<String> kinds;
   final double size;
-  const CyclingStatusScene({super.key, required this.kinds, this.size = 150});
+  final bool solid;
+  const CyclingStatusScene({super.key, required this.kinds, this.size = 150, this.solid = false});
 
   @override
   State<CyclingStatusScene> createState() => _CyclingStatusSceneState();
@@ -92,7 +95,7 @@ class _CyclingStatusSceneState extends State<CyclingStatusScene> {
   @override
   Widget build(BuildContext context) {
     final k = widget.kinds.isEmpty ? 'home' : widget.kinds[_i % widget.kinds.length];
-    return StatusScene(kind: k, size: widget.size);
+    return StatusScene(kind: k, size: widget.size, solid: widget.solid);
   }
 }
 
@@ -101,12 +104,15 @@ class _ScenePainter extends CustomPainter {
   final String kind;
   final bool night;
   final bool sky;
-  _ScenePainter(this.a, this.kind, {required this.night, this.sky = true}) : super(repaint: a);
+  final bool solid;
+  _ScenePainter(this.a, this.kind, {required this.night, this.sky = true, this.solid = false}) : super(repaint: a);
 
   static const _w = Colors.white;
-  Paint _fill(double o) => Paint()..color = _w.withValues(alpha: o);
-  Paint _line(double o, double w) => Paint()
-    ..color = _w.withValues(alpha: o)
+  /// Farbe: normal weiß mit Deckkraft o; im kräftigen Modus die angegebene Farbe (sonst Weiß) fast deckend.
+  Color _col(double o, Color? c) => solid ? (c ?? _w).withValues(alpha: math.min(1.0, o * 2.6)) : _w.withValues(alpha: o);
+  Paint _fill(double o, [Color? c]) => Paint()..color = _col(o, c);
+  Paint _line(double o, double w, [Color? c]) => Paint()
+    ..color = _col(o, c)
     ..style = PaintingStyle.stroke
     ..strokeWidth = w
     ..strokeCap = StrokeCap.round
@@ -209,8 +215,8 @@ class _ScenePainter extends CustomPainter {
 
   // Berge, Zickzack-Weg, Wanderer läuft hinauf, Fahne am Gipfel weht
   void _hike(Canvas c, double t) {
-    c.drawPath(Path()..moveTo(-4, 96)..lineTo(30, 44)..lineTo(52, 70)..lineTo(70, 30)..lineTo(108, 96)..close(), _fill(.14));
-    c.drawPath(Path()..moveTo(64, 42)..lineTo(70, 30)..lineTo(77, 43)..lineTo(72, 40)..lineTo(68, 44)..close(), _fill(.22));
+    c.drawPath(Path()..moveTo(-4, 96)..lineTo(30, 44)..lineTo(52, 70)..lineTo(70, 30)..lineTo(108, 96)..close(), _fill(.3, const Color(0xFF78909C)));
+    c.drawPath(Path()..moveTo(64, 42)..lineTo(70, 30)..lineTo(77, 43)..lineTo(72, 40)..lineTo(68, 44)..close(), _fill(.4, const Color(0xFFE53935)));
     final route = [const Offset(20, 92), const Offset(52, 84), const Offset(38, 74), const Offset(62, 62), const Offset(56, 50), const Offset(70, 32)];
     final path = Path()..moveTo(route.first.dx, route.first.dy);
     for (final o in route.skip(1)) {
@@ -218,34 +224,34 @@ class _ScenePainter extends CustomPainter {
     }
     final metric = path.computeMetrics().first;
     for (double d = 0; d < metric.length; d += 6) {
-      c.drawPath(metric.extractPath(d, d + 3), _line(.3, 1.6));
+      c.drawPath(metric.extractPath(d, d + 3), _line(.35, 1.6, const Color(0xFF8D6E63)));
     }
     final at = metric.getTangentForOffset(metric.length * (t % 1))!.position;
-    c.drawCircle(at, 5.5, _fill(.18));
-    c.drawCircle(at, 3, _fill(.55));
-    c.drawLine(const Offset(70, 30), const Offset(70, 12), _line(.4, 1.6));
+    c.drawCircle(at, 5.5, _fill(.18, const Color(0xFFFFB300)));
+    c.drawCircle(at, 3, _fill(.55, const Color(0xFFFF6F00)));
+    c.drawLine(const Offset(70, 30), const Offset(70, 12), _line(.4, 1.6, const Color(0xFF37474F)));
     final f = 2.5 * _wave(t, 4);
-    c.drawPath(Path()..moveTo(70, 12)..quadraticBezierTo(76, 13 + f, 83, 14)..lineTo(83, 21)..quadraticBezierTo(76, 20 - f, 70, 20)..close(), _fill(.4));
+    c.drawPath(Path()..moveTo(70, 12)..quadraticBezierTo(76, 13 + f, 83, 14)..lineTo(83, 21)..quadraticBezierTo(76, 20 - f, 70, 20)..close(), _fill(.4, const Color(0xFFE53935)));
   }
 
   // Fahrrad mit drehenden Rädern, vorbeiziehende Straßenstriche, leichtes Wippen
   void _bike(Canvas c, double t) {
     for (var i = 0; i < 4; i++) {
       final x = 110 - ((t * 4 + i / 4) % 1) * 130;
-      c.drawLine(Offset(x, 90), Offset(x + 14, 90), _line(.25, 2.4));
+      c.drawLine(Offset(x, 90), Offset(x + 14, 90), _line(.25, 2.4, const Color(0xFFECEFF1)));
     }
     final bob = 1.2 * _wave(t, 8);
     c.save();
     c.translate(0, bob);
     const back = Offset(30, 70), front = Offset(74, 70);
     for (final w in [back, front]) {
-      c.drawCircle(w, 15, _line(.4, 2.6));
+      c.drawCircle(w, 15, _line(.4, 2.8, const Color(0xFF37474F)));
       c.save();
       c.translate(w.dx, w.dy);
       c.rotate(t * 2 * math.pi * 6);
       for (var i = 0; i < 3; i++) {
         c.rotate(math.pi / 3);
-        c.drawLine(const Offset(-14, 0), const Offset(14, 0), _line(.22, 1.2));
+        c.drawLine(const Offset(-14, 0), const Offset(14, 0), _line(.22, 1.2, const Color(0xFF90A4AE)));
       }
       c.restore();
     }
@@ -262,7 +268,7 @@ class _ScenePainter extends CustomPainter {
       ..moveTo(front.dx, front.dy)
       ..lineTo(64, 42)
       ..lineTo(70, 40);
-    c.drawPath(frame, _line(.45, 2.6));
+    c.drawPath(frame, _line(.45, 3, const Color(0xFFE53935)));
     c.restore();
   }
 
@@ -278,8 +284,8 @@ class _ScenePainter extends CustomPainter {
       c.save();
       c.translate(x, y);
       c.rotate(-.65);
-      c.drawOval(const Rect.fromLTWH(-4, -7, 8, 11), _fill(o));
-      c.drawOval(const Rect.fromLTWH(-3, 5, 6, 5), _fill(o));
+      c.drawOval(const Rect.fromLTWH(-4, -7, 8, 11), _fill(o, const Color(0xFF5D4037)));
+      c.drawOval(const Rect.fromLTWH(-3, 5, 6, 5), _fill(o, const Color(0xFF5D4037)));
       c.restore();
     }
   }
@@ -288,14 +294,14 @@ class _ScenePainter extends CustomPainter {
   void _plane(Canvas c, double t) {
     for (final (y, sp, w) in [(30.0, 1.0, 22.0), (66.0, 2.0, 16.0)]) {
       final x = 110 - ((t * sp + y / 100) % 1) * 140;
-      c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, y, w, w * .36), Radius.circular(w)), _fill(.15));
+      c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, y, w, w * .36), Radius.circular(w)), _fill(.3));
     }
     final arc = Path()..moveTo(6, 90)..quadraticBezierTo(40, 10, 96, 22);
     final m = arc.computeMetrics().first;
     final p = (t * 1.5) % 1;
     final now = m.length * p;
     for (double d = 0; d < now; d += 7) {
-      c.drawPath(m.extractPath(d, math.min(d + 3.5, now)), _line(.3, 1.6));
+      c.drawPath(m.extractPath(d, math.min(d + 3.5, now)), _line(.3, 1.6, const Color(0xFFECEFF1)));
     }
     final tan = m.getTangentForOffset(now)!;
     c.save();
@@ -320,27 +326,28 @@ class _ScenePainter extends CustomPainter {
       ..lineTo(-4, 11)
       ..lineTo(-1, 11)
       ..lineTo(5, 1.5);
-    c.drawPath(plane, _fill(.5));
+    c.drawPath(plane, _fill(.5, const Color(0xFFFAFAFA)));
+    if (solid) c.drawPath(plane, _line(.5, .8, const Color(0xFF1565C0)));
     c.restore();
   }
 
   // Blumen, die sich im Wind wiegen, Schmetterling
   void _garden(Canvas c, double t) {
-    c.drawRect(const Rect.fromLTWH(0, 88, 100, 12), _fill(.12));
+    c.drawRect(const Rect.fromLTWH(0, 88, 100, 12), _fill(.12, const Color(0xFF66BB6A)));
     for (final (x, h, ph) in [(28.0, 40.0, 0.0), (52.0, 54.0, .3), (76.0, 34.0, .6)]) {
       final sway = 5 * _wave(t, 1, ph);
       final top = Offset(x + sway, 88 - h);
-      c.drawPath(Path()..moveTo(x, 88)..quadraticBezierTo(x, 88 - h / 2, top.dx, top.dy), _line(.35, 2.2));
+      c.drawPath(Path()..moveTo(x, 88)..quadraticBezierTo(x, 88 - h / 2, top.dx, top.dy), _line(.35, 2.2, const Color(0xFF43A047)));
       for (var i = 0; i < 5; i++) {
         final ang = i * 2 * math.pi / 5 + t * .6;
-        c.drawCircle(top + Offset(math.cos(ang), math.sin(ang)) * 5.5, 4.2, _fill(.3));
+        c.drawCircle(top + Offset(math.cos(ang), math.sin(ang)) * 5.5, 4.2, _fill(.3, const [Color(0xFFFF6F91), Color(0xFFFFC75F), Color(0xFFBA68C8)][(x ~/ 24) % 3]));
       }
-      c.drawCircle(top, 3.5, _fill(.55));
+      c.drawCircle(top, 3.5, _fill(.55, const Color(0xFFFFEB3B)));
     }
     final bx = 50 + 34 * math.sin(t * 2 * math.pi), by = 22 + 8 * math.sin(t * 4 * math.pi);
     final flap = 2 + 3 * (.5 + .5 * _wave(t, 10));
-    c.drawOval(Rect.fromCenter(center: Offset(bx - 3, by), width: 5, height: flap * 2), _fill(.45));
-    c.drawOval(Rect.fromCenter(center: Offset(bx + 3, by), width: 5, height: flap * 2), _fill(.45));
+    c.drawOval(Rect.fromCenter(center: Offset(bx - 3, by), width: 5, height: flap * 2), _fill(.45, const Color(0xFFFFA726)));
+    c.drawOval(Rect.fromCenter(center: Offset(bx + 3, by), width: 5, height: flap * 2), _fill(.45, const Color(0xFFFFA726)));
   }
 
   // Einkaufswagen rollt hin und her, Sackerl hüpft
@@ -357,13 +364,13 @@ class _ScenePainter extends CustomPainter {
       ..lineTo(84, 48)
       ..lineTo(78, 66)
       ..lineTo(30, 66);
-    c.drawPath(cart, _line(.45, 3));
+    c.drawPath(cart, _line(.45, 3, const Color(0xFF37474F)));
     for (final w in [const Offset(38, 82), const Offset(72, 82)]) {
-      c.drawCircle(w, 5, _line(.45, 2.6));
+      c.drawCircle(w, 5, _line(.45, 2.6, const Color(0xFF37474F)));
     }
     final hop = (_wave(t, 4).abs()) * 6;
-    c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(44, 30 - hop, 22, 18), const Radius.circular(3)), _fill(.3));
-    c.drawArc(Rect.fromLTWH(49, 24 - hop, 12, 12), math.pi, math.pi, false, _line(.35, 2));
+    c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(44, 30 - hop, 22, 18), const Radius.circular(3)), _fill(.3, const Color(0xFFFFB74D)));
+    c.drawArc(Rect.fromLTWH(49, 24 - hop, 12, 12), math.pi, math.pi, false, _line(.35, 2, const Color(0xFF8D6E63)));
     c.restore();
   }
 
@@ -384,7 +391,7 @@ class _ScenePainter extends CustomPainter {
       ..close()
       ..addOval(Rect.fromCircle(center: const Offset(0, -10), radius: 6));
     pin.fillType = PathFillType.evenOdd;
-    c.drawPath(pin, _fill(.35));
+    c.drawPath(pin, _fill(.35, const Color(0xFFE53935)));
     c.restore();
   }
 
