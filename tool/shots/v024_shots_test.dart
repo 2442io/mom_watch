@@ -3,7 +3,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mom_watch/screens/history_screen.dart';
-import 'package:mom_watch/screens/scenes.dart';
 import 'package:mom_watch/screens/season.dart';
 import 'package:mom_watch/screens/traveler_home.dart';
 import 'package:mom_watch/services/api.dart';
@@ -76,7 +75,6 @@ Widget card(Season s, String scene, {WeatherKind? w, String label = ''}) => Cont
         seasonOverride = s;
         return Stack(children: [
           Positioned.fill(child: SeasonLayer(weather: w, now: DateTime(2026, 1, 1, 12), house: scene == 'home')),
-          if (scene != 'home') Positioned(right: -8, bottom: -8, child: StatusScene(kind: scene, size: 130, now: DateTime(2026, 1, 1, 12), sky: clearSky(w), solid: true)),
           Padding(
             padding: const EdgeInsets.all(18),
             child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
@@ -100,6 +98,10 @@ void main() {
       'hourly': {'temperature_2m': [0.4, -1.0, -2.0], 'precipitation': [0, .6, .4], 'weather_code': [3, 66, 71]},
     });
     await base.shot(t, 'v024-1-uebersicht-advent-glaette', base.HomeShellForShots());
+
+    Api.mock = (m, p, b) async => p == '/state' ? base.state(busy: true, mine: false) : base.mock(m, p, b);
+    await base.shot(t, 'v024-10-unterwegs-advent', base.HomeShellForShots());
+    Api.mock = mock;
 
     await base.shot(t, 'v024-2-update-fenster', Builder(builder: (c) {
       WidgetsBinding.instance.addPostFrameCallback((_) => showModalBottomSheet<bool>(

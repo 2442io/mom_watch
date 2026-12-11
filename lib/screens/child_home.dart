@@ -462,15 +462,8 @@ class _StatusHero extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: Stack(children: [
         if (scene != 'alarm') Positioned.fill(child: SeasonLayer(weather: w?.now, house: scene == 'home')),
-        Positioned(
-          right: -10,
-          bottom: -8,
-          child: scene == 'out'
-              ? CyclingStatusScene(kinds: (out.isNotEmpty ? out : [state.checkin!]).map((c) => c.activity).toSet().toList(), size: 140, solid: true)
-              : scene == 'home'
-                  ? const SizedBox.shrink() // das Haus zeichnet die Landschaft
-                  : StatusScene(kind: scene, size: 140, sky: clearSky(w?.now), solid: true),
-        ),
+        // Bei Alarm die Glocke; sonst zeigt die Landschaft der Jahreszeit das Bild (Haus zu Hause, kein Aktivitäts-Symbol)
+        if (scene == 'alarm') const Positioned(right: -10, bottom: -8, child: StatusScene(kind: 'alarm', size: 140)),
         Padding(
           // Unten ein Streifen für die Landschaft der Jahreszeit (nicht bei Alarm)
           padding: EdgeInsets.fromLTRB(22, scene == 'alarm' ? 20 : 30, 64, scene == 'alarm' ? 22 : 66),
