@@ -160,16 +160,16 @@ class _SeasonPainter extends CustomPainter {
     }
     switch (season) {
       case Season.spring:
-        _birds(c, s, t);
+        if (!_wet && !_snowy) _birds(c, s, t);
         _hills(c, s, const Color(0xFFB8F2C8), .35, .78);
         _tulips(c, s, t);
         _hills(c, s, const Color(0xFFDFFFE6), .25, .88, phase: 1.3);
       case Season.summer:
-        _birds(c, s, t);
+        if (!_wet && !_snowy) _birds(c, s, t);
         _hills(c, s, const Color(0xFFFFF3B0), .3, .80);
         _roundTree(c, Offset(s.width * .30, s.height - 30), 34, const Color(0xFFB9F6CA), t);
         _hills(c, s, const Color(0xFFFFFFFF), .18, .9, phase: 1.3);
-        _butterfly(c, s, t);
+        if (!_wet && !_snowy) _butterfly(c, s, t);
       case Season.autumn:
         _hills(c, s, const Color(0xFFFFD08A), .3, .80);
         _roundTree(c, Offset(s.width * .30, s.height - 28), 34, const Color(0xFFFFB74D), t);
