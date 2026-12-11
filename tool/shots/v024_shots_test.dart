@@ -75,8 +75,8 @@ Widget card(Season s, String scene, {WeatherKind? w, String label = ''}) => Cont
       child: Builder(builder: (_) {
         seasonOverride = s;
         return Stack(children: [
-          Positioned.fill(child: SeasonLayer(weather: w, now: DateTime(2026, 1, 1, 12), sky: scene != 'home')),
-          Positioned(right: -8, bottom: -8, child: StatusScene(kind: scene, size: 130, now: DateTime(2026, 1, 1, 12), sky: clearSky(w))),
+          Positioned.fill(child: SeasonLayer(weather: w, now: DateTime(2026, 1, 1, 12), house: scene == 'home')),
+          if (scene != 'home') Positioned(right: -8, bottom: -8, child: StatusScene(kind: scene, size: 130, now: DateTime(2026, 1, 1, 12), sky: clearSky(w))),
           Padding(
             padding: const EdgeInsets.all(18),
             child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),

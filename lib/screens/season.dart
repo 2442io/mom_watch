@@ -87,7 +87,9 @@ class SeasonLayer extends StatefulWidget {
   final WeatherKind? weather;
   /// false, wenn das Bild rechts schon Sonne oder Mond zeigt (Szene „zu Hause“).
   final bool sky;
-  const SeasonLayer({super.key, this.now, this.weather, this.sky = true});
+  /// Haus rechts als fester Teil der Landschaft (Szene „zu Hause“).
+  final bool house;
+  const SeasonLayer({super.key, this.now, this.weather, this.sky = true, this.house = false});
 
   @override
   State<SeasonLayer> createState() => _SeasonLayerState();
@@ -120,7 +122,7 @@ class _SeasonLayerState extends State<SeasonLayer> with SingleTickerProviderStat
       child: ExcludeSemantics(
         child: RepaintBoundary(
           child: CustomPaint(
-            painter: _SeasonPainter(_c, currentSeason(now), widget.weather, night: now.hour < 6 || now.hour >= 19, sky: widget.sky),
+            painter: _SeasonPainter(_c, currentSeason(now), widget.weather, night: now.hour < 6 || now.hour >= 19, sky: widget.sky, house: widget.house),
             size: Size.infinite,
           ),
         ),
@@ -135,7 +137,8 @@ class _SeasonPainter extends CustomPainter {
   final WeatherKind? weather;
   final bool night;
   final bool sky;
-  _SeasonPainter(this.a, this.season, this.weather, {required this.night, this.sky = true}) : super(repaint: a);
+  final bool house;
+  _SeasonPainter(this.a, this.season, this.weather, {required this.night, this.sky = true, this.house = false}) : super(repaint: a);
 
   static final _rnd = math.Random(7);
   static final _seeds = List.generate(40, (_) => (_rnd.nextDouble(), _rnd.nextDouble(), _rnd.nextDouble()));
@@ -170,6 +173,7 @@ class _SeasonPainter extends CustomPainter {
     _sky(c, s, t);
     // 2) Motiv der Jahreszeit bzw. des Festes, bleibt bei jedem Wetter
     _motif(c, s, t);
+    if (house) _house(c, s, t);
     // 3) Wetter im Vordergrund, sonst Teilchen der Jahreszeit
     switch (weather) {
       case WeatherKind.storm:
@@ -288,6 +292,57 @@ class _SeasonPainter extends CustomPainter {
         _bunny(c, s, t);
         if (_wet) _umbrella(c, Offset(s.width * .05 + s.width * .45 * ((t * 1.5) % 1) + 6, s.height - 62), t, small: true);
         _hills(c, s, g ?? _w, .25, .92, phase: 1.3);
+    }
+  }
+
+  // Haus: Wände, Dach, Kamin mit Rauch, Fenster mit warmem Licht (abends/dunkel), Schnee am Dach im Winter
+  void _house(Canvas c, Size s, double t) {
+    final w = 74.0, h = 46.0;
+    final base = Offset(s.width - 18 - w / 2, s.height - 8);
+    final left = base.dx - w / 2, top = base.dy - h;
+    final dark = night || season == Season.newYear || season == Season.christmas || season == Season.winter;
+    const wall = Color(0xFFFFF3E0), roof = Color(0xFFC62828), wood = Color(0xFF6D4C41);
+    // Kamin und Rauch
+    c.drawRect(Rect.fromLTWH(left + w * .66, top - 30, 10, 22), _fill(1, const Color(0xFF8D6E63)));
+    for (var i = 0; i < 4; i++) {
+      final p = (t * 4 + i / 4) % 1;
+      final drift = weather == WeatherKind.wind ? 30.0 : 8.0;
+      c.drawCircle(Offset(left + w * .66 + 5 + p * drift + 3 * _wave(p, 1), top - 32 - p * 26), 3 + p * 5, _fill(.4 * (1 - p)));
+    }
+    // Wände
+    c.drawRect(Rect.fromLTWH(left, top, w, h), _fill(1, wall));
+    // Dach
+    final r = Path()..moveTo(left - 8, top + 2)..lineTo(base.dx, top - 30)..lineTo(left + w + 8, top + 2)..close();
+    c.drawPath(r, _fill(1, roof));
+    if (_snowGround) {
+      final snow = Path()
+        ..moveTo(left - 8, top + 2)
+        ..lineTo(base.dx, top - 30)
+        ..lineTo(left + w + 8, top + 2)
+        ..lineTo(left + w + 2, top - 2)
+        ..quadraticBezierTo(base.dx + 10, top - 16, base.dx, top - 22)
+        ..quadraticBezierTo(base.dx - 10, top - 14, left - 2, top - 2)
+        ..close();
+      c.drawPath(snow, _fill(1));
+    }
+    // Fenster und Tür
+    final glow = dark ? .75 + .25 * (.5 + .5 * _wave(t, 2)) : 0.0;
+    final glass = dark ? Color.lerp(const Color(0xFFFFE082), const Color(0xFFFFB74D), .3 * glow)! : const Color(0xFF90CAF9);
+    for (final x in [left + 8, left + w - 24]) {
+      final win = Rect.fromLTWH(x, top + 10, 16, 14);
+      if (dark) c.drawCircle(win.center, 14, _fill(.25 * glow, const Color(0xFFFFE082)));
+      c.drawRect(win, _fill(1, glass));
+      c.drawLine(Offset(win.center.dx, win.top), Offset(win.center.dx, win.bottom), _line(1, 1.4, wood));
+      c.drawLine(Offset(win.left, win.center.dy), Offset(win.right, win.center.dy), _line(1, 1.4, wood));
+      c.drawRect(win, _line(1, 1.6, wood));
+    }
+    final door = RRect.fromRectAndCorners(Rect.fromLTWH(base.dx - 7, base.dy - 22, 14, 22), topLeft: const Radius.circular(7), topRight: const Radius.circular(7));
+    c.drawRRect(door, _fill(1, wood));
+    c.drawCircle(Offset(base.dx + 3, base.dy - 10), 1.3, _fill(1, const Color(0xFFFFD54F)));
+    // Advent: Kranz an der Tür
+    if (season == Season.christmas) {
+      c.drawCircle(Offset(base.dx, base.dy - 15), 4.5, _line(1, 2.4, const Color(0xFF2E7D32)));
+      c.drawCircle(Offset(base.dx, base.dy - 11), 1.4, _fill(1, const Color(0xFFE53935)));
     }
   }
 
