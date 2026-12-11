@@ -6,6 +6,9 @@ import 'palette.dart';
 import 'package:intl/intl.dart';
 
 import '../services/api.dart';
+import '../services/updater.dart';
+import '../services/weather.dart';
+import 'weather_card.dart';
 import '../services/location_service.dart';
 import 'trip_new_screen.dart' show pickDuration;
 import '../services/models.dart';
@@ -60,6 +63,7 @@ class _TravelerHomeState extends State<TravelerHome> with WidgetsBindingObserver
   }
 
   Future<void> _refresh() async {
+    WeatherService.refresh();
     try {
       _apply(await api.state());
       initPush();
@@ -138,6 +142,8 @@ class _TravelerHomeState extends State<TravelerHome> with WidgetsBindingObserver
                     : const CircularProgressIndicator())
             : Column(children: [
                 const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: OfflineBanner(big: true)),
+                Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: UpdateBanner(update: s.update)),
+                const Padding(padding: EdgeInsets.fromLTRB(16, 6, 16, 0), child: WeatherCard(big: true)),
                 if (_error != null && Outbox.online.value)
                   Container(
                     width: double.infinity,

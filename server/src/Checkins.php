@@ -77,6 +77,55 @@ final class Checkins
         return self::visible("status = 'done'", $for, max(1, min(100, $limit)));
     }
 
+    public const HISTORY_GROUPS = ['week' => 4, 'month' => 3, 'year' => 1];   // Zeiträume pro Seite
+
+    /**
+     * Verlauf nach Woche, Monat oder Jahr, seitenweise (Seite 0 = aktueller Zeitraum).
+     * Zurück: ['group', 'page', 'periods' => [['from', 'to', 'count', 'sos', 'cancel', 'items' => [...]]], 'more' => bool]
+     */
+    public static function history(array $for, string $group = 'week', int $page = 0): array
+    {
+        if (!isset(self::HISTORY_GROUPS[$group])) $group = 'week';
+        $per = self::HISTORY_GROUPS[$group];
+        $page = max(0, min(500, $page));
+        $now = new \DateTimeImmutable('now');
+        $base = match ($group) {
+            'week' => $now->modify('monday this week')->setTime(0, 0),
+            'month' => $now->modify('first day of this month')->setTime(0, 0),
+            default => $now->setDate((int) $now->format('Y'), 1, 1)->setTime(0, 0),
+        };
+        $step = ['week' => '1 week', 'month' => '1 month', 'year' => '1 year'][$group];
+        $start = $base;
+        for ($i = 0; $i < $page * $per; $i++) $start = $start->modify("-$step");
+        $periods = [];
+        $from = $start;
+        for ($i = 0; $i < $per; $i++) {
+            $to = $from->modify("+$step");
+            $items = self::visibleBetween($for, $from->getTimestamp(), $to->getTimestamp(), 200);
+            $periods[] = [
+                'from' => $from->getTimestamp(), 'to' => $to->getTimestamp(), 'count' => count($items),
+                'sos' => count(array_filter($items, static fn($c) => !empty($c['sos_reason']))),
+                'cancel' => count(array_filter($items, static fn($c) => ($c['end_kind'] ?? '') === 'cancel')),
+                'items' => $items,
+            ];
+            $from = $from->modify("-$step");
+        }
+        $oldest = $from->modify("+$step")->getTimestamp();
+        $more = (bool) Db::value("SELECT 1 FROM {checkins} c LEFT JOIN {checkin_networks} cn ON cn.checkin_id = c.id
+            LEFT JOIN {network_members} nm ON nm.network_id = cn.network_id
+            WHERE c.status = 'done' AND c.started_at < ? AND (c.member_id = ? OR nm.member_id = ?) LIMIT 1", [$oldest, $for['id'], $for['id']]);
+        return ['group' => $group, 'page' => $page, 'periods' => $periods, 'more' => $more];
+    }
+
+    private static function visibleBetween(array $for, int $from, int $to, int $limit): array
+    {
+        $ids = Db::all("SELECT DISTINCT c.id, c.started_at FROM {checkins} c LEFT JOIN {checkin_networks} cn ON cn.checkin_id = c.id
+            LEFT JOIN {network_members} nm ON nm.network_id = cn.network_id
+            WHERE c.status = 'done' AND c.started_at >= ? AND c.started_at < ? AND (c.member_id = ? OR nm.member_id = ?)
+            ORDER BY c.started_at DESC LIMIT $limit", [$from, $to, $for['id'], $for['id']]);
+        return array_map(static fn($r) => self::load($r['id']), $ids);
+    }
+
     private static function visible(string $where, ?array $for, int $limit): array
     {
         if ($for === null) {

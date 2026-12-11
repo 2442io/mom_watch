@@ -22,6 +22,10 @@ import '../services/outbox.dart';
 import '../services/fall_detector.dart';
 import 'help_screen.dart';
 import 'stats_screen.dart';
+import 'history_screen.dart';
+import 'season.dart';
+import 'weather_card.dart';
+import '../services/weather.dart';
 import '../services/updater.dart';
 import '../services/notification_service.dart';
 import '../services/i18n.dart';
@@ -97,6 +101,7 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
   }
 
   Future<void> _refresh() async {
+    WeatherService.refresh();
     try {
       final s = await api.state();
       initPush();
@@ -276,6 +281,7 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
                     ])),
                   UpdateBanner(update: s.update),
                   FadeSlideIn(index: i++, child: _StatusHero(state: s)),
+                  const WeatherCard(),
                   if (!s.push)
                     SoftCard(
                       child: Row(children: [
@@ -329,18 +335,24 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
                   ],
                   if (s.recent.isNotEmpty) ...[
                     SectionTitle(tr('Verlauf'),
-                        trailing: TextButton(
-                          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StatsScreen())),
-                          child: Text(tr('Statistik')),
-                        )),
+                        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                          TextButton(
+                            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StatsScreen())),
+                            child: Text(tr('Statistik')),
+                          ),
+                          TextButton(
+                            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HistoryScreen())),
+                            child: Text(tr('Alle')),
+                          ),
+                        ])),
                     FadeSlideIn(
                       index: i++,
                       child: SoftCard(
                         padding: const EdgeInsets.symmetric(vertical: 6),
                         child: Column(children: [
-                          for (final (k, c) in s.recent.indexed) ...[
+                          for (final (k, c) in s.recent.take(5).indexed) ...[
                             if (k > 0) const Divider(indent: 72, endIndent: 18),
-                            _HistoryTile(checkin: c),
+                            HistoryTile(checkin: c),
                           ],
                         ]),
                       ),
@@ -368,8 +380,11 @@ class _Header extends StatelessWidget {
       child: Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(DateFormat('EEEE, d. MMMM', I18n.locale).format(DateTime.now()),
-                style: TextStyle(color: Pal.of(context).muted, fontWeight: FontWeight.w600, fontSize: 14)),
+            Row(children: [
+              Text(DateFormat('EEEE, d. MMMM', I18n.locale).format(DateTime.now()),
+                  style: TextStyle(color: Pal.of(context).muted, fontWeight: FontWeight.w600, fontSize: 14)),
+              const WeatherChip(),
+            ]),
             const SizedBox(height: 2),
             Text(first.isEmpty ? 'Mom Watch' : '$hello, $first',
                 style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: -1, height: 1.15)),
@@ -441,6 +456,13 @@ class _StatusHero extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(children: [
+        if (scene != 'alarm')
+          Positioned.fill(
+            child: ValueListenableBuilder<Weather?>(
+              valueListenable: weatherNow,
+              builder: (_, w, __) => SeasonLayer(weather: w?.now),
+            ),
+          ),
         Positioned(
           right: -10,
           bottom: -8,
@@ -903,38 +925,6 @@ class _MyTripCardState extends State<_MyTripCard> {
           Expanded(child: OutlinedButton.icon(icon: const Icon(Icons.close_rounded), label: Text(tr('Abbrechen')), onPressed: widget.onCancel)),
         ]),
       ]),
-    );
-  }
-}
-
-class _HistoryTile extends StatelessWidget {
-  final Checkin checkin;
-  const _HistoryTile({required this.checkin});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = checkin;
-    final p = Pal.of(context);
-    final a = c.act;
-    final d = DateFormat('E d.M.', I18n.locale);
-    final t = DateFormat.Hm(I18n.locale);
-    final bad = c.sosReason != null;
-    return ListTile(
-      leading: Container(
-        width: 42,
-        height: 42,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(color: bad ? p.dangerSoft : p.okSoft, borderRadius: BorderRadius.circular(14)),
-        child: Text(a.emoji, style: const TextStyle(fontSize: 20)),
-      ),
-      title: Text('${c.traveler} · ${c.title.isNotEmpty ? c.title : a.label}', maxLines: 1, overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.w600)),
-      subtitle: Text('${d.format(c.startedAt)}, ${t.format(c.startedAt)}'
-          '${c.endedAt != null ? '–${t.format(c.endedAt!)}' : ''}'
-          '${bad ? ' · SOS' : ''}'
-          '${c.endKind == 'cancel' ? tr(' · abgebrochen') : ''}', style: TextStyle(color: p.muted, fontSize: 13.5)),
-      trailing: Icon(c.endKind == 'cancel' ? Icons.cancel_outlined : (bad ? Icons.warning_amber_rounded : Icons.check_circle_rounded),
-          color: c.endKind == 'cancel' ? p.muted : (bad ? p.danger : p.ok), size: 22),
     );
   }
 }

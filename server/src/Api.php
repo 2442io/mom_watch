@@ -91,6 +91,13 @@ final class Api
                 'reaction_choices' => Chat::REACTIONS]);
             return;
         }
+        if ($method === 'GET' && $path === '/history') {
+            $h = Checkins::history($me, (string) ($_GET['group'] ?? 'week'), (int) ($_GET['page'] ?? 0));
+            foreach ($h['periods'] as &$p) $p['items'] = array_map([self::class, 'checkin'], $p['items']);
+            unset($p);
+            View::json($h);
+            return;
+        }
         if ($method === 'GET' && $path === '/stats') {
             View::json(Stats::compute($me, (int) ($_GET['days'] ?? 30), isset($_GET['network']) && $_GET['network'] !== '' ? (string) $_GET['network'] : null));
             return;

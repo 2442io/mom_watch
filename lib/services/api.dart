@@ -549,6 +549,10 @@ class Api {
     throw ApiException(tr('Die Datei konnte nicht geladen werden.'), 0);
   }
 
+  /// Verlauf nach Woche/Monat/Jahr, Seite 0 = aktueller Zeitraum.
+  Future<HistoryPage> history({String group = 'week', int page = 0}) async =>
+      HistoryPage.fromJson(await _call('GET', '/history?group=$group&page=$page'));
+
   Future<Map<String, dynamic>> stats({int days = 30, String? network}) async =>
       _call('GET', '/stats?days=$days${network != null ? '&network=$network' : ''}');
 

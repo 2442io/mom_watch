@@ -4,6 +4,12 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.24.0
+- Neu: **Update-Hinweis.** Gibt es eine neue App-Version, fragt die App einmal mit einem Fenster „Neue Version verfügbar · Jetzt installieren / Später“ (nach „Später“ erst in 3 Tagen wieder). Im Hintergrund kommt einmal pro Version eine Meldung „Neue Version von Mom Watch“, Antippen installiert. Dazu ein Punkt am Reiter „Einstellungen“ und das Banner oben, jetzt auch bei Mama (bei ihr ohne Fenster und ohne Meldung, nur das Banner).
+- Neu: **Verlauf nach Woche, Monat oder Jahr.** Übersicht › Verlauf › „Alle“: Touren pro Zeitraum mit Zusammenfassung (Touren, SOS, abgebrochen), ältere Zeiträume werden beim Scrollen nachgeladen („Ältere laden“). Auf der Übersicht stehen nur noch die letzten 5.
+- Neu: **Saisonales Design.** Die Statuskarte zeigt je nach Zeit Blütenblätter (Frühling), Funkeln (Sommer), fallende Blätter (Herbst), Schnee (Winter), Lichterkette (Advent bis Stefanitag), Feuerwerk (31.12.–2.1.) und Ostereier (Gründonnerstag bis Ostermontag). Bei Alarm bleibt sie ruhig.
+- Neu: **Wetter-Hinweis** auf der Übersicht und bei Mama: „Regen möglich. Schirm mitnehmen.“, Starkregen, Schnee, Glättegefahr, Gewitter, Hitze. Temperatur neben dem Datum, echter Regen oder Schnee auch in der Animation. Quelle Open-Meteo (kostenlos), nur mit Standort-Erlaubnis, Ort auf etwa 1 km gerundet. Abschaltbar unter Einstellungen › Wetter-Hinweise.
+
 ## 0.23.0
 - Behoben: **Banner „Alle sind zu Hause“, obwohl du unterwegs bist.** Die eigene Meldung zählt jetzt mit: „Du bist unterwegs · sonst ist niemand aus … unterwegs“ bzw. „Du und Brigitte seid unterwegs“.
 - Behoben: **Reihenfolge auf der Übersicht.** Was als Nächstes etwas von dir braucht, steht oben: Alarme und fälliger Check-in zuerst, dann nach Frist (eigene Tour, Touren der anderen, täglicher Check-in nach seinem nächsten Termin).

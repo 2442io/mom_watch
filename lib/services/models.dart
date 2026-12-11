@@ -625,3 +625,39 @@ class AppState {
     );
   }
 }
+
+/// Verlauf: ein Zeitraum (Woche, Monat oder Jahr) mit seinen Touren.
+class HistoryPeriod {
+  final DateTime from;
+  final DateTime to;
+  final int count;
+  final int sos;
+  final int cancel;
+  final List<Checkin> items;
+  HistoryPeriod(this.from, this.to, this.count, this.sos, this.cancel, this.items);
+
+  factory HistoryPeriod.fromJson(Map<String, dynamic> j) => HistoryPeriod(
+        DateTime.fromMillisecondsSinceEpoch((j['from'] as num).toInt() * 1000),
+        DateTime.fromMillisecondsSinceEpoch((j['to'] as num).toInt() * 1000),
+        (j['count'] as num?)?.toInt() ?? 0,
+        (j['sos'] as num?)?.toInt() ?? 0,
+        (j['cancel'] as num?)?.toInt() ?? 0,
+        [for (final c in (j['items'] as List? ?? [])) Checkin.fromJson(Map<String, dynamic>.from(c as Map))],
+      );
+}
+
+/// Eine Seite Verlauf vom Server.
+class HistoryPage {
+  final String group;
+  final int page;
+  final List<HistoryPeriod> periods;
+  final bool more;
+  HistoryPage(this.group, this.page, this.periods, this.more);
+
+  factory HistoryPage.fromJson(Map<String, dynamic> j) => HistoryPage(
+        j['group'] as String? ?? 'week',
+        (j['page'] as num?)?.toInt() ?? 0,
+        [for (final p in (j['periods'] as List? ?? [])) HistoryPeriod.fromJson(Map<String, dynamic>.from(p as Map))],
+        j['more'] == true,
+      );
+}
