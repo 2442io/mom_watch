@@ -65,18 +65,18 @@ Future<Map<String, dynamic>> mock(String m, String path, Map<String, dynamic>? b
 }
 
 Widget card(Season s, String scene, {WeatherKind? w, String label = ''}) => Container(
-      height: 130,
-      margin: const EdgeInsets.only(bottom: 10),
+      height: 170,
+      margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [Color(0xFF16805F), Color(0xFF0E9F8E)]),
-        borderRadius: BorderRadius.circular(24),
+        gradient: seasonGradient(s, w),
+        borderRadius: BorderRadius.circular(26),
       ),
       clipBehavior: Clip.antiAlias,
       child: Builder(builder: (_) {
         seasonOverride = s;
         return Stack(children: [
-          Positioned.fill(child: SeasonLayer(weather: w)),
-          Positioned(right: -6, bottom: -6, child: StatusScene(kind: scene, size: 120, now: DateTime(2026, 1, 1, 12))),
+          Positioned.fill(child: SeasonLayer(weather: w, now: DateTime(2026, 1, 1, 12), sky: scene != 'home')),
+          Positioned(right: -8, bottom: -8, child: StatusScene(kind: scene, size: 130, now: DateTime(2026, 1, 1, 12))),
           Padding(
             padding: const EdgeInsets.all(18),
             child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
@@ -118,18 +118,25 @@ void main() {
           card(Season.summer, 'rad', label: 'Sommer'),
           card(Season.autumn, 'spazieren', label: 'Herbst'),
           card(Season.winter, 'home', label: 'Winter'),
-          card(Season.christmas, 'home', label: 'Weihnachten'),
-          card(Season.newYear, 'home', label: 'Neujahr'),
         ]),
       ),
     ));
-    await base.shot(t, 'v024-6-feste-wetter', Scaffold(
+    await base.shot(t, 'v024-6-feste', Scaffold(
       body: SafeArea(
         child: ListView(padding: const EdgeInsets.all(14), children: [
+          card(Season.christmas, 'home', label: 'Weihnachten'),
+          card(Season.newYear, 'home', label: 'Neujahr'),
           card(Season.easter, 'garten', label: 'Ostern'),
+        ]),
+      ),
+    ));
+    await base.shot(t, 'v024-8-wetter', Scaffold(
+      body: SafeArea(
+        child: ListView(padding: const EdgeInsets.all(14), children: [
           card(Season.autumn, 'wandern', w: WeatherKind.rain, label: 'Regen'),
           card(Season.summer, 'einkaufen', w: WeatherKind.storm, label: 'Gewitter'),
           card(Season.spring, 'spazieren', w: WeatherKind.snow, label: 'Schnee'),
+          card(Season.summer, 'wandern', w: WeatherKind.heavyRain, label: 'Starkregen'),
         ]),
       ),
     ));

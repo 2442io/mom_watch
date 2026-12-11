@@ -445,24 +445,23 @@ class _StatusHero extends StatelessWidget {
                     ? tr('Sobald du in einem Netzwerk bist, siehst du hier, wer unterwegs ist.')
                     : tr('Niemand aus {n} ist gerade unterwegs.', {'n': state.networks.map((n) => n.name).join(', ')}),
               );
-    return AnimatedContainer(
+    return ValueListenableBuilder<Weather?>(
+      valueListenable: weatherNow,
+      builder: (context, w, _) {
+        // Ruhig oder unterwegs: Farben und Bild der Jahreszeit; Alarm bleibt rot und schlicht
+        final Gradient bg = scene == 'alarm' ? g : seasonGradient(currentSeason(), w?.now);
+        return AnimatedContainer(
       duration: Motion.move,
       curve: Motion.out,
       margin: const EdgeInsets.symmetric(vertical: 7),
       decoration: BoxDecoration(
-        gradient: g,
+        gradient: bg,
         borderRadius: BorderRadius.circular(28),
-        boxShadow: [BoxShadow(color: g.colors.first.withValues(alpha: .16), blurRadius: 20, offset: const Offset(0, 2))],
+        boxShadow: [BoxShadow(color: bg.colors.first.withValues(alpha: .16), blurRadius: 20, offset: const Offset(0, 2))],
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(children: [
-        if (scene != 'alarm')
-          Positioned.fill(
-            child: ValueListenableBuilder<Weather?>(
-              valueListenable: weatherNow,
-              builder: (_, w, __) => SeasonLayer(weather: w?.now),
-            ),
-          ),
+        if (scene != 'alarm') Positioned.fill(child: SeasonLayer(weather: w?.now, sky: scene != 'home')),
         Positioned(
           right: -10,
           bottom: -8,
@@ -471,7 +470,8 @@ class _StatusHero extends StatelessWidget {
               : StatusScene(kind: scene, size: 140),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(22, 20, 64, 22),
+          // Unten ein Streifen für die Landschaft der Jahreszeit (nicht bei Alarm)
+          padding: EdgeInsets.fromLTRB(22, scene == 'alarm' ? 20 : 30, 64, scene == 'alarm' ? 22 : 66),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               PulseDot(color: Colors.white, size: 9),
@@ -512,6 +512,8 @@ class _StatusHero extends StatelessWidget {
           ]),
         ),
       ]),
+    );
+      },
     );
   }
 }
