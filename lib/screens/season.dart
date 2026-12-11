@@ -173,7 +173,7 @@ class _SeasonPainter extends CustomPainter {
     _sky(c, s, t);
     // 2) Motiv der Jahreszeit bzw. des Festes, bleibt bei jedem Wetter
     _motif(c, s, t);
-    if (house) _house(c, s, t);
+    if (house && season != Season.newYear) _house(c, s, t); // Neujahr: die Skyline ist das Bild
     // 3) Wetter im Vordergrund, sonst Teilchen der Jahreszeit
     switch (weather) {
       case WeatherKind.storm:
