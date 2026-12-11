@@ -18,6 +18,8 @@ import 'services/i18n.dart';
 import 'services/notification_service.dart';
 import 'services/outbox.dart';
 import 'services/safe_zones.dart';
+import 'services/update_notice.dart';
+import 'services/updater.dart';
 import 'services/fall_detector.dart';
 import 'screens/fall_screen.dart';
 
@@ -209,6 +211,7 @@ class _RootState extends State<Root> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     dailyState.addListener(_daily);
     _taps = notificationTaps.listen(_tapped);
+    appState.addListener(_update);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       _daily();
       // Durch Antippen einer Meldung gestartet, oder die Erinnerung läutet gerade
@@ -225,6 +228,7 @@ class _RootState extends State<Root> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     dailyState.removeListener(_daily);
+    appState.removeListener(_update);
     _taps?.cancel();
     super.dispose();
   }
@@ -243,12 +247,21 @@ class _RootState extends State<Root> with WidgetsBindingObserver {
   void _tapped(String what) {
     if (!Api.instance.paired) return;
     final nav = appNavigator.currentState;
-    if (what == tapDaily) {
+    if (what == tapUpdate) {
+      openUpdateFromTap(appNavigator);
+    } else if (what == tapDaily) {
       if (nav != null) openDailyNow(nav);
     } else if (what == tapCheckin && Api.instance.role != 'mama') {
       nav?.popUntil((r) => r.isFirst);
       homeTab.value = 1;
     }
+  }
+
+  /// Neue Version am Server: einmal pro Version aktiv fragen (nicht während eine Erinnerung läutet).
+  void _update() {
+    final s = appState.value;
+    if (s == null || dailyState.value?.open != null || Api.instance.role == 'mama') return;
+    Future.delayed(const Duration(seconds: 2), () => maybePromptUpdate(appNavigator, appState.value));
   }
 
   /// Läutet die Erinnerung (lokaler Wecker), auch ohne Netz gleich den Check-in zeigen.
@@ -354,7 +367,14 @@ class _HomeShellState extends State<HomeShell> {
             label: tr('Chat'),
           ),
           NavigationDestination(icon: Icon(Icons.groups_outlined), selectedIcon: Icon(Icons.groups_rounded), label: tr('Netzwerke')),
-          NavigationDestination(icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings_rounded), label: tr('Einstellungen')),
+          NavigationDestination(
+            icon: ValueListenableBuilder<AppState?>(
+              valueListenable: appState,
+              builder: (_, s, __) => Badge(isLabelVisible: updateAvailable(s?.update), child: const Icon(Icons.settings_outlined)),
+            ),
+            selectedIcon: const Icon(Icons.settings_rounded),
+            label: tr('Einstellungen'),
+          ),
         ],
       ),
     );

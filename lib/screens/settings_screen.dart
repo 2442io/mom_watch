@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/api.dart';
 import '../services/notification_service.dart';
 import '../services/updater.dart';
+import '../services/weather.dart';
 import '../services/fall_detector.dart';
 import 'admin_screen.dart';
 import 'help_screen.dart';
@@ -156,6 +157,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 await FallDetector.setEnabled(v);
                 FallDetector.follow(api.last?.checkin != null);
               },
+            ),
+          ),
+          ValueListenableBuilder<bool>(
+            valueListenable: WeatherService.on,
+            builder: (c, on, _) => SwitchListTile(
+              secondary: const Icon(Icons.umbrella_rounded),
+              title: Text(tr('Wetter-Hinweise')),
+              subtitle: Text(tr('Zeigt auf der Übersicht, wenn Regen, Schnee, Glätte, Gewitter oder Hitze kommt. Dafür geht der ungefähre Ort (auf etwa 1 km gerundet) an den kostenlosen Wetterdienst Open-Meteo.')),
+              value: on,
+              onChanged: (v) => WeatherService.setEnabled(v),
             ),
           ),
           ListTile(

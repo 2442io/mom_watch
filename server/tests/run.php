@@ -560,6 +560,24 @@ check('Gemeinsam: Meldung nennt beide', (bool) array_filter($sent, static fn($x)
 $gt = Checkins::finish($gt, 'Bruder');
 check('Gemeinsam: vom Mitreisenden beendet', $gt['status'] === 'done' && $gt['closed_by'] === 'Bruder');
 
+// Verlauf nach Woche/Monat/Jahr mit Seiten
+$old = Checkins::start($chris, 'spazieren', 30, null, ['networks' => [$fam['id']]]);
+Checkins::finish($old);
+Db::update('checkins', ['started_at' => strtotime('-40 days')], 'id = ?', [$old['id']]);
+$h0 = Checkins::history($bro, 'week', 0);
+check('Verlauf Woche: 4 Wochen pro Seite, neueste zuerst', count($h0['periods']) === 4 && $h0['periods'][0]['from'] > $h0['periods'][1]['from']
+    && $h0['periods'][0]['from'] <= time() && $h0['periods'][0]['to'] > time());
+check('Verlauf Woche: diese Woche hat die neuen Touren', $h0['periods'][0]['count'] > 0 && $h0['more'] === true);
+$ids = static fn($h) => array_merge(...array_map(static fn($p) => array_column($p['items'], 'id'), $h['periods']));
+$h1 = Checkins::history($bro, 'week', 1);
+check('Verlauf Woche Seite 2: ältere Tour gefunden', in_array($old['id'], $ids($h1), true) && !in_array($old['id'], $ids($h0), true));
+$hm = Checkins::history($bro, 'month', 0);
+check('Verlauf Monat: 3 Monate, ältere Tour drin', count($hm['periods']) === 3 && in_array($old['id'], $ids($hm), true));
+$hy = Checkins::history($bro, 'year', 0);
+check('Verlauf Jahr: 1 Jahr pro Seite', count($hy['periods']) === 1 && $hy['periods'][0]['count'] >= 1);
+check('Verlauf: Fremde sehen nichts', Checkins::history($friend, 'year', 0)['periods'][0]['count'] === 0 || !in_array($old['id'], $ids(Checkins::history($friend, 'month', 0)), true));
+check('Verlauf: unbekannte Gruppierung = Woche', Checkins::history($bro, 'xx', 0)['group'] === 'week');
+
 echo "\n$count Tests, $failures fehlgeschlagen\n";
 exec('rm -rf ' . escapeshellarg($tmp));
 exit($failures ? 1 : 0);

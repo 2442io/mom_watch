@@ -4,6 +4,13 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.24.0
+- Neu: **Update-Hinweis.** Gibt es eine neue App-Version, fragt die App einmal mit einem Fenster „Neue Version verfügbar · Jetzt installieren / Später“ (nach „Später“ erst in 3 Tagen wieder). Im Hintergrund kommt einmal pro Version eine Meldung „Neue Version von Mom Watch“, Antippen installiert. Dazu ein Punkt am Reiter „Einstellungen“ und das Banner oben, jetzt auch bei Mama (bei ihr ohne Fenster und ohne Meldung, nur das Banner).
+- Neu: **Verlauf nach Woche, Monat oder Jahr.** Übersicht › Verlauf › „Alle“: Touren pro Zeitraum mit Zusammenfassung (Touren, SOS, abgebrochen), ältere Zeiträume werden beim Scrollen nachgeladen („Ältere laden“). Auf der Übersicht stehen nur noch die letzten 5.
+- Neu: **Saisonales Banner.** Die Statuskarte hat Farben und eine gezeichnete, bewegte Landschaft je Jahreszeit bzw. Fest: Tulpen und Vögel (Frühling), Sonne und Schmetterling (Sommer), Bäume und fallende Blätter (Herbst), Tannen und Schneemann (Winter), Christbaum, Geschenke, Lichterkette und Rentierschlitten (Advent bis Stefanitag), Skyline mit Feuerwerk (31.12.–2.1.), Osterhase und Eier (Gründonnerstag bis Ostermontag). Das Wetter liegt darüber: klar, bewölkt, Nebel, Regen, Starkregen, Gewitter, Schnee, Glätte (Eiszapfen), Hitze, Sturm. Das Fest bleibt, z. B. Christbaum mit Schirm im Regen, ohne Schnee am Boden. Bei Alarm bleibt sie rot und schlicht.
+- **Webseite:** neuer Abschnitt „Jahreszeit und Wetter“, Verlauf bei der Statistik, neue App-Bilder (Übersicht im Advent, Verlauf, Jahreszeiten) auf Deutsch und Englisch.
+- Neu: **Wetter-Hinweis** auf der Übersicht und bei Mama: „Regen möglich. Schirm mitnehmen.“, Starkregen, Schnee, Glättegefahr, Gewitter, Sturm (Böen ab 60 km/h), Nebel, Hitze. Temperatur neben dem Datum, echter Regen oder Schnee auch in der Animation. Quelle Open-Meteo (kostenlos), nur mit Standort-Erlaubnis, Ort auf etwa 1 km gerundet. Abschaltbar unter Einstellungen › Wetter-Hinweise.
+
 ## 0.23.0
 - Behoben: **Banner „Alle sind zu Hause“, obwohl du unterwegs bist.** Die eigene Meldung zählt jetzt mit: „Du bist unterwegs · sonst ist niemand aus … unterwegs“ bzw. „Du und Brigitte seid unterwegs“.
 - Behoben: **Reihenfolge auf der Übersicht.** Was als Nächstes etwas von dir braucht, steht oben: Alarme und fälliger Check-in zuerst, dann nach Frist (eigene Tour, Touren der anderen, täglicher Check-in nach seinem nächsten Termin).

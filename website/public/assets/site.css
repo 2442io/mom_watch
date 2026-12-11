@@ -242,3 +242,4 @@ h2{font-size:clamp(26px,3.4vw,38px)}
 @media (prefers-reduced-motion:reduce){.m-slider .knob,.mock.chat .rx span{animation:none}}
 
 .donate{margin-bottom:64px}.donate p{max-width:36em;margin:10px auto 18px;font-size:17px}
+.f-shot{display:block;width:min(300px,78vw);height:auto;border-radius:28px;border:8px solid #1b1d1a;box-shadow:0 18px 40px -18px rgba(0,0,0,.35);background:#f3f4f1}

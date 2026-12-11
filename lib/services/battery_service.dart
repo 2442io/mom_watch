@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
 
 import 'api.dart';
+import 'update_notice.dart';
 
 /// Akkustand an den Server melden, damit alle gewarnt werden, wenn ein Handy auf 15 % fällt.
 /// Im Vordergrund bei jedem Laden des Zustands, im Hintergrund etwa alle 15 Minuten (Android WorkManager).
@@ -43,6 +44,7 @@ void batteryCallback() {
     DartPluginRegistrant.ensureInitialized();
     await Api.instance.load();
     await reportBattery();
+    await notifyUpdateInBackground();
     return true;
   });
 }
