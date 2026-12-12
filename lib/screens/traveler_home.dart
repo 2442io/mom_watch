@@ -21,6 +21,8 @@ import 'settings_screen.dart';
 import '../services/i18n.dart';
 import '../services/outbox.dart';
 import 'offline_banner.dart';
+import 'loud_alarm_screen.dart';
+import 'child_home.dart' show NudgeBox;
 
 /// Startseite für Mama: sehr groß, wenige Knöpfe.
 class TravelerHome extends StatefulWidget {
@@ -84,7 +86,7 @@ class _TravelerHomeState extends State<TravelerHome> with WidgetsBindingObserver
     if (c == null) {
       if (old != null) cancelLocal(notificationIdFor(old.id));
     } else if (c.status == 'active') {
-      scheduleLocalDueAlarm(c.id, c.deadline);
+      scheduleLocalDueAlarm(c.id, c.deadline).catchError((Object e) => debugPrint('Wecker nicht gestellt: $e'));
     }
     if (mounted) {
       setState(() {
@@ -143,6 +145,7 @@ class _TravelerHomeState extends State<TravelerHome> with WidgetsBindingObserver
             : Column(children: [
                 const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: OfflineBanner(big: true)),
                 Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: UpdateBanner(update: s.update)),
+                const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: LoudAlarmBanner(big: true)),
                 const Padding(padding: EdgeInsets.fromLTRB(16, 6, 16, 0), child: WeatherCard(big: true)),
                 if (_error != null && Outbox.online.value)
                   Container(
@@ -172,6 +175,7 @@ class _TravelerHomeState extends State<TravelerHome> with WidgetsBindingObserver
                             await cancelLocal(notificationIdFor(c.id));
                             return api.extend(c.id, m);
                           }),
+                          onNudge: () => _do(() => api.nudge(c.id)),
                         ),
                 ),
               ]),
@@ -308,8 +312,9 @@ class _ActiveCheckin extends StatelessWidget {
   final Checkin checkin;
   final VoidCallback onDone;
   final void Function(int minutes) onExtend;
+  final VoidCallback onNudge;
   const _ActiveCheckin(
-      {required this.checkin, required this.onDone, required this.onExtend});
+      {required this.checkin, required this.onDone, required this.onExtend, required this.onNudge});
 
   @override
   Widget build(BuildContext context) {
@@ -351,6 +356,10 @@ class _ActiveCheckin extends StatelessWidget {
                   style: const TextStyle(fontSize: 22)),
             ),
           const SizedBox(height: 8),
+          // Noch niemand hat gesehen: großer Kasten mit „Nochmal erinnern“ statt nur Text
+          if (acked.isEmpty && c.status == 'active' && !overdue)
+            NudgeBox(checkin: c, onNudge: onNudge, big: true)
+          else
           Text(
             acked.isEmpty
                 ? tr('Noch niemand hat es gesehen.')

@@ -114,10 +114,22 @@ $tok = substr($sent[0]['actions'][0]['url'], strlen('https://mom.example.at/a/')
 $act = Auth::verifyAction($tok);
 check('Aktions-Link gültig', $act !== null && $act[0] === $bro['id'] && $act[2] === 'ack');
 check('manipulierter Link ungültig', Auth::verifyAction($tok . 'x') === null);
+// „Nochmal erinnern“, solange niemand bestätigt hat: erst nach 3 Min., dann höchstens alle 5 Min., mit Ton
+check('Erinnern gleich nach dem Melden noch nicht möglich', Checkins::nudge(Checkins::load($c['id'])) !== null);
+Db::update('checkins', ['created_at' => time() - 200, 'started_at' => time() - 200], 'id = ?', [$c['id']]);
+$sent = []; $fcmSent = [];
+check('Erinnern nach 3 Min. möglich', Checkins::nudge(Checkins::load($c['id'])) === null);
+check('Erinnerung an Christoph mit Ton (loud=1)', (bool) array_filter($fcmSent, fn($m) => $m['token'] === 'tok-chris' && $m['data']['type'] === 'nudge' && $m['data']['loud'] === '1'));
+check('Erinnerung an Bruder per ntfy mit höchster Priorität und „Gesehen“', (bool) array_filter($sent, fn($m) => $m['topic'] === $bro['ntfy_topic'] && $m['priority'] === 5 && str_contains($m['actions'][0]['url'] ?? '', '/a/')));
+check('Mama selbst bekommt ihre Erinnerung nicht', !array_filter($fcmSent, fn($m) => $m['token'] === 'tok-mama'));
+check('gleich nochmal erinnern: gesperrt', Checkins::nudge(Checkins::load($c['id'])) === 'Bitte noch kurz warten.');
+check('nudgeAt = letzte + 5 Min.', Logic::nudgeAt(Checkins::load($c['id']), Checkins::lastNudge($c['id'])) === Checkins::lastNudge($c['id']) + 300);
+$sent = []; $fcmSent = [];
 Checkins::ack(Checkins::load($c['id']), $bro);
 
 check('Erstes „Gesehen“: Christoph erfährt es', (bool) array_filter($fcmSent, fn($m) => $m['token'] === 'tok-chris' && $m['data']['type'] === 'acked'));
 $sent = []; $fcmSent = [];
+check('nach „Gesehen“ kein Erinnern mehr', Checkins::nudge(Checkins::load($c['id'])) === 'Schon bestätigt.');
 Checkins::tick((int) $c['started_at'] + 601);
 check('keine Erinnerung mehr (einer hat bestätigt)', count($fcmSent) === 0 && count($sent) === 0);
 

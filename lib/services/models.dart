@@ -159,6 +159,8 @@ class Checkin {
   final DateTime? locAt;
   /// Standort: 0 = live, N = alle N Minuten, -1 = nicht geteilt.
   final int locEvery;
+  /// Ab wann „Nochmal erinnern“ möglich ist (solange niemand bestätigt hat).
+  final DateTime? nudgeAt;
   /// Gemeinsame Tour: wer ist mit dabei (id, Name). Alle davon dürfen beenden und verlängern.
   final List<(String id, String name)> companions;
   final String title;
@@ -205,6 +207,7 @@ class Checkin {
     this.mapUrl,
     this.locAt,
     this.locEvery = 0,
+    this.nudgeAt,
     this.companions = const [],
     this.title = '',
     this.link,
@@ -267,6 +270,7 @@ class Checkin {
         mapUrl: j['map'] as String?,
         locAt: j['loc_at'] == null ? null : _ts(j['loc_at']),
         locEvery: (j['loc_every'] as num?)?.toInt() ?? 0,
+        nudgeAt: j['nudge_at'] == null ? null : _ts(j['nudge_at']),
         companions: [
           for (final x in (j['companions'] as List? ?? []))
             if (x is Map) ('${x['id']}', '${x['name']}'),

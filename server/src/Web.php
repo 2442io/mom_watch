@@ -255,6 +255,10 @@ final class Web
                 Checkins::extend($c, $min, (string) ($_POST['reason'] ?? ''), $me);
                 self::back('/m/' . $c['id'] . '?ok=' . rawurlencode('Verlängert. Dein Netzwerk weiß Bescheid.'));
             }
+            if ($do === 'nudge') {
+                $err = Checkins::nudge($c);
+                self::back('/m/' . $c['id'] . '?ok=' . rawurlencode($err ?? 'Erinnerung mit Ton an dein Netzwerk geschickt.'));
+            }
             if ($do === 'finish') { Checkins::finish($c, $c['member_id'] === $me['id'] ? null : $me['name']); self::back('/?ok=' . rawurlencode(Logic::roundTrip($c) ? 'Schön, dass du zurück bist.' : 'Schön, dass du gut angekommen bist.')); }
             if ($do === 'cancel') { Checkins::cancel($c, (string) ($_POST['reason'] ?? ''), $me); self::back('/?ok=' . rawurlencode('Abgebrochen. Dein Netzwerk weiß Bescheid.')); }
         }

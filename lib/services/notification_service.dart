@@ -11,6 +11,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'api.dart';
 import 'i18n.dart';
+import 'loud_alarm.dart';
 
 /// Push ist nur aktiv, wenn die App mit Firebase-Werten gebaut wurde
 /// (GitHub-Variablen, siehe README). Ohne Push funktioniert alles andere,
@@ -18,10 +19,12 @@ import 'i18n.dart';
 const bool kPushBuild = bool.fromEnvironment('FIREBASE');
 
 /// Kanäle:
-///  - alarm:   laut, Vollbild, Wecker-Ton, wiederholt bis man reagiert
+///  - alarm:   laut, Vollbild, Wecker-Ton, wiederholt bis man reagiert. Der Wecker-Ton (USAGE_ALARM)
+///             klingelt auch bei Lautlos/Vibrieren; „Nicht stören“ überschreibt er, sobald die App
+///             die Freigabe hat (Einstellungen › Lauter Alarm), siehe [refreshAlarmChannel].
 ///  - checkin: normale, gut hörbare Info
 final _alarmChannel = AndroidNotificationChannel(
-  'alarm_v1',
+  AlarmSetup.alarmChannelId,
   tr('Alarm'),
   description: tr('Zeit abgelaufen, Notfall, keine Rückmeldung'),
   importance: Importance.max,
@@ -37,6 +40,20 @@ final _infoChannel = AndroidNotificationChannel(
   tr('Check-ins'),
   description: tr('Unterwegs, zurück, wer kümmert sich'),
   importance: Importance.high,
+);
+
+/// „Bitte bestätigen“-Erinnerung von der Person unterwegs: einmal laut mit Wecker-Ton (auch bei Lautlos),
+/// aber ohne Vollbild und ohne Dauerklingeln.
+final _nudgeChannel = AndroidNotificationChannel(
+  'nudge_v1',
+  tr('Bitte bestätigen'),
+  description: tr('Jemand unterwegs bittet um „Gesehen“'),
+  importance: Importance.max,
+  playSound: true,
+  enableVibration: true,
+  bypassDnd: true,
+  audioAttributesUsage: AudioAttributesUsage.alarm,
+  sound: UriAndroidNotificationSound('content://settings/system/notification_sound'),
 );
 
 const int _flagInsistent = 4; // Notification.FLAG_INSISTENT
@@ -92,7 +109,17 @@ Future<void> initLocalNotifications() async {
       AndroidFlutterLocalNotificationsPlugin>();
   await android?.createNotificationChannel(_alarmChannel);
   await android?.createNotificationChannel(_infoChannel);
+  await android?.createNotificationChannel(_nudgeChannel);
   _initialized = true;
+}
+
+/// Alarm-Kanal noch einmal anlegen. Android übernimmt „Nicht stören überschreiben“ erst,
+/// wenn die App die Freigabe hat – deshalb nach dem Erteilen erneut aufrufen.
+Future<void> refreshAlarmChannel() async {
+  await initLocalNotifications();
+  final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+  await android?.createNotificationChannel(_alarmChannel);
+  await android?.createNotificationChannel(_nudgeChannel);
 }
 
 NotificationDetails _alarmDetails() => NotificationDetails(
@@ -132,11 +159,39 @@ Future<void> showLocal({
   String? payload,
 }) async {
   await initLocalNotifications();
+  // Alarm: Wecker-Lautstärke hoch, damit er auch bei Lautlos und leisem Wecker laut klingelt
+  if (alarm) await AlarmSetup.ensureVolume();
   await _plugin.show(
     id: id,
     title: title,
     body: body,
     notificationDetails: alarm ? _alarmDetails() : _infoDetails(),
+    payload: payload,
+  );
+}
+
+/// Meldung mit Ton, der auch bei Lautlos zu hören ist (einmal, nicht wie ein Alarm).
+Future<void> showLoud({required int id, required String title, required String body, String? payload}) async {
+  await initLocalNotifications();
+  await AlarmSetup.ensureVolume(.6);
+  await _plugin.show(
+    id: id,
+    title: title,
+    body: body,
+    notificationDetails: NotificationDetails(
+      android: AndroidNotificationDetails(
+        _nudgeChannel.id,
+        _nudgeChannel.name,
+        channelDescription: _nudgeChannel.description,
+        importance: Importance.max,
+        priority: Priority.max,
+        category: AndroidNotificationCategory.reminder,
+        audioAttributesUsage: AudioAttributesUsage.alarm,
+        sound: _nudgeChannel.sound,
+        vibrationPattern: Int64List.fromList([0, 500, 250, 500]),
+        visibility: NotificationVisibility.public,
+      ),
+    ),
     payload: payload,
   );
 }
@@ -153,6 +208,8 @@ Future<void> scheduleLocalDueAlarm(String checkinId, DateTime deadline) async {
   final id = notificationIdFor(checkinId);
   await _plugin.cancel(id: id);
   if (when.isBefore(tz.TZDateTime.now(tz.UTC))) return;
+  // Geplante Wecker läuten ohne die App: Lautstärke schon jetzt sicherstellen
+  await AlarmSetup.ensureVolume();
   await _schedule(id, when, _alarmDetails(), AndroidScheduleMode.alarmClock,
       tr('⏰ Zeit ist um!'), tr('Alles in Ordnung? Bitte die App öffnen und bestätigen.'));
 }
@@ -215,6 +272,7 @@ Future<void> scheduleDailyAlarms(List<DateTime> upcoming) async {
   final p = await SharedPreferences.getInstance();
   final key = future.take(_dailySlots).map((t) => t.millisecondsSinceEpoch ~/ 1000).join(',');
   if (p.getString('daily_sched') == key) return; // nichts geändert
+  if (future.isNotEmpty) await AlarmSetup.ensureVolume();
   final active = await _activeDailyIds();
   for (var k = 0; k < _dailySlots; k++) {
     // Eine gerade läutende Erinnerung nicht abschalten – das macht erst der Code
@@ -304,6 +362,10 @@ Future<void> handleDataMessage(RemoteMessage message) async {
       : ((chat.isNotEmpty ? chat : (slot.isNotEmpty ? slot : cid)).hashCode ^ type.hashCode) & 0x7fffffff;
   // Meldungen zum täglichen Check-in der anderen öffnen den Reiter „Check-in“
   final tap = type.startsWith('daily_') ? tapCheckin : null;
+  if (d['loud'] == '1' && d['alarm'] != '1') {
+    await showLoud(id: id, title: title, body: d['body'] ?? '', payload: tap);
+    return;
+  }
   await showLocal(
       id: id, title: title, body: d['body'] ?? '', alarm: d['alarm'] == '1', payload: tap);
 }

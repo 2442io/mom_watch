@@ -12,7 +12,10 @@ final class Logic
     public const ESCALATE_AFTER_MIN = 5;    // so lange (Countdown) nach Ablauf, bevor das Netzwerk alarmiert wird
     public const SOON_BEFORE_MIN = 15;      // Erinnerung an die Person unterwegs: gleich ist das Zeitfenster um
     public const REMIND_UNACKED_MIN = 10;   // hat noch niemand „Gesehen“ gedrückt → Erinnerung ans Netzwerk
-    public const NOACK_WARN_MIN = 15;       // … und noch immer niemand → Hinweis an die Person unterwegs
+    public const NOACK_WARN_MIN = 15;
+    public const NUDGE_FIRST_MIN = 3;       // „Nochmal erinnern“ frühestens 3 Min. nach dem Melden …
+    public const NUDGE_EVERY_MIN = 5;       // … und dann höchstens alle 5 Min.
+       // … und noch immer niemand → Hinweis an die Person unterwegs
     public const REESCALATE_AFTER_MIN = 10; // zweiter Alarm, wenn sich niemand kümmert
 
     public const ACTIVITIES = [
@@ -208,6 +211,23 @@ final class Logic
             $out[] = self::msg('traveler', 'handled', 4, false, '👉 ' . ($after['handled_by_name'] ?? 'Jemand') . ' kümmert sich um dich', 'Hilfe ist unterwegs.');
         }
         return $out;
+    }
+
+    /** Ab wann darf die Person unterwegs ihr Netzwerk von Hand erinnern? $last = letzte Erinnerung. */
+    public static function nudgeAt(array $c, ?int $last): int
+    {
+        $from = (int) ($c['created_at'] ?? 0 ?: $c['started_at']) + self::NUDGE_FIRST_MIN * 60;
+        return max($from, $last !== null ? $last + self::NUDGE_EVERY_MIN * 60 : 0);
+    }
+
+    /** „Nochmal erinnern“ von der Person unterwegs: an alle, die noch nicht bestätigt haben, mit Ton (auch bei Lautlos). */
+    public static function nudge(array $c): array
+    {
+        $m = self::msg('kidsUnacked', 'nudge', 5, false,
+            '🔔 ' . ($c['traveler_name'] ?? 'Jemand') . ' bittet um Bestätigung',
+            self::label($c) . ', zurück bis ' . self::hhmm((int) $c['deadline']) . '. Bitte kurz „Gesehen“ tippen, einer reicht.');
+        $m['loud'] = true;
+        return $m;
     }
 
     public static function reminder(array $c): array

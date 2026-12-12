@@ -29,6 +29,9 @@ dependencies:
   qr_flutter: ^4.1.0
   mobile_scanner: ^7.5.0
   sensors_plus: ^7.0.0
+  # Eigenes kleines Plugin: lauter Alarm trotz Lautlos (Wecker-Lautstärke, Einstellungen öffnen)
+  loud_alarm:
+    path: packages/loud_alarm
 
 dev_dependencies:
   flutter_test:

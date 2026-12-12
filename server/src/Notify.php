@@ -30,7 +30,7 @@ final class Notify
                 'checkinId' => $checkin['id'] ?? '', 'map' => $checkin ? (Logic::mapsUrl($checkin) ?? '') : '',
                 'link' => (string) ($checkin['link'] ?? ''), 'deadline' => (string) ($checkin['deadline'] ?? ''),
                 'escalateAt' => $checkin ? (string) ((int) $checkin['deadline'] + Logic::ESCALATE_AFTER_MIN * 60) : '',
-                'chat' => (string) ($msg['chat'] ?? ''),
+                'chat' => (string) ($msg['chat'] ?? ''), 'loud' => !empty($msg['loud']) ? '1' : '0',
                 'slot' => (string) ($msg['slot'] ?? ''), 'daily' => (string) ($msg['daily'] ?? ''), 'due' => (string) ($msg['due'] ?? ''),
             ]);
             if ($r['gone']) Db::update('devices', ['fcm_token' => null], 'id = ?', [$d['id']]);
@@ -56,7 +56,7 @@ final class Notify
         $actions = [];
         if ($checkin) {
             $cid = $checkin['id'];
-            if (in_array($msg['type'], ['checkin', 'remind'], true)) {
+            if (in_array($msg['type'], ['checkin', 'remind', 'nudge'], true)) {
                 $actions[] = ['action' => 'http', 'label' => '👍 Gesehen', 'url' => Auth::actionUrl($member['id'], $cid, 'ack'),
                     'method' => 'POST', 'clear' => true];
             }
@@ -87,7 +87,7 @@ final class Notify
         if (count($actions) < 3) $actions[] = ['action' => 'view', 'label' => 'App öffnen', 'url' => Config::appUrl() . ($checkin ? '/m/' . $checkin['id'] : '/')];
 
         $tags = ['escalated' => ['rotating_light'], 'sos' => ['sos'], 'due' => ['alarm_clock'], 'done' => ['white_check_mark'],
-            'checkin' => ['walking'], 'handled' => ['point_right'], 'remind' => ['bell'], 'test' => ['test_tube'], 'soon' => ['hourglass_flowing_sand'], 'acked' => ['+1'], 'noack' => ['warning'], 'chat' => ['speech_balloon'], 'invite' => ['envelope'], 'battery' => ['battery'], 'help' => ['question'],
+            'checkin' => ['walking'], 'handled' => ['point_right'], 'remind' => ['bell'], 'nudge' => ['bell'], 'test' => ['test_tube'], 'soon' => ['hourglass_flowing_sand'], 'acked' => ['+1'], 'noack' => ['warning'], 'chat' => ['speech_balloon'], 'invite' => ['envelope'], 'battery' => ['battery'], 'help' => ['question'],
             'daily_due' => ['green_circle'], 'daily_problem' => ['yellow_circle'], 'daily_missed' => ['alarm_clock'], 'daily_alarm' => ['rotating_light'],
             'daily_ok' => ['white_check_mark'], 'daily_handled' => ['point_right'], 'daily_info' => ['green_circle']][$msg['type']] ?? [];
 

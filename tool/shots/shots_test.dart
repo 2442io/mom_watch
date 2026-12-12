@@ -132,16 +132,19 @@ Future<void> shot(WidgetTester t, String name, Widget w, {Brightness b = Brightn
   await t.pump(const Duration(seconds: 1));
 }
 
+/// Schriften, Datumsformate und Sprache für alle Bildschirmfoto-Tests.
+Future<void> setUp() async {
+  SharedPreferences.setMockInitialValues({});
+  await _font('Inter', [for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold']) 'assets/fonts/Inter-$w.otf']);
+  await _font('MaterialIcons', ['/tmp/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf']);
+  await _font('Roboto', ['/tmp/flutter/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf']);
+  await _font('NotoColorEmoji', ['/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf']);
+  await initializeDateFormatting();
+  I18n.lang.value = 'de';
+}
+
 void main() {
-  setUpAll(() async {
-    SharedPreferences.setMockInitialValues({});
-    await _font('Inter', [for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold']) 'assets/fonts/Inter-$w.otf']);
-    await _font('MaterialIcons', ['/tmp/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf']);
-    await _font('Roboto', ['/tmp/flutter/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf']);
-    await _font('NotoColorEmoji', ['/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf']);
-    await initializeDateFormatting();
-    I18n.lang.value = 'de';
-  });
+  setUpAll(setUp);
 
   testWidgets('shots', (t) async {
     t.view.physicalSize = const Size(412 * 2.5, 892 * 2.5);
