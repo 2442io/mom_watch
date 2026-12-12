@@ -24,6 +24,7 @@ $faq = [
 <section class="hero">
   <div class="wrap hero-in">
     <div class="hero-copy">
+      <a class="news-pill" href="#neu"><b><?= V::e(V::t('Neu')) ?></b> <?= V::e(V::t('Karte mit Route, lauter Alarm trotz Lautlos')) ?> →</a>
       <p class="badge"><?= V::icon('heart', 16) ?> <?= V::e(V::setting($s, 'badge')) ?></p>
       <h1><?= V::e(V::setting($s, 'title1')) ?><br><span class="grad-text"><?= V::e(V::setting($s, 'title2')) ?></span></h1>
       <p class="lead"><?= V::e(V::setting($s, 'lead')) ?></p>
@@ -64,6 +65,29 @@ $faq = [
   <?php foreach ($kpis as $i => [$n, $t]): ?>
     <div class="kpi<?= $i === 0 ? ' big' : '' ?>"><b><?= V::e($n) ?></b><span><?= V::e($t) ?></span></div>
   <?php endforeach; ?>
+</section>
+
+<section class="wrap news" id="neu">
+  <p class="eyebrow center"><?= V::e(V::t('Neu in der App')) ?></p>
+  <h2 class="center"><?= V::e(V::t('Das ist neu')) ?></h2>
+  <div class="news-grid">
+    <?php $gl = V::lang() === 'en' ? 'en' : 'de';
+    foreach ([
+        ['map', '0.26', '🗺️', V::t('Karte mit Route'), V::t('Wo ist jemand gerade, und welchen Weg ist er gegangen? Die Karte zeigt es direkt in der App, mit OpenStreetMap statt Google. Nur während der Tour, verschlüsselt.')],
+        ['loud', '0.25', '🔔', V::t('Lauter Alarm trotz Lautlos'), V::t('Ein Alarm klingelt auf Android laut, auch wenn das Handy auf lautlos steht oder „Nicht stören“ an ist. Die App prüft, ob alles richtig eingestellt ist.')],
+        ['confirm', '0.25', '👍', V::t('„Gesehen“ direkt aus der Meldung'), V::t('Meldung antippen, und die App öffnet gleich „Bitte bestätigen“. Oder in der Meldung selbst auf „Gesehen“ oder „Ich kümmere mich“ tippen.')],
+        ['mama', '0.25', '👵', V::t('Einfache App, groß und mit „Nochmal erinnern“'), V::t('Für Mama ist alles groß und gut lesbar. Hat noch niemand bestätigt, erinnert ein Tipp alle noch einmal mit Ton.')],
+    ] as [$k, $ver, $ic, $title, $text]): ?>
+      <article class="news-card">
+        <div class="news-shot"><img src="<?= V::asset('/shot-' . $k . '-' . $gl . '.webp') ?>" alt="<?= V::e($title) ?>" width="420" height="909" loading="lazy"></div>
+        <div class="news-copy">
+          <p class="news-tag"><?= V::e(V::t('Neu')) ?> · <?= V::e($ver) ?></p>
+          <h3><span aria-hidden="true"><?= $ic ?></span> <?= V::e($title) ?></h3>
+          <p><?= V::e($text) ?></p>
+        </div>
+      </article>
+    <?php endforeach; ?>
+  </div>
 </section>
 
 <section class="wrap feature" id="funktionen">
@@ -199,7 +223,7 @@ $faq = [
   <h2 class="center"><?= V::e(V::t('Ruhig, wenn alles gut ist. Deutlich, wenn nicht.')) ?></h2>
   <div class="gallery" tabindex="0" aria-label="<?= V::e(V::t('Bilder der App')) ?>">
     <?php $gl = V::lang() === 'en' ? 'en' : 'de';
-    foreach ([['home', V::t('Übersicht: wer unterwegs ist, mit Landschaft der Jahreszeit und Wetter-Hinweis')], ['history', V::t('Verlauf nach Woche, Monat oder Jahr')], ['trip', V::t('Unterwegs melden: Aktivität, Zeit, Netzwerke')], ['chat', V::t('Chat mit Fotos, Dateien und Smileys')], ['help', V::t('Hilfe mit häufigen Fragen und direkter Frage an die Verwalter')]] as [$k, $cap]): ?>
+    foreach ([['home', V::t('Übersicht: wer unterwegs ist, mit Landschaft der Jahreszeit und Wetter-Hinweis')], ['map', V::t('Karte mit dem bisherigen Weg, nur während der Tour')], ['history', V::t('Verlauf nach Woche, Monat oder Jahr')], ['trip', V::t('Unterwegs melden: Aktivität, Zeit, Netzwerke')], ['chat', V::t('Chat mit Fotos, Dateien und Smileys')], ['help', V::t('Hilfe mit häufigen Fragen und direkter Frage an die Verwalter')]] as [$k, $cap]): ?>
       <figure><img src="<?= V::asset('/shot-' . $k . '-' . $gl . '.webp') ?>" alt="<?= V::e($cap) ?>" width="420" height="909" loading="lazy"><figcaption><?= V::e($cap) ?></figcaption></figure>
     <?php endforeach; ?>
   </div>

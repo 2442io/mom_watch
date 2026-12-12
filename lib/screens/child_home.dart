@@ -980,13 +980,18 @@ class NudgeBox extends StatelessWidget {
           ),
         ]),
         const SizedBox(height: 10),
-        SizedBox(
-          height: big ? 64 : 48,
+        // Mindesthöhe statt fester Höhe: in der großen Schrift (einfache App) bricht der Text sonst abgeschnitten um
+        ConstrainedBox(
+          constraints: BoxConstraints(minHeight: big ? 64 : 48),
           child: FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: p.warn, foregroundColor: Colors.white),
+            style: FilledButton.styleFrom(
+                backgroundColor: p.warn,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10)),
             icon: Icon(Icons.notifications_active_rounded, size: big ? 28 : 22),
             label: Text(ready ? tr('Nochmal erinnern') : tr('Nochmal erinnern ab {t}', {'t': hm.format(at)}),
-                style: TextStyle(fontSize: big ? 21 : 16, fontWeight: FontWeight.w700)),
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: big ? 21 : 16, fontWeight: FontWeight.w700, height: 1.15)),
             onPressed: ready ? onNudge : null,
           ),
         ),
