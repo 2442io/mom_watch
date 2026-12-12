@@ -1,0 +1,19 @@
+name: loud_alarm
+description: "Mom Watch: lauter Alarm trotz Lautlos (Android) – Prüfung, Einstellungen, Wecker-Lautstärke."
+version: 1.0.0
+publish_to: 'none'
+
+environment:
+  sdk: ^3.8.0
+  flutter: '>=3.3.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: at.momwatch.loud_alarm
+        pluginClass: LoudAlarmPlugin

@@ -15,6 +15,7 @@ import 'motion.dart';
 import 'scenes.dart';
 import 'palette.dart';
 import 'ui.dart';
+import 'loud_alarm_screen.dart';
 import 'daily_board.dart';
 import 'offline_banner.dart';
 import 'loc_mode.dart';
@@ -280,6 +281,7 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
                       Expanded(child: Text(_error!)),
                     ])),
                   UpdateBanner(update: s.update),
+                  const LoudAlarmBanner(),
                   FadeSlideIn(index: i++, child: _StatusHero(state: s)),
                   const WeatherCard(),
                   if (!s.push)

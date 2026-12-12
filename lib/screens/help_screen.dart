@@ -14,6 +14,8 @@ const helpFaq = <(String, String)>[
       'Unten auf „Check-in“ tippen, dann „Einrichten“ und Mama auswählen. Zeiten, Tage und wer informiert wird einstellen und speichern. Das können Gründer und Moderatoren des Netzwerks. Mama bekommt eine Nachricht und ab dann die Erinnerung.'),
   ('Was passiert bei Gelb oder Rot?',
       'Gelb: Du kannst kurz sagen, was los ist (z. B. „Bitte ruft mich an“). Dein Netzwerk bekommt eine Meldung, einer tippt „Ich kümmere mich“. Rot: Nach 5 Sekunden zum Abbrechen bekommen alle einen Alarm mit deinem Standort, wie beim Notruf.'),
+  ('Klingelt der Alarm auch, wenn das Handy lautlos ist?',
+      'Ja, auf Android. Alarme (Zeit abgelaufen, Notruf, keine Rückmeldung, fälliger Check-in) klingeln wie ein Wecker und stellen die Wecker-Lautstärke selbst auf laut. Einmal einrichten: Einstellungen › „Lauter Alarm“, bei jedem orangen Punkt auf den Knopf tippen, dann „Jetzt testen“ bei Lautlos. Normale Meldungen bleiben leise. Auf dem iPhone (ntfy) geht das leider nicht.'),
   ('Wie sage ich Bescheid, dass ich unterwegs bin?',
       'Auf der Übersicht unten „Ich bin unterwegs“ antippen, Aktivität und Rückkehrzeit wählen, Netzwerke auswählen und melden. 15 Minuten vor Ablauf erinnert dich die App. Zurück? „Bin zurück“ antippen.'),
   ('Was passiert, wenn ich mich nicht zurückmelde?',

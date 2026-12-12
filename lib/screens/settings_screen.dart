@@ -11,6 +11,8 @@ import 'help_screen.dart';
 import 'daily_settings_screen.dart';
 import 'stats_screen.dart';
 import 'safe_zones_screen.dart';
+import 'loud_alarm_screen.dart';
+import '../services/loud_alarm.dart';
 import '../services/i18n.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -73,6 +75,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (AlarmSetup.supported)
+            Card(
+              child: ValueListenableBuilder<AlarmSetup?>(
+                valueListenable: loudAlarmState,
+                builder: (context, la, _) => ListTile(
+                  leading: Icon(la == null || la.ready ? Icons.volume_up_rounded : Icons.volume_off_rounded,
+                      color: la != null && !la.ready ? Colors.orange.shade800 : null),
+                  title: Text(tr('Lauter Alarm')),
+                  subtitle: Text(la == null
+                      ? tr('Alarm klingelt auch bei Lautlos')
+                      : la.ready
+                          ? tr('Eingerichtet: klingelt auch bei Lautlos')
+                          : tr('Noch nicht fertig eingerichtet')),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LoudAlarmScreen())),
+                ),
+              ),
+            ),
           Card(
             child: ListTile(
               leading: const Icon(Icons.help_outline_rounded),
@@ -223,7 +243,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Padding(
             padding: EdgeInsets.all(8),
             child: Text(
-              tr('Wichtig bei Samsung: Einstellungen › Apps › Mom Watch › Akku › „Nicht eingeschränkt“ wählen, damit Alarme zuverlässig ankommen.'),
+              tr('Damit Alarme auch bei Lautlos laut klingeln und bei Samsung zuverlässig ankommen: oben „Lauter Alarm“ einrichten.'),
             ),
           ),
           if (!mama)

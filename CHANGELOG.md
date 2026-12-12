@@ -4,6 +4,13 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.25.0
+- Neu: **Lauter Alarm trotz Lautlos (Android).** Alarme (Zeit abgelaufen, Notruf, keine Rückmeldung, täglicher Check-in fällig) klingeln wie ein Wecker, auch wenn das Handy auf Lautlos oder Vibrieren steht. Bei jedem Alarm stellt die App die Wecker-Lautstärke selbst auf mindestens 85 % (auch schon beim Planen von Mamas Wecker und der Check-in-Erinnerung, damit sie ohne Netz laut läuten). Normale Meldungen bleiben leise.
+- Neu: **Einstellungen › „Lauter Alarm“** prüft Schritt für Schritt: Benachrichtigungen, Alarm-Kanal mit Ton, Vollbild-Alarm, Wecker-Lautstärke, Akku „nicht eingeschränkt“ und (empfohlen) „Nicht stören“ überschreiben. Jeder offene Punkt hat einen Knopf, der direkt die richtige Android-Einstellung öffnet (Akku: direkt das Fenster „Zulassen“). Bei Samsung zusätzlich der Hinweis auf „Apps im Standby / Tiefschlaf“. Dazu „Jetzt testen“, am besten bei Lautlos.
+- Solange ein nötiger Punkt fehlt, steht auf der Übersicht (auch bei Mama, groß) die Karte „Alarm noch nicht laut eingerichtet“. Sie verschwindet von selbst, sobald alles passt.
+- Hilfe: neue Frage „Klingelt der Alarm auch, wenn das Handy lautlos ist?“ (App und Web). Im Web steht für iPhones (ntfy), was dort geht: durch einen Fokus kommen ja, durch den Stumm-Schalter leider nicht (nur mit eigenem Apple-Account und „Critical Alerts“).
+- Die App fragt neu nach „Nicht stören“-Zugriff und Akku-Ausnahme (nur wenn du auf den Knopf tippst). Keine Datenbankänderung. Server-Upload nur für die neue Hilfe-Frage im Web; die Webseite ist unverändert.
+
 ## 0.24.0
 - Neu: **Update-Hinweis.** Gibt es eine neue App-Version, fragt die App einmal mit einem Fenster „Neue Version verfügbar · Jetzt installieren / Später“ (nach „Später“ erst in 3 Tagen wieder). Im Hintergrund kommt einmal pro Version eine Meldung „Neue Version von Mom Watch“, Antippen installiert. Dazu ein Punkt am Reiter „Einstellungen“ und das Banner oben, jetzt auch bei Mama (bei ihr ohne Fenster und ohne Meldung, nur das Banner).
 - Neu: **Verlauf nach Woche, Monat oder Jahr.** Übersicht › Verlauf › „Alle“: Touren pro Zeitraum mit Zusammenfassung (Touren, SOS, abgebrochen), ältere Zeiträume werden beim Scrollen nachgeladen („Ältere laden“). Auf der Übersicht stehen nur noch die letzten 5.

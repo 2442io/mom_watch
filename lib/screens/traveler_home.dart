@@ -21,6 +21,7 @@ import 'settings_screen.dart';
 import '../services/i18n.dart';
 import '../services/outbox.dart';
 import 'offline_banner.dart';
+import 'loud_alarm_screen.dart';
 
 /// Startseite für Mama: sehr groß, wenige Knöpfe.
 class TravelerHome extends StatefulWidget {
@@ -143,6 +144,7 @@ class _TravelerHomeState extends State<TravelerHome> with WidgetsBindingObserver
             : Column(children: [
                 const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: OfflineBanner(big: true)),
                 Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: UpdateBanner(update: s.update)),
+                const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: LoudAlarmBanner(big: true)),
                 const Padding(padding: EdgeInsets.fromLTRB(16, 6, 16, 0), child: WeatherCard(big: true)),
                 if (_error != null && Outbox.online.value)
                   Container(
