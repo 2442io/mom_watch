@@ -95,7 +95,7 @@ final class Logic
     {
         $url = self::mapsUrl($c);
         if (!$url && !empty($c['secret']) && !empty($c['loc_at'])) {
-            return 'Standort von ' . self::hhmm((int) $c['loc_at']) . ' ist verschlüsselt: in der App oder über „Standort ansehen“ öffnen.';
+            return 'Standort von ' . self::hhmm((int) $c['loc_at']) . ' ist verschlüsselt: in der App oder über „Karte“ öffnen.';
         }
         if (!$url) return 'Kein Standort verfügbar.';
         return 'Standort' . (!empty($c['loc_at']) ? ' von ' . self::hhmm((int) $c['loc_at']) : '') . ': ' . $url;

@@ -193,8 +193,10 @@
       if (!raw) { note(el, '🔒 Tour und Standort sind für andere Geräte verschlüsselt.'); continue; }
       var s = JSON.parse(dec.decode(raw)), cls = el.getAttribute('data-btn') || 'btn quiet';
       if (s.lat != null && s.lng != null) {
-        var a = document.createElement('a'); a.className = cls; a.target = '_blank'; a.rel = 'noopener';
-        a.href = 'https://www.google.com/maps/search/?api=1&query=' + (+s.lat) + ',' + (+s.lng); a.textContent = '📍 Standort';
+        // Karte mit Route auf der Detailseite (OpenStreetMap); ohne Detailseite wie früher Google Maps
+        var a = document.createElement('a'); a.className = cls; var m = el.getAttribute('data-map');
+        if (m) { a.href = m; } else { a.target = '_blank'; a.rel = 'noopener'; a.href = 'https://www.google.com/maps/search/?api=1&query=' + (+s.lat) + ',' + (+s.lng); }
+        a.textContent = '📍 Karte';
         el.appendChild(a);
       }
       if (s.link && /^https?:\/\//i.test(s.link)) {

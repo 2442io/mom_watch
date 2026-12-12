@@ -22,6 +22,7 @@ final class Help
         ['Warum bekomme ich keine Meldungen?', 'Prüfe unter „Handy“, ob ntfy eingerichtet ist, und schick dir eine Test-Meldung. In den iPhone-Einstellungen muss ntfy Mitteilungen senden dürfen.'],
         ['Wie lade ich jemanden ein?', 'Netzwerke › Netzwerk öffnen › Einladen: per E-Mail, als Link oder als QR-Code, den das andere Handy mit der Kamera scannt.'],
         ['Kann ich mit anderen gemeinsam unterwegs sein?', 'Ja. In der App beim Melden unter „Wer ist mit dabei?“ Leute aus dem Netzwerk auswählen. Alle, die dabei sind, können die Meldung beenden oder verlängern, auch hier im Web.'],
+        ['Wo sehe ich, wo jemand unterwegs gerade ist?', 'Direkt in der App: Bei der Tour zeigt eine kleine Karte den Weg und den letzten Standort. Antippen öffnet die große Karte mit Route, Weg in km und „Hinfahren“. Auf dem iPhone: in der ntfy-Meldung auf „Karte“ tippen oder die Tour auf der Webseite öffnen. Die Karte kommt von OpenStreetMap, die Route wird einen Tag nach dem Ende gelöscht.'],
         ['Sieht mein Netzwerk immer, wo ich bin?', 'Nein. Nur während einer Unterwegs-Meldung, und du wählst: live, alle 5, 15 oder 30 Minuten oder gar nicht. Auf der Karte steht, wie der Standort geteilt wird.'],
     ];
 

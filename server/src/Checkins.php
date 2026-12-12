@@ -171,7 +171,9 @@ final class Checkins
         ] + (self::locEvery($opt['loc_every'] ?? 0) < 0 ? [] : self::locFields($loc));
         if ($custom) Activities::remember($member['id'], $custom);
         // Ende-zu-Ende ersetzt Klartext-Link und -Standort
-        Db::insert('checkins', array_merge($row, self::secretFields($opt['secret'] ?? null, !empty($opt['secret_loc']))));
+        $row = array_merge($row, self::secretFields($opt['secret'] ?? null, !empty($opt['secret_loc'])));
+        Db::insert('checkins', $row);
+        self::trackPoint($id, $row);
         foreach ($nets as $n) Db::insert('checkin_networks', ['checkin_id' => $id, 'network_id' => $n]);
         self::companions($id, $member['id'], $nets, $opt['with'] ?? null);
         self::event($id, $member['id'], 'start');
@@ -216,6 +218,7 @@ final class Checkins
         $f = ['loc_every' => $e, 'updated_at' => time()];
         if ($e < 0) {
             $f += ['lat' => null, 'lng' => null, 'acc' => null, 'loc_at' => null];
+            Db::run('DELETE FROM {track} WHERE checkin_id = ?', [$c['id']]); // auch die Route verschwindet
             if ($secret !== null) $f['secret'] = $secret === '' ? null : E2e::normalize($secret);
         }
         Db::update('checkins', $f, 'id = ?', [$c['id']]);
@@ -242,6 +245,7 @@ final class Checkins
         if (!$f) return $c;
         $now = time();
         if ($ts !== null && $ts > $now - 86400 && $ts < $now) $f['loc_at'] = $ts;
+        self::trackPoint($c['id'], $f); // auch ein älterer Fix gehört zur Route
         if (!empty($c['loc_at']) && isset($f['loc_at']) && (int) $c['loc_at'] > $f['loc_at']) return $c;
         Db::update('checkins', $f + ['updated_at' => time()], 'id = ?', [$c['id']]);
         return self::load($c['id']);
@@ -253,6 +257,7 @@ final class Checkins
         $open = self::openFor($member['id']);
         $where = $secret !== null && E2e::valid($secret, 4096) ? self::secretFields($secret, true) : self::locFields($loc);
         if ($open) {
+            self::trackPoint($open['id'], $where);
             if ($open['status'] === 'sos') {
                 if ($where) Db::update('checkins', $where + ['updated_at' => time()], 'id = ?', [$open['id']]);
                 return self::load($open['id']);
@@ -265,6 +270,7 @@ final class Checkins
             'id' => $id, 'member_id' => $member['id'], 'activity' => 'sonstiges', 'duration_min' => 0, 'status' => 'sos',
             'started_at' => $now, 'deadline' => $now, 'sos_at' => $now, 'sos_reason' => $reason, 'updated_at' => $now, 'created_at' => $now,
         ] + $where);
+        self::trackPoint($id, $where);
         // Notruf geht an alle eigenen Netzwerke
         foreach (Networks::ids($member['id']) as $n) Db::insert('checkin_networks', ['checkin_id' => $id, 'network_id' => $n]);
         $after = self::load($id);
@@ -334,6 +340,7 @@ final class Checkins
             if (!empty($d['noack'])) self::deliver(Logic::noAck($after), $after);
             if (!empty($d['reescalate'])) self::deliver(Logic::reescalation($after), $after);
         }
+        self::purgeTracks($now);
         try {
             $n += Daily::tick($now); // täglicher Check-in
         } catch (\Throwable $e) {
@@ -420,6 +427,72 @@ final class Checkins
      * Ende-zu-Ende: Tour-Link und Standort stecken verschlüsselt in „secret“. Klartext-Felder werden dann geleert.
      * $hasLoc: der Umschlag enthält einen Standort (dann gilt loc_at = jetzt).
      */
+    /** Höchstens so viele Punkte pro Tour (live alle 30 s ≈ 40 Stunden). */
+    public const TRACK_MAX = 5000;
+    /** So lange nach dem Ende bleibt die Route noch sichtbar, dann wird sie gelöscht. */
+    public const TRACK_KEEP = 86400;
+
+    /** Standort-Felder einer Änderung zusätzlich als Punkt der Route merken. */
+    private static function trackPoint(string $id, array $f): void
+    {
+        $at = (int) ($f['loc_at'] ?? 0);
+        $secret = $f['secret'] ?? null;
+        if ($at <= 0 || ($secret === null && !isset($f['lat'], $f['lng']))) return;
+        try {
+            // gleiche Sekunde: der neuere Punkt ersetzt den alten
+            Db::run('DELETE FROM {track} WHERE checkin_id = ? AND at = ?', [$id, $at]);
+            if ((int) Db::value('SELECT COUNT(*) FROM {track} WHERE checkin_id = ?', [$id]) >= self::TRACK_MAX) return;
+            Db::insert('track', ['checkin_id' => $id, 'at' => $at, 'lat' => $secret === null ? $f['lat'] : null,
+                'lng' => $secret === null ? $f['lng'] : null, 'acc' => $secret === null ? ($f['acc'] ?? null) : null, 'secret' => $secret]);
+        } catch (\Throwable $e) {
+            error_log('Mom Watch Route: ' . $e->getMessage()); // z. B. Migration noch nicht gelaufen
+        }
+    }
+
+    /**
+     * Route einer Tour für die Karte: Punkte nach $since (Unix-Sekunden), zeitlich gleichmäßig auf höchstens $max
+     * ausgedünnt (der letzte Punkt ist immer dabei). Bei Ende-zu-Ende liefert jeder Punkt nur seinen Umschlag.
+     */
+    public static function track(array $c, int $since = 0, int $max = 400): array
+    {
+        if ((int) ($c['loc_every'] ?? 0) < 0) return [];
+        $rows = Db::all('SELECT at, lat, lng, acc, secret FROM {track} WHERE checkin_id = ? AND at > ? ORDER BY at', [$c['id'], $since]);
+        $n = count($rows);
+        $max = max(2, min(2000, $max));
+        if ($n > $max) {
+            $keep = [];
+            for ($i = 0; $i < $max - 1; $i++) $keep[] = $rows[intdiv($i * $n, $max)];
+            $keep[] = $rows[$n - 1];
+            $rows = $keep;
+        }
+        return array_map(static fn($r) => $r['secret'] !== null
+            ? ['at' => (int) $r['at'], 'secret' => $r['secret']]
+            : ['at' => (int) $r['at'], 'lat' => (float) $r['lat'], 'lng' => (float) $r['lng'], 'acc' => $r['acc'] !== null ? (float) $r['acc'] : null], $rows);
+    }
+
+    /** Gibt es für die Tour eine Route (dann zeigt die Detailseite die Karte)? */
+    public static function hasTrack(array $c): bool
+    {
+        if ((int) ($c['loc_every'] ?? 0) < 0) return false;
+        try {
+            return (bool) Db::value('SELECT 1 FROM {track} WHERE checkin_id = ? LIMIT 1', [$c['id']]);
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    /** Routen beendeter Touren nach TRACK_KEEP löschen (läuft mit dem Timer). */
+    public static function purgeTracks(?int $now = null): int
+    {
+        $now ??= time();
+        try {
+            return Db::run("DELETE FROM {track} WHERE checkin_id IN (SELECT id FROM {checkins} WHERE status = 'done' AND ended_at < ?)",
+                [$now - self::TRACK_KEEP])->rowCount();
+        } catch (\Throwable $e) {
+            return 0;
+        }
+    }
+
     private static function secretFields(mixed $secret, bool $hasLoc): array
     {
         if (!is_string($secret) || !E2e::valid($secret, 4096)) return [];

@@ -55,6 +55,10 @@ loc=$(curl -s -o /dev/null -w '%{redirect_url}' -X POST -d "csrf=$csrf&activity=
 mid=$(echo "$loc" | sed 's#.*/m/##')
 trip=$(curl -s "$loc")
 t "Eigene Meldung mit Tour-Link" '[[ "$trip" == *"Hochschwab"* && "$trip" == *"https://komoot.de/tour/1"* ]]'
+t "Offene Tour zeigt Karte (OpenStreetMap)" '[[ "$trip" == *"id=\"karte-map\""* && "$trip" == *"leaflet.js"* ]]'
+t "Route als JSON (noch leer)" '[[ "$(curl -s $B/m/${mid%%\?*}/route)" == *"\"points\":[]"* ]]'
+t "Leaflet und Karten-Skript ausgeliefert" '[[ $(curl -s -o /dev/null -w "%{http_code}" $B/assets/leaflet/leaflet.js) == 200 && $(curl -s -o /dev/null -w "%{http_code}" $B/assets/track.js) == 200 ]]'
+t "Fremde Route: 404" '[[ $(curl -s -o /dev/null -w "%{http_code}" $B/m/0123456789abcdef/route) == 404 ]]'
 curl -s -o /dev/null -X POST -d "csrf=$csrf&do=extend&minutes=60&reason=Hütte+offen" $B/m/$mid
 t "Verlängern mit Grund" '[[ "$(curl -s $B/m/$mid)" == *"Hütte offen"* ]]'
 curl -s -o /dev/null -X POST -d "csrf=$csrf&do=cancel&reason=Wetter" $B/m/$mid

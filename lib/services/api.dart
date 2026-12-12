@@ -554,6 +554,10 @@ class Api {
   }
 
   /// Verlauf nach Woche/Monat/Jahr, Seite 0 = aktueller Zeitraum.
+  /// Route einer Tour (für die Karte). Nur Punkte nach [since] (Unix-Sekunden).
+  Future<Map<String, dynamic>> track(String id, {int since = 0, int max = 600}) async =>
+      _call('GET', '/checkins/$id/track?since=$since&max=$max');
+
   Future<HistoryPage> history({String group = 'week', int page = 0}) async =>
       HistoryPage.fromJson(await _call('GET', '/history?group=$group&page=$page'));
 

@@ -243,7 +243,7 @@ final class App
             require MW_ROOT . '/public/sso.php';
             return true;
         }
-        if (!preg_match('#^/(assets/[a-z0-9._-]+|manifest\.webmanifest|mom-watch\.apk)$#', $path)) return false;
+        if (!preg_match('#^/(assets/(leaflet/(images/)?)?[a-z0-9_-][a-z0-9._-]*|manifest\.webmanifest|mom-watch\.apk)$#', $path) || str_contains($path, '..')) return false;
         $file = $path === '/mom-watch.apk' ? (string) self::apkFile() : MW_ROOT . '/public' . $path;
         if (!is_file($file)) return false;
         $types = ['css' => 'text/css; charset=utf-8', 'js' => 'application/javascript; charset=utf-8', 'js' => 'application/javascript', 'svg' => 'image/svg+xml', 'png' => 'image/png',

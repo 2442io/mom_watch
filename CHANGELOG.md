@@ -4,6 +4,14 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.26.0
+- Neu: **Karte mit Route direkt in der App** statt nur ein Link zu Google Maps. Bei jeder Unterwegs-Meldung mit geteiltem Standort zeigt die Tour-Karte eine kleine Karte mit dem bisherigen Weg und dem letzten Standort (Avatar mit pulsierendem Ring, Uhrzeit und km). Antippen öffnet die große Karte: ganze Route, Weg in km, Start und Rückkehrzeit, „Ganze Route“, „Hinfahren“ (Navigation) und Anrufen. Sie aktualisiert sich alle 30 Sekunden. Bei Alarm ist die Route rot. Auf deiner eigenen Tour siehst du dieselbe Karte, also genau das, was dein Netzwerk sieht.
+- Kartenbild von **OpenStreetMap**: kostenlos, ohne Google, ohne Schlüssel. Im Dunkelmodus abgedunkelt.
+- **Webseite (iPhones/ntfy):** Die Seite der Tour hat jetzt die Karte mit Route (Leaflet, im Paket enthalten). In der ntfy-Meldung führt der Knopf „📍 Karte“ direkt dorthin. Bei Ende-zu-Ende entschlüsselt der Browser jeden Punkt selbst.
+- **Datenschutz:** Jeder geteilte Standort wird während der Tour als Punkt der Route gespeichert (bei Ende-zu-Ende verschlüsselt, der Server sieht keine Orte). Einen Tag nach dem Ende wird die Route gelöscht, bei „Standort nicht teilen“ sofort. Höchstens 5000 Punkte pro Tour; die Karte lädt höchstens 600, gleichmäßig ausgedünnt, und danach nur neue Punkte.
+- Hilfe: neue Frage „Wo sehe ich, wo jemand unterwegs gerade ist?“ (App und Web). Webseite: „Live-Standort mit Karte“.
+- Datenbank: neue Tabelle `track` (Migration 016, läuft beim Server-Update automatisch). Server- und Webseiten-Upload nötig.
+
 ## 0.25.0
 - Neu: **Lauter Alarm trotz Lautlos (Android).** Alarme (Zeit abgelaufen, Notruf, keine Rückmeldung, täglicher Check-in fällig) klingeln wie ein Wecker, auch wenn das Handy auf Lautlos oder Vibrieren steht. Bei jedem Alarm stellt die App die Wecker-Lautstärke selbst auf mindestens 85 % (auch schon beim Planen von Mamas Wecker und der Check-in-Erinnerung, damit sie ohne Netz laut läuten). Normale Meldungen bleiben leise.
 - Neu: **Einstellungen › „Lauter Alarm“** prüft Schritt für Schritt: Benachrichtigungen, Alarm-Kanal mit Ton, Vollbild-Alarm, Wecker-Lautstärke, Akku „nicht eingeschränkt“ und (empfohlen) „Nicht stören“ überschreiben. Jeder offene Punkt hat einen Knopf, der direkt die richtige Android-Einstellung öffnet (Akku: direkt das Fenster „Zulassen“). Bei Samsung zusätzlich der Hinweis auf „Apps im Standby / Tiefschlaf“. Dazu „Jetzt testen“, am besten bei Lautlos.

@@ -309,3 +309,9 @@ h1{font-size:30px;letter-spacing:-.025em}
 .react-pick button:hover{transform:scale(1.25)}
 @keyframes react-pop{from{transform:scale(.3);opacity:0}}
 @media (prefers-reduced-motion:reduce){.react{animation:none}}
+
+/* Karte mit Route (OpenStreetMap über Leaflet) */
+.map-card{padding:12px}
+.mw-map{height:340px;border-radius:calc(var(--radius) - 6px);overflow:hidden;background:var(--brand-soft);z-index:0}
+.mw-map .leaflet-control-attribution{font-size:10px}
+@media (prefers-color-scheme: dark){.mw-map .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.9)}}
