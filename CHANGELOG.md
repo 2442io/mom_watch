@@ -4,6 +4,11 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.26.3
+- Behoben (App): **Ohne Verbindung zum Server war die Übersicht leer** („Keine Verbindung zum Server.“). Die App speichert jetzt den zuletzt geladenen Stand auf dem Handy und zeigt ihn weiter an, oben mit dem Hinweis „Keine Verbindung · Stand von 17:42“. Sie versucht es alle 20 Sekunden wieder, Meldungen warten wie gewohnt im Postausgang. Beim Öffnen der App ist der letzte Stand sofort da, bevor der Server antwortet. Gilt auch für Mamas einfache App. Deutsch und Englisch.
+- Auch eine Antwort, die nicht vom Mom-Watch-Server kommt (z. B. Sperrseite des Hosters bei abgelehnter IP, Wartungsseite), gilt jetzt als „nicht erreichbar“ statt als Fehler.
+- Nur die App ist neu (Update in der App). Kein Server- oder Webseiten-Upload nötig, keine Datenbankänderung.
+
 ## 0.26.2
 - Behoben (Webseite): **Bildergalerie „So sieht die App aus“ ließ sich am Computer nicht bewegen.** Auf breiten Bildschirmen waren die Handys links und rechts abgeschnitten, aber weder Wischen noch Scrollen ging. Jetzt ist es ein richtiges Karussell: Pfeile links und rechts, mit der Maus ziehen, Pfeiltasten, Punkte darunter zum Springen, sanft ausgeblendete Ränder. Fährt man mit der Maus über ein Handy, hebt es sich leicht an. Am Handy wischt man wie gewohnt. Deutsch und Englisch.
 - Nur Webseiten-Upload nötig.
