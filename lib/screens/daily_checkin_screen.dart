@@ -389,11 +389,15 @@ class _CodeSliderState extends State<CodeSlider> with SingleTickerProviderStateM
             child: Container(
               color: DailyColors.of(code),
               alignment: Alignment.center,
-              child: Text(label,
-                  maxLines: 1,
-                  overflow: TextOverflow.fade,
-                  softWrap: false,
-                  style: TextStyle(color: code == 'problem' ? DailyColors.problemInk : Colors.white, fontWeight: FontWeight.w800, fontSize: on ? 18.5 : 17)),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              // Große Schrift (einfache App) oder schmales Handy: lieber etwas kleiner als abgeschnitten
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(label,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: TextStyle(color: code == 'problem' ? DailyColors.problemInk : Colors.white, fontWeight: FontWeight.w800, fontSize: on ? 18.5 : 17)),
+              ),
             ),
           ),
         );

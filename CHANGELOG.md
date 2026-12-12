@@ -4,6 +4,12 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.25.1
+- Behoben: **Einfache App (Mama/Oma): Schrift und Icons waren klein, nur die Knöpfe groß.** Jetzt ist alles groß, auf jeder Seite der einfachen App (Startseite, Einstellungen, Hilfe, Notruf, täglicher Check-in, Hinweise und Fenster): kleine Schrift wird um 40 % größer, große Überschriften bleiben, wie sie sind. Icons wachsen mit, die Kopfzeile ist höher. Hat jemand am Handy selbst noch größere Schrift eingestellt, gilt die. Die Felder „Gut / Problem / Alarm“ im Check-in verkleinern ihre Schrift notfalls, statt abgeschnitten zu werden.
+- Behoben: **Push „Anna ist unterwegs“ antippen führte ins Leere** (Sperrbildschirm bzw. die Seite, auf der man zuletzt war). Jetzt öffnet sich direkt die Seite „Bitte bestätigen“ mit genau dieser Tour und dem Knopf „Gesehen“, auch wenn die App ganz zu war. Danach „Danke! Anna sieht jetzt, dass du es gesehen hast“ und „Zur Übersicht“. Bei Alarm (keine Rückmeldung, SOS) steht dort „Ich kümmere mich“. Meldungen zur eigenen Tour („Zeit ist um“, „Noch 15 Minuten“) öffnen die Übersicht mit „Bin zurück“ und „Verlängern“; Chat-Meldungen den Reiter Chat.
+- Neu: **Knopf „👍 Gesehen“ direkt in der Benachrichtigung** (bei „ist unterwegs“, Erinnerung und „Bitte bestätigen“), bei Alarm „🏃 Ich kümmere mich“. Wirkt, ohne die App zu öffnen, auch am Sperrbildschirm.
+- Nur App. Kein Server-Upload nötig, keine Datenbankänderung (Versionsnummer von Server und Webseite trotzdem mitgezogen).
+
 ## 0.25.0
 - Neu: **Lauter Alarm trotz Lautlos (Android).** Alarme (Zeit abgelaufen, Notruf, keine Rückmeldung, täglicher Check-in fällig) klingeln wie ein Wecker, auch wenn das Handy auf Lautlos oder Vibrieren steht. Bei jedem Alarm stellt die App die Wecker-Lautstärke selbst auf mindestens 85 % (auch schon beim Planen von Mamas Wecker und der Check-in-Erinnerung, damit sie ohne Netz laut läuten). Normale Meldungen bleiben leise.
 - Neu: **Einstellungen › „Lauter Alarm“** prüft Schritt für Schritt: Benachrichtigungen, Alarm-Kanal mit Ton, Vollbild-Alarm, Wecker-Lautstärke, Akku „nicht eingeschränkt“ und (empfohlen) „Nicht stören“ überschreiben. Jeder offene Punkt hat einen Knopf, der direkt die richtige Android-Einstellung öffnet (Akku: direkt das Fenster „Zulassen“). Bei Samsung zusätzlich der Hinweis auf „Apps im Standby / Tiefschlaf“. Dazu „Jetzt testen“, am besten bei Lautlos.

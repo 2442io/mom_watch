@@ -732,4 +732,18 @@ const en = <String, String>{
   'Alle, die noch nicht bestätigt haben, bekommen eine Meldung mit Ton, auch bei Lautlos.': 'Everyone who hasn\'t confirmed yet gets a notification with sound, even in silent mode.',
   'Was mache ich, wenn niemand meine Meldung bestätigt?': 'What if nobody confirms my report?',
   'Auf deiner Tour-Karte steht dann „Noch hat niemand bestätigt“ mit dem Knopf „Nochmal erinnern“ (ab 3 Minuten nach dem Melden, danach alle 5 Minuten). Alle, die noch nicht „Gesehen“ getippt haben, bekommen eine Meldung mit Ton, auf Android auch bei Lautlos. Nach 10 Minuten erinnert der Server sie außerdem von selbst.': 'Your trip card then shows “Nobody has confirmed yet” with the button “Remind again” (from 3 minutes after reporting, then every 5 minutes). Everyone who hasn\'t tapped “Seen” gets a notification with sound, on Android even in silent mode. After 10 minutes the server also reminds them by itself.',
+  // 0.25.1: aus der Meldung bestätigen
+  'Einen Moment …': 'One moment …',
+  'Schon erledigt': 'Already done',
+  'Diese Meldung ist schon beendet. In der Übersicht siehst du alles, was gerade los ist.': 'This report has already ended. The overview shows everything that\'s going on right now.',
+  '{name} braucht Hilfe!': '{name} needs help!',
+  '{name} kümmert sich schon.': '{name} is already taking care of it.',
+  'Bitte anrufen und „Ich kümmere mich“ tippen, damit die anderen Bescheid wissen.': 'Please call and tap “I\'ll take care of it” so the others know.',
+  'Danke!': 'Thank you!',
+  '{name} sieht jetzt, dass du es gesehen hast.': '{name} can now see that you\'ve seen it.',
+  'Schon bestätigt von {who}. Du musst nichts mehr tun.': 'Already confirmed by {who}. Nothing more to do.',
+  'Bitte tippe auf „Gesehen“, damit {name} weiß, dass es jemand bemerkt hat.': 'Please tap “Seen” so {name} knows someone noticed.',
+  'Zur Übersicht': 'To the overview',
+  '👍 Gesehen': '👍 Seen',
+  '🏃 Ich kümmere mich': '🏃 I\'ll take care of it',
 };

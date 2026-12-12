@@ -10,6 +10,7 @@ import 'screens/networks_screen.dart';
 import 'screens/chat_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/pair_screen.dart';
+import 'screens/senior.dart';
 import 'screens/traveler_home.dart';
 import 'services/api.dart';
 import 'services/models.dart';
@@ -188,7 +189,11 @@ class MomWatchApp extends StatelessWidget {
         darkTheme: buildTheme(Brightness.dark),
         navigatorKey: appNavigator,
         // hängender Tastatur-Abstand (Samsung) schneidet sonst Seiten ab
-        builder: (context, child) => KeyboardGuard(child: child ?? const SizedBox()),
+        // Einfache App (Mama): Schrift und Icons überall groß, auch auf Seiten darüber
+        builder: (context, child) => ValueListenableBuilder<bool>(
+          valueListenable: Api.seniorMode,
+          builder: (context, senior, _) => SeniorScope(on: senior, child: KeyboardGuard(child: child ?? const SizedBox())),
+        ),
         home: Root(key: ValueKey(lang)),
       ),
     );
@@ -254,6 +259,22 @@ class _RootState extends State<Root> with WidgetsBindingObserver {
     } else if (what == tapCheckin && Api.instance.role != 'mama') {
       nav?.popUntil((r) => r.isFirst);
       homeTab.value = 1;
+    } else if (what == tapChat && Api.instance.role != 'mama') {
+      nav?.popUntil((r) => r.isFirst);
+      homeTab.value = 2;
+    } else if (what.startsWith(tapTrip)) {
+      // „Anna ist unterwegs“ & Co.: gleich die Tour mit „Gesehen“ / „Ich kümmere mich“.
+      // Eigene Tour (oder Mama): Startseite, dort stehen „Bin zurück“ und „Verlängern“.
+      final id = what.substring(tapTrip.length);
+      nav?.popUntil((r) => r.isFirst);
+      if (Api.instance.role == 'mama' || Api.instance.last?.checkin?.id == id) {
+        homeTab.value = 0;
+      } else {
+        nav?.push(MaterialPageRoute(builder: (_) => TripConfirmScreen(checkinId: id)));
+      }
+    } else if (what == tapHome) {
+      nav?.popUntil((r) => r.isFirst);
+      homeTab.value = 0;
     }
   }
 
