@@ -51,7 +51,15 @@ class Api {
 
   String server = kDefaultServer;
   String? token;
-  String role = 'kind';
+  String _role = 'kind';
+  String get role => _role;
+  set role(String r) {
+    _role = r;
+    seniorMode.value = r == 'mama';
+  }
+
+  /// Einfache App (Mama): alles groß (siehe SeniorScope).
+  static final seniorMode = ValueNotifier<bool>(false);
   AppState? last;
 
   bool get paired => token != null;
@@ -67,6 +75,7 @@ class Api {
     final p = await SharedPreferences.getInstance();
     await p.remove('token');
     await p.remove('role');
+    role = 'kind';
     token = null;
     last = null;
   }
@@ -410,6 +419,13 @@ class Api {
       _state(await _call('POST', '/checkins/$id/nudge'));
 
   // ── Kinder ──
+  /// Knopf direkt in der Meldung („Gesehen“ / „Ich kümmere mich“): nur senden, ohne Zustand zu verarbeiten
+  /// (läuft auch im Hintergrund, wenn die App zu ist).
+  Future<void> quickAction(String id, String action) async {
+    if (action != 'ack' && action != 'care') return;
+    await _call('POST', '/checkins/$id/$action');
+  }
+
   Future<AppState> ack(String id) async =>
       _state(await _call('POST', '/checkins/$id/ack'));
   Future<AppState> care(String id) async =>
