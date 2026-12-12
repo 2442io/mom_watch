@@ -4,6 +4,11 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.26.1
+- **Webseite: „Das ist neu“ ganz oben.** Direkt unter dem Überblick stehen jetzt die neuesten Funktionen mit Bildern aus der App: Karte mit Route (0.26), lauter Alarm trotz Lautlos (0.25), „Gesehen“ direkt aus der Meldung und die große einfache App mit „Nochmal erinnern“ (0.25). Oben im Menü der neue Punkt „Neu“. Die Bildergalerie hat zusätzlich die Karte. Deutsch und Englisch.
+- Behoben (App): In der einfachen App (große Schrift) war der Knopf „Nochmal erinnern ab …“ zu niedrig, der Text wurde abgeschnitten. Der Knopf wächst jetzt mit.
+- Webseiten-Upload nötig (und App für den Knopf). Kein Server-Upload nötig, keine Datenbankänderung.
+
 ## 0.26.0
 - Neu: **Karte mit Route direkt in der App** statt nur ein Link zu Google Maps. Bei jeder Unterwegs-Meldung mit geteiltem Standort zeigt die Tour-Karte eine kleine Karte mit dem bisherigen Weg und dem letzten Standort (Avatar mit pulsierendem Ring, Uhrzeit und km). Antippen öffnet die große Karte: ganze Route, Weg in km, Start und Rückkehrzeit, „Ganze Route“, „Hinfahren“ (Navigation) und Anrufen. Sie aktualisiert sich alle 30 Sekunden. Bei Alarm ist die Route rot. Auf deiner eigenen Tour siehst du dieselbe Karte, also genau das, was dein Netzwerk sieht.
 - Kartenbild von **OpenStreetMap**: kostenlos, ohne Google, ohne Schlüssel. Im Dunkelmodus abgedunkelt.

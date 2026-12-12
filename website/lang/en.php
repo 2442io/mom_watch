@@ -206,4 +206,18 @@ return [
     'Verlauf aller Touren nach Woche, Monat oder Jahr, ältere werden beim Scrollen nachgeladen.' => 'History of all trips by week, month or year, older ones load as you scroll.',
     'Übersicht: wer unterwegs ist, mit Landschaft der Jahreszeit und Wetter-Hinweis' => 'Overview: who is out, with a seasonal landscape and weather tip',
     'Verlauf nach Woche, Monat oder Jahr' => 'History by week, month or year',
+    // 0.26.1: Abschnitt „Das ist neu“
+    'Neu' => 'New',
+    'Karte mit Route, lauter Alarm trotz Lautlos' => 'Map with route, loud alarm even on silent',
+    'Neu in der App' => 'New in the app',
+    'Das ist neu' => 'What\'s new',
+    'Karte mit Route' => 'Map with route',
+    'Wo ist jemand gerade, und welchen Weg ist er gegangen? Die Karte zeigt es direkt in der App, mit OpenStreetMap statt Google. Nur während der Tour, verschlüsselt.' => 'Where is someone right now, and which way did they go? The map shows it right in the app, with OpenStreetMap instead of Google. Only during the trip, encrypted.',
+    'Lauter Alarm trotz Lautlos' => 'Loud alarm even on silent',
+    'Ein Alarm klingelt auf Android laut, auch wenn das Handy auf lautlos steht oder „Nicht stören“ an ist. Die App prüft, ob alles richtig eingestellt ist.' => 'On Android an alarm rings loudly, even when the phone is on silent or “Do not disturb” is on. The app checks that everything is set up right.',
+    '„Gesehen“ direkt aus der Meldung' => '“Seen” right from the notification',
+    'Meldung antippen, und die App öffnet gleich „Bitte bestätigen“. Oder in der Meldung selbst auf „Gesehen“ oder „Ich kümmere mich“ tippen.' => 'Tap the notification and the app opens “Please confirm” straight away. Or tap “Seen” or “I\'ll handle it” in the notification itself.',
+    'Einfache App, groß und mit „Nochmal erinnern“' => 'Simple app, large and with “Remind again”',
+    'Für Mama ist alles groß und gut lesbar. Hat noch niemand bestätigt, erinnert ein Tipp alle noch einmal mit Ton.' => 'For Mum everything is large and easy to read. If nobody has confirmed yet, one tap reminds everyone again with sound.',
+    'Karte mit dem bisherigen Weg, nur während der Tour' => 'Map with the way so far, only during the trip',
 ];
