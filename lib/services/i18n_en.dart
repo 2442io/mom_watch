@@ -549,6 +549,9 @@ const en = <String, String>{
   'Dein Netzwerk sieht deinen Standort alle {n} Minuten, bis du die Meldung beendest.': 'Your network sees your location every {n} minutes until you end the check-in.',
   'Dein Netzwerk sieht deinen aktuellen Standort, bis du die Meldung beendest.': 'Your network sees your current location until you end the check-in.',
   'Kein Netz': 'No signal',
+  'Keine Verbindung · Stand von {t}': 'No connection · as of {t}',
+  'Das sind die zuletzt geladenen Daten. Meldungen werden gesendet, sobald der Server wieder erreichbar ist.':
+      'This is the last loaded data. Reports are sent as soon as the server is reachable again.',
   'Kein Netz · 1 Meldung wartet': 'No signal · 1 update waiting',
   'Kein Netz · {n} Meldungen warten': 'No signal · {n} updates waiting',
   'Was du jetzt meldest, bleibt auf dem Handy und wird automatisch gesendet, sobald wieder Netz da ist.': 'Whatever you report now stays on your phone and is sent automatically as soon as you have signal again.',
