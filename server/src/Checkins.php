@@ -288,6 +288,27 @@ final class Checkins
         }
     }
 
+    /**
+     * „Nochmal erinnern“: Die Person unterwegs (oder ein Mitreisender) erinnert das Netzwerk von Hand, solange niemand bestätigt hat.
+     * @return string|null Fehlermeldung oder null
+     */
+    public static function nudge(array $c): ?string
+    {
+        if ($c['status'] !== 'active') return 'Die Meldung läuft nicht mehr.';
+        if (!empty($c['acks'])) return 'Schon bestätigt.';
+        $now = time();
+        if ($now < Logic::nudgeAt($c, self::lastNudge($c['id']))) return 'Bitte noch kurz warten.';
+        Kv::set('nudge:' . $c['id'], (string) $now);
+        self::deliver(Logic::nudge($c), $c);
+        return null;
+    }
+
+    public static function lastNudge(string $checkinId): ?int
+    {
+        $v = Kv::get('nudge:' . $checkinId);
+        return $v === null ? null : (int) $v;
+    }
+
     public static function takeCare(array $c, array $member): array
     {
         self::ack($c, $member);

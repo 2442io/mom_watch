@@ -50,6 +50,25 @@ void main() {
 
     AlarmSetup.debugOverride = offen;
     await base.shot(t, 'v025-6-lauter-alarm-dunkel', const LoudAlarmScreen(), b: Brightness.dark);
+    // „Nochmal erinnern“ auf der eigenen Tour (noch niemand hat bestätigt)
+    AlarmSetup.debugOverride = fertig;
+    loudAlarmState.value = fertig;
+    Api.mock = (m, p, b) => base.mock(m, p, b, busy: false, mine: true);
+    t.view.physicalSize = const Size(412 * 2.5, 1250 * 2.5);
+    await base.shot(t, 'v025-8-nochmal-erinnern', base.HomeShellForShots());
+    t.view.physicalSize = const Size(412 * 2.5, 892 * 2.5);
+    Api.instance.role = 'mama';
+    Api.mock = (m, p, b) async => p == '/state'
+        ? {
+            ...base.state(busy: false, mine: false),
+            'me': {'id': 'mama', 'name': 'Mama', 'role': 'mama', 'phone': ''},
+            'family': [{'name': 'Christoph', 'phone': '+43 660 1'}],
+            'checkin': {...base.trip('m2', 'Mama', 'spazieren', '', 4, 56), 'nudge_at': base.now + 120},
+          }
+        : base.mock(m, p, b);
+    await base.shot(t, 'v025-9-mama-erinnern', TravelerHome(onUnpair: () {}));
+    Api.instance.role = 'kind';
+    AlarmSetup.debugOverride = offen;
     I18n.lang.value = 'en';
     await base.shot(t, 'v025-7-loud-alarm-en', const LoudAlarmScreen());
     I18n.lang.value = 'de';

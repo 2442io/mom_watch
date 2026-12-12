@@ -405,6 +405,10 @@ class Api {
   Future<Map<String, dynamic>> saveDailyPlan(String memberId, Map<String, dynamic> plan) async =>
       _call('POST', '/daily/plans/$memberId', plan);
 
+  /// „Nochmal erinnern“: alle, die die eigene Meldung noch nicht bestätigt haben, bekommen sie erneut mit Ton.
+  Future<AppState> nudge(String id) async =>
+      _state(await _call('POST', '/checkins/$id/nudge'));
+
   // ── Kinder ──
   Future<AppState> ack(String id) async =>
       _state(await _call('POST', '/checkins/$id/ack'));

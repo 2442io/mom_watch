@@ -53,6 +53,15 @@ $cardUrl = '/m/' . $c['id'];
   <?php if ($c['handled_by_name']): ?><p class="chip" style="margin-top:10px"><?= V::icon('run', 16) ?> <?= V::e($c['handled_by_name']) ?> kümmert sich</p><?php endif; ?>
 
   <div class="stack">
+    <?php if ($ctl && !$acked && $c['status'] === 'active' && !$planned): $nAt = L::nudgeAt($c, \MomWatch\Checkins::lastNudge($c['id'])); ?>
+      <div class="card" style="background:var(--warn-soft, #FFF3E0);padding:12px 14px;margin:0">
+        <p style="margin:0 0 8px"><b>Noch hat niemand bestätigt.</b></p>
+        <?= V::form($cardUrl, $me) ?><input type="hidden" name="do" value="nudge">
+          <button class="btn block" style="background:#C2410C;color:#fff"<?= $nAt > $now ? ' disabled' : '' ?>><?= V::icon('bell', 18) ?> <?= $nAt > $now ? 'Nochmal erinnern ab ' . V::time($nAt) : 'Nochmal erinnern' ?></button>
+        </form>
+        <p class="muted small" style="margin:6px 0 0">Alle, die noch nicht bestätigt haben, bekommen eine Meldung mit Ton.</p>
+      </div>
+    <?php endif; ?>
     <?php if ($ctl): ?>
       <?= V::form($cardUrl, $me) ?><input type="hidden" name="do" value="finish"><button class="btn xl block"><?= V::icon('home', 22) ?> <?= $isAlarm ? (L::roundTrip($c) ? 'Alles gut – ich bin zurück' : 'Alles gut – ich bin angekommen') : L::finishLabel($c) ?></button></form>
       <details class="more" style="margin-top:4px"<?= $c['status'] === 'due' && $detail ? ' open' : '' ?>>

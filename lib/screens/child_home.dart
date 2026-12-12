@@ -120,6 +120,13 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _nudge(Checkin c) async {
+    await _do(() => api.nudge(c.id));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Erinnerung mit Ton an dein Netzwerk geschickt.'))));
+    }
+  }
+
   Future<void> _do(Future<AppState> Function() f) async {
     try {
       final s = await f();
@@ -195,6 +202,7 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
             onExtend: () => _extend(s.checkin!),
             onCancel: () => _cancel(s.checkin!),
             onLocMode: () => _locMode(s.checkin!),
+            onNudge: () => _nudge(s.checkin!),
           ),
         ),
       for (final c in s.open)
@@ -826,12 +834,14 @@ class _MyTripCard extends StatefulWidget {
   final VoidCallback onExtend;
   final VoidCallback onCancel;
   final VoidCallback onLocMode;
+  final VoidCallback onNudge;
   const _MyTripCard({
     required this.checkin,
     required this.onFinish,
     required this.onExtend,
     required this.onCancel,
     required this.onLocMode,
+    required this.onNudge,
   });
 
   @override
@@ -897,6 +907,10 @@ class _MyTripCardState extends State<_MyTripCard> {
           if (c.companions.isNotEmpty) _Meta(icon: Icons.hiking_rounded, text: tr('Mit dabei: {who}', {'who': c.companions.map((x) => x.$2).join(', ')})),
           if (FallDetector.running.value) _Meta(icon: Icons.personal_injury_rounded, text: tr('Sturzerkennung an')),
         ]),
+        if (c.acks.isEmpty && c.status == 'active' && !c.isPlanned) ...[
+          const SizedBox(height: 12),
+          NudgeBox(checkin: c, onNudge: widget.onNudge),
+        ],
         const SizedBox(height: 12),
         // Deutlich sichtbar, ob und wie der Standort gerade geteilt wird; antippen zum Ändern
         _LocShareBar(checkin: c, onTap: widget.onLocMode),
@@ -923,6 +937,51 @@ class _MyTripCardState extends State<_MyTripCard> {
           const SizedBox(width: 10),
           Expanded(child: OutlinedButton.icon(icon: const Icon(Icons.close_rounded), label: Text(tr('Abbrechen')), onPressed: widget.onCancel)),
         ]),
+      ]),
+    );
+  }
+}
+
+/// Eigene Tour, noch niemand hat „Gesehen“ getippt: Knopf „Nochmal erinnern“ (die anderen bekommen eine Meldung mit Ton).
+/// Erst 3 Minuten nach dem Melden, danach höchstens alle 5 Minuten (der Server gibt den Zeitpunkt vor).
+class NudgeBox extends StatelessWidget {
+  final Checkin checkin;
+  final VoidCallback onNudge;
+  final bool big;
+  const NudgeBox({super.key, required this.checkin, required this.onNudge, this.big = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    final at = checkin.nudgeAt;
+    final ready = at == null || !DateTime.now().isBefore(at);
+    final hm = DateFormat.Hm(I18n.locale);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(color: p.warnSoft, borderRadius: BorderRadius.circular(18)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Icon(Icons.visibility_off_rounded, color: p.warn, size: big ? 28 : 22),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(tr('Noch hat niemand bestätigt.'),
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: big ? 20 : 15)),
+          ),
+        ]),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: big ? 64 : 48,
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: p.warn, foregroundColor: Colors.white),
+            icon: Icon(Icons.notifications_active_rounded, size: big ? 28 : 22),
+            label: Text(ready ? tr('Nochmal erinnern') : tr('Nochmal erinnern ab {t}', {'t': hm.format(at)}),
+                style: TextStyle(fontSize: big ? 21 : 16, fontWeight: FontWeight.w700)),
+            onPressed: ready ? onNudge : null,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(tr('Alle, die noch nicht bestätigt haben, bekommen eine Meldung mit Ton, auch bei Lautlos.'),
+            style: TextStyle(color: p.muted, fontSize: big ? 16 : 13, height: 1.3)),
       ]),
     );
   }

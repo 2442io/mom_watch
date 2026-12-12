@@ -42,6 +42,20 @@ final _infoChannel = AndroidNotificationChannel(
   importance: Importance.high,
 );
 
+/// „Bitte bestätigen“-Erinnerung von der Person unterwegs: einmal laut mit Wecker-Ton (auch bei Lautlos),
+/// aber ohne Vollbild und ohne Dauerklingeln.
+final _nudgeChannel = AndroidNotificationChannel(
+  'nudge_v1',
+  tr('Bitte bestätigen'),
+  description: tr('Jemand unterwegs bittet um „Gesehen“'),
+  importance: Importance.max,
+  playSound: true,
+  enableVibration: true,
+  bypassDnd: true,
+  audioAttributesUsage: AudioAttributesUsage.alarm,
+  sound: UriAndroidNotificationSound('content://settings/system/notification_sound'),
+);
+
 const int _flagInsistent = 4; // Notification.FLAG_INSISTENT
 
 final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
@@ -95,6 +109,7 @@ Future<void> initLocalNotifications() async {
       AndroidFlutterLocalNotificationsPlugin>();
   await android?.createNotificationChannel(_alarmChannel);
   await android?.createNotificationChannel(_infoChannel);
+  await android?.createNotificationChannel(_nudgeChannel);
   _initialized = true;
 }
 
@@ -104,6 +119,7 @@ Future<void> refreshAlarmChannel() async {
   await initLocalNotifications();
   final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
   await android?.createNotificationChannel(_alarmChannel);
+  await android?.createNotificationChannel(_nudgeChannel);
 }
 
 NotificationDetails _alarmDetails() => NotificationDetails(
@@ -150,6 +166,32 @@ Future<void> showLocal({
     title: title,
     body: body,
     notificationDetails: alarm ? _alarmDetails() : _infoDetails(),
+    payload: payload,
+  );
+}
+
+/// Meldung mit Ton, der auch bei Lautlos zu hören ist (einmal, nicht wie ein Alarm).
+Future<void> showLoud({required int id, required String title, required String body, String? payload}) async {
+  await initLocalNotifications();
+  await AlarmSetup.ensureVolume(.6);
+  await _plugin.show(
+    id: id,
+    title: title,
+    body: body,
+    notificationDetails: NotificationDetails(
+      android: AndroidNotificationDetails(
+        _nudgeChannel.id,
+        _nudgeChannel.name,
+        channelDescription: _nudgeChannel.description,
+        importance: Importance.max,
+        priority: Priority.max,
+        category: AndroidNotificationCategory.reminder,
+        audioAttributesUsage: AudioAttributesUsage.alarm,
+        sound: _nudgeChannel.sound,
+        vibrationPattern: Int64List.fromList([0, 500, 250, 500]),
+        visibility: NotificationVisibility.public,
+      ),
+    ),
     payload: payload,
   );
 }
@@ -320,6 +362,10 @@ Future<void> handleDataMessage(RemoteMessage message) async {
       : ((chat.isNotEmpty ? chat : (slot.isNotEmpty ? slot : cid)).hashCode ^ type.hashCode) & 0x7fffffff;
   // Meldungen zum täglichen Check-in der anderen öffnen den Reiter „Check-in“
   final tap = type.startsWith('daily_') ? tapCheckin : null;
+  if (d['loud'] == '1' && d['alarm'] != '1') {
+    await showLoud(id: id, title: title, body: d['body'] ?? '', payload: tap);
+    return;
+  }
   await showLocal(
       id: id, title: title, body: d['body'] ?? '', alarm: d['alarm'] == '1', payload: tap);
 }

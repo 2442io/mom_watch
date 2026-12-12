@@ -16,6 +16,8 @@ const helpFaq = <(String, String)>[
       'Gelb: Du kannst kurz sagen, was los ist (z. B. „Bitte ruft mich an“). Dein Netzwerk bekommt eine Meldung, einer tippt „Ich kümmere mich“. Rot: Nach 5 Sekunden zum Abbrechen bekommen alle einen Alarm mit deinem Standort, wie beim Notruf.'),
   ('Klingelt der Alarm auch, wenn das Handy lautlos ist?',
       'Ja, auf Android. Alarme (Zeit abgelaufen, Notruf, keine Rückmeldung, fälliger Check-in) klingeln wie ein Wecker und stellen die Wecker-Lautstärke selbst auf laut. Einmal einrichten: Einstellungen › „Lauter Alarm“, bei jedem orangen Punkt auf den Knopf tippen, dann „Jetzt testen“ bei Lautlos. Normale Meldungen bleiben leise. Auf dem iPhone (ntfy) geht das leider nicht.'),
+  ('Was mache ich, wenn niemand meine Meldung bestätigt?',
+      'Auf deiner Tour-Karte steht dann „Noch hat niemand bestätigt“ mit dem Knopf „Nochmal erinnern“ (ab 3 Minuten nach dem Melden, danach alle 5 Minuten). Alle, die noch nicht „Gesehen“ getippt haben, bekommen eine Meldung mit Ton, auf Android auch bei Lautlos. Nach 10 Minuten erinnert der Server sie außerdem von selbst.'),
   ('Wie sage ich Bescheid, dass ich unterwegs bin?',
       'Auf der Übersicht unten „Ich bin unterwegs“ antippen, Aktivität und Rückkehrzeit wählen, Netzwerke auswählen und melden. 15 Minuten vor Ablauf erinnert dich die App. Zurück? „Bin zurück“ antippen.'),
   ('Was passiert, wenn ich mich nicht zurückmelde?',

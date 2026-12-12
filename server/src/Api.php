@@ -208,12 +208,18 @@ final class Api
             self::state($me);
             return;
         }
-        if ($method === 'POST' && preg_match('#^/checkins/([a-f0-9]{16})/(extend|finish|cancel|location|locmode)$#', $path, $m)) {
+        if ($method === 'POST' && preg_match('#^/checkins/([a-f0-9]{16})/(extend|finish|cancel|location|locmode|nudge)$#', $path, $m)) {
             $c = Checkins::load($m[1]);
-            // Mitreisende dürfen beenden, verlängern und abbrechen; Standort und Standort-Modus nur die meldende Person
+            // Mitreisende dürfen beenden, verlängern, abbrechen und erinnern; Standort und Standort-Modus nur die meldende Person
             $own = $c && $c['member_id'] === $me['id'];
-            if (!$c || !($own || (Checkins::canControl($c, $me) && in_array($m[2], ['extend', 'finish', 'cancel'], true)))) {
+            if (!$c || !($own || (Checkins::canControl($c, $me) && in_array($m[2], ['extend', 'finish', 'cancel', 'nudge'], true)))) {
                 View::json(['error' => 'Nicht gefunden'], 404);
+                return;
+            }
+            if ($m[2] === 'nudge') {
+                $err = Checkins::nudge($c);
+                if ($err !== null) { View::json(['error' => $err], 409); return; }
+                self::state($me);
                 return;
             }
             match ($m[2]) {
@@ -408,6 +414,7 @@ final class Api
             'map' => Logic::mapsUrl($c),
             'loc_at' => $c['loc_at'] !== null ? (int) $c['loc_at'] : null,
             'loc_every' => (int) ($c['loc_every'] ?? 0),
+            'nudge_at' => Logic::nudgeAt($c, Checkins::lastNudge($c['id'])),
             'companions' => array_map(static fn($x) => ['id' => $x['id'], 'name' => $x['name']], $c['companions'] ?? []),
             'title' => Logic::label($c),
             'link' => $c['link'] ?? null,

@@ -723,4 +723,13 @@ const en = <String, String>{
   'Damit Alarme auch bei Lautlos laut klingeln und bei Samsung zuverlässig ankommen: oben „Lauter Alarm“ einrichten.': 'So alarms ring loudly in silent mode and arrive reliably on Samsung: set up “Loud alarm” above.',
   'Klingelt der Alarm auch, wenn das Handy lautlos ist?': 'Does the alarm ring when the phone is on silent?',
   'Ja, auf Android. Alarme (Zeit abgelaufen, Notruf, keine Rückmeldung, fälliger Check-in) klingeln wie ein Wecker und stellen die Wecker-Lautstärke selbst auf laut. Einmal einrichten: Einstellungen › „Lauter Alarm“, bei jedem orangen Punkt auf den Knopf tippen, dann „Jetzt testen“ bei Lautlos. Normale Meldungen bleiben leise. Auf dem iPhone (ntfy) geht das leider nicht.': 'Yes, on Android. Alarms (time is up, emergency call, no response, check-in due) ring like an alarm clock and turn the alarm volume up by themselves. Set it up once: Settings › “Loud alarm”, tap the button on each orange item, then “Test now” in silent mode. Normal notifications stay quiet. Unfortunately this is not possible on an iPhone (ntfy).',
+  'Bitte bestätigen': 'Please confirm',
+  'Jemand unterwegs bittet um „Gesehen“': 'Someone out and about asks for “Seen”',
+  'Erinnerung mit Ton an dein Netzwerk geschickt.': 'Reminder with sound sent to your network.',
+  'Noch hat niemand bestätigt.': 'Nobody has confirmed yet.',
+  'Nochmal erinnern': 'Remind again',
+  'Nochmal erinnern ab {t}': 'Remind again from {t}',
+  'Alle, die noch nicht bestätigt haben, bekommen eine Meldung mit Ton, auch bei Lautlos.': 'Everyone who hasn\'t confirmed yet gets a notification with sound, even in silent mode.',
+  'Was mache ich, wenn niemand meine Meldung bestätigt?': 'What if nobody confirms my report?',
+  'Auf deiner Tour-Karte steht dann „Noch hat niemand bestätigt“ mit dem Knopf „Nochmal erinnern“ (ab 3 Minuten nach dem Melden, danach alle 5 Minuten). Alle, die noch nicht „Gesehen“ getippt haben, bekommen eine Meldung mit Ton, auf Android auch bei Lautlos. Nach 10 Minuten erinnert der Server sie außerdem von selbst.': 'Your trip card then shows “Nobody has confirmed yet” with the button “Remind again” (from 3 minutes after reporting, then every 5 minutes). Everyone who hasn\'t tapped “Seen” gets a notification with sound, on Android even in silent mode. After 10 minutes the server also reminds them by itself.',
 };
