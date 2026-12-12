@@ -34,6 +34,8 @@ const helpFaq = <(String, String)>[
       'Nur die Leute in den Netzwerken, die du beim Melden auswählst. Netzwerke legst du unter „Netzwerke“ an; dort lädst du auch Leute ein.'),
   ('Was passiert ohne Netz?',
       'Meldungen, „Bin zurück“, Verlängern, Abbrechen, der tägliche Check-in, Notruf und Chat-Nachrichten bleiben auf dem Handy und werden automatisch gesendet, sobald wieder Netz da ist. Oben steht dann orange „Kein Netz“ mit allem, was wartet, danach grün „nachträglich gesendet“. Achtung: Dein Netzwerk sieht es erst dann. Läuft vorher deine Zeit ab, bekommt es einen Alarm.'),
+  ('Wo sehe ich, wo jemand unterwegs gerade ist?',
+      'Direkt in der App: Bei der Tour zeigt eine kleine Karte den Weg und den letzten Standort. Antippen öffnet die große Karte mit Route, Weg in km und „Hinfahren“. Auf dem iPhone: in der ntfy-Meldung auf „Karte“ tippen oder die Tour auf der Webseite öffnen. Die Karte kommt von OpenStreetMap, die Route wird einen Tag nach dem Ende gelöscht.'),
   ('Wie teile ich meinen Standort nur ab und zu?',
       'Beim Melden unter „Standort teilen“ live, alle 5, 15 oder 30 Minuten oder „Aus“ wählen. Während der Tour auf der Karte auf „Ändern“ tippen.'),
   ('Was sind sichere Orte?',

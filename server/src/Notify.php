@@ -67,11 +67,10 @@ final class Notify
             if (in_array($msg['type'], ['soon', 'due', 'noack'], true)) {
                 $actions[] = ['action' => 'view', 'label' => 'Verlängern / beenden', 'url' => Config::appUrl() . '/m/' . $cid];
             }
+            // Karte mit Route auf der Seite der Meldung (OpenStreetMap; bei Ende-zu-Ende entschlüsselt dort der Browser)
             $map = Logic::mapsUrl($checkin);
-            if ($map) $actions[] = ['action' => 'view', 'label' => 'Karte', 'url' => $map];
+            if ($map || !empty($checkin['secret'])) $actions[] = ['action' => 'view', 'label' => '📍 Karte', 'url' => Config::appUrl() . '/m/' . $cid . '#karte'];
             if (!empty($checkin['link'])) $actions[] = ['action' => 'view', 'label' => 'Tour', 'url' => $checkin['link']];
-            // Ende-zu-Ende: Standort und Tour nur auf der Seite der Meldung (dort entschlüsselt der Browser)
-            if (!$map && !empty($checkin['secret'])) $actions[] = ['action' => 'view', 'label' => '📍 Standort ansehen', 'url' => Config::appUrl() . '/m/' . $cid];
         }
         // Täglicher Check-in: melden über die Webseite, „Ich kümmere mich“ als Knopf, anrufen
         $daily = str_starts_with($msg['type'], 'daily_');

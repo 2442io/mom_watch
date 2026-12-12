@@ -73,7 +73,7 @@ $faq = [
     <ul class="bul">
       <li><?= V::e(V::t('Aktivität wählen: Wandern, Rad, Garten, Einkaufen, Reise oder eine eigene wie „Auszeit“.')) ?></li>
       <li><?= V::e(V::t('Zeitfenster festlegen, jetzt oder später, mit +1, +3, +6 Stunden oder einer eigenen Dauer.')) ?></li>
-      <li><?= V::e(V::t('Live-Standort, solange du unterwegs bist, verschlüsselt und nur für dein Netzwerk.')) ?></li>
+      <li><?= V::e(V::t('Live-Standort und Route auf der Karte in der App, solange du unterwegs bist, verschlüsselt und nur für dein Netzwerk.')) ?></li>
       <li><?= V::e(V::t('Link zur Tour dazu, zum Beispiel von Komoot oder Bergfex.')) ?></li>
       <li><?= V::e(V::t('Wählen, welches Netzwerk Bescheid bekommt.')) ?></li>
     </ul>
@@ -228,7 +228,7 @@ $faq = [
 </section>
 
 <section class="wrap minis" aria-label="<?= V::e(V::t('Mehr Sicherheit')) ?>">
-  <div class="mini"><span class="mi">📍</span><b><?= V::e(V::t('Live-Standort')) ?></b><p><?= V::e(V::t('Während einer Tour sieht dein Netzwerk, wo du gerade bist, auch bei geschlossener App.')) ?></p></div>
+  <div class="mini"><span class="mi">📍</span><b><?= V::e(V::t('Live-Standort mit Karte')) ?></b><p><?= V::e(V::t('Während einer Tour sieht dein Netzwerk auf einer Karte direkt in der App, wo du gerade bist und welchen Weg du gegangen bist, auch bei geschlossener App. Ohne Google, mit OpenStreetMap.')) ?></p></div>
   <div class="mini"><span class="mi">🔋</span><b><?= V::e(V::t('Akku-Warnung')) ?></b><p><?= V::e(V::t('Fällt ein Handy auf 15 %, wissen alle im Netzwerk Bescheid.')) ?></p></div>
   <div class="mini"><span class="mi">🏡</span><b><?= V::e(V::t('Alles auf einen Blick')) ?></b><p><?= V::e(V::t('Kleine Animationen zeigen, ob alle zu Hause sind oder wer wandert, radelt oder reist.')) ?></p></div>
   <div class="mini"><span class="mi">💬</span><b><?= V::e(V::t('Hilfe in der App')) ?></b><p><?= V::e(V::t('Häufige Fragen nachlesen oder eine eigene Frage an die Verwalter schicken.')) ?></p></div>

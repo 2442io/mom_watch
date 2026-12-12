@@ -32,6 +32,8 @@ dependencies:
   # Eigenes kleines Plugin: lauter Alarm trotz Lautlos (Wecker-Lautstärke, Einstellungen öffnen)
   loud_alarm:
     path: packages/loud_alarm
+  flutter_map: ^8.4.0
+  latlong2: ^0.10.1
 
 dev_dependencies:
   flutter_test:

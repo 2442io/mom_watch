@@ -73,6 +73,14 @@ final class Web
                 'error' => isset($_GET['fehler']), 'mine' => Activities::mine($me['id'])]);
             return;
         }
+        // Route für die Karte auf der Detailseite (JSON, lädt assets/track.js)
+        if ($method === 'GET' && preg_match('#^/m/([a-f0-9]{16})/route$#', $path, $m)) {
+            $c = Checkins::load($m[1]);
+            if (!$c || !Checkins::visibleTo($c, $me)) { View::json(['error' => 'Nicht gefunden'], 404); return; }
+            View::json(['points' => Checkins::track($c, (int) ($_GET['since'] ?? 0), (int) ($_GET['max'] ?? 400)),
+                'open' => in_array($c['status'], Logic::OPEN, true)]);
+            return;
+        }
         if (preg_match('#^/m/([a-f0-9]{16})$#', $path, $m)) {
             $c = Checkins::load($m[1]);
             if (!$c || !Checkins::visibleTo($c, $me)) { self::notFound($me); return; }

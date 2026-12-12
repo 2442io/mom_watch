@@ -170,6 +170,14 @@ final class Api
             View::json(['ok' => true, 'push' => Fcm::enabled()]);
             return;
         }
+        // Route einer Tour für die Karte in der App (nur wer die Meldung sehen darf)
+        if ($method === 'GET' && preg_match('#^/checkins/([a-f0-9]{16})/track$#', $path, $m)) {
+            $c = Checkins::load($m[1]);
+            if (!$c || !Checkins::visibleTo($c, $me)) { View::json(['error' => 'Nicht gefunden'], 404); return; }
+            View::json(['points' => Checkins::track($c, (int) ($_GET['since'] ?? 0), (int) ($_GET['max'] ?? 400)),
+                'open' => in_array($c['status'], Logic::OPEN, true)]);
+            return;
+        }
         // Meldungen anderer: bestätigen, kümmern, beenden (nur wer sie sehen darf)
         if ($method === 'POST' && preg_match('#^/checkins/([a-f0-9]{16})/(ack|care|close)$#', $path, $m)) {
             $c = Checkins::load($m[1]);

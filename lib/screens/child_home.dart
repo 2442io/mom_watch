@@ -22,6 +22,7 @@ import 'loc_mode.dart';
 import '../services/outbox.dart';
 import '../services/fall_detector.dart';
 import 'help_screen.dart';
+import 'trip_map.dart';
 import 'stats_screen.dart';
 import 'history_screen.dart';
 import 'season.dart';
@@ -688,6 +689,11 @@ class _OpenCard extends StatelessWidget {
           if (c.locAt != null) _Meta(icon: Icons.my_location_rounded, text: tr('Standort von {t}', {'t': t.format(c.locAt!)})),
           if (c.locEvery != 0) _Meta(icon: c.locEvery < 0 ? Icons.location_off_rounded : Icons.timer_outlined, text: c.locLabel),
         ]),
+        // Karte mit Route direkt in der App (OpenStreetMap), antippen = große Karte
+        if (c.locAt != null && c.locEvery >= 0) ...[
+          const SizedBox(height: 12),
+          TripMapPreview(checkin: c),
+        ],
         if (c.handledBy != null)
           Padding(
             padding: const EdgeInsets.only(top: 10),
@@ -711,9 +717,9 @@ class _OpenCard extends StatelessWidget {
             const SizedBox(width: 8),
             _RoundAction(icon: Icons.route_rounded, tip: tr('Tour'), onTap: () => launchUrl(Uri.parse(c.link!), mode: LaunchMode.externalApplication)),
           ],
-          if (c.mapUrl != null) ...[
+          if (c.mapUrl != null || c.locAt != null) ...[
             const SizedBox(width: 8),
-            _RoundAction(icon: Icons.map_rounded, tip: tr('Karte'), onTap: () => launchUrl(Uri.parse(c.mapUrl!), mode: LaunchMode.externalApplication)),
+            _RoundAction(icon: Icons.map_rounded, tip: tr('Karte'), onTap: () => openTripMap(context, c)),
           ],
         ]),
         if (c.withMe(myId) && onFinish != null) ...[
@@ -914,6 +920,11 @@ class _MyTripCardState extends State<_MyTripCard> {
         const SizedBox(height: 12),
         // Deutlich sichtbar, ob und wie der Standort gerade geteilt wird; antippen zum Ändern
         _LocShareBar(checkin: c, onTap: widget.onLocMode),
+        // So sieht dein Netzwerk deinen Weg
+        if (c.locAt != null && c.locEvery >= 0 && !c.isPlanned) ...[
+          const SizedBox(height: 10),
+          TripMapPreview(checkin: c, height: 150),
+        ],
         const SizedBox(height: 16),
         if (pending != null) ...[
           Container(

@@ -106,6 +106,11 @@ check('Standort ohne Messzeit = jetzt', (float) $cl['lat'] === 47.3 && (int) $cl
 Db::update('checkins', ['loc_at' => time() - 3600], 'id = ?', [$c['id']]);
 $cl = Checkins::location(Checkins::load($c['id']), ['lat' => 47.4, 'lng' => 15.7], null, time() - 90);
 check('Live-Standort mit Messzeit vom Handy', (float) $cl['lat'] === 47.4 && (int) $cl['loc_at'] === time() - 90);
+$tr = Checkins::track($cl);
+check('Route: alle Punkte in Zeitfolge (auch der ältere Fix)', count($tr) === 3 && $tr[0]['lat'] === 40.0 && $tr[1]['lat'] === 47.4 && $tr[2]['lat'] === 47.3
+    && $tr[0]['at'] < $tr[1]['at'] && $tr[1]['at'] < $tr[2]['at'], json_encode($tr));
+check('Route: nur neue Punkte mit since', count(Checkins::track($cl, $tr[1]['at'])) === 1);
+check('Route: ausgedünnt, letzter Punkt bleibt', count($t2 = Checkins::track($cl, 0, 2)) === 2 && $t2[1]['lat'] === 47.3);
 check('Christoph per FCM benachrichtigt', count($fcmSent) === 1 && $fcmSent[0]['token'] === 'tok-chris' && $fcmSent[0]['data']['type'] === 'checkin');
 check('Bruder per ntfy benachrichtigt', count($sent) === 1 && $sent[0]['topic'] === $bro['ntfy_topic']);
 check('ntfy-Meldung hat Knopf „Gesehen“', str_contains($sent[0]['actions'][0]['url'] ?? '', '/a/'));
@@ -410,7 +415,13 @@ check('…Christoph kann sie öffnen', json_decode((string) E2eRef::open($tc['se
 check('…Alarmtext verweist auf die App', str_contains(\MomWatch\Logic::locationText($tc), 'verschlüsselt'));
 $tc2 = \MomWatch\Checkins::location($tc, [], E2eRef::seal(json_encode(['lat' => 47.7, 'lng' => 15.2]), array_map(fn($k) => base64_decode($k['pub']), $nk['keys'])));
 check('Standort-Update verschlüsselt', $tc2['secret'] !== $tc['secret'] && $tc2['lat'] === null);
+$tt = \MomWatch\Checkins::track($tc2);
+check('Route verschlüsselt: nur Umschläge, kein Klartext', count($tt) >= 1 && isset($tt[0]['secret']) && !isset($tt[0]['lat'])
+    && json_decode((string) E2eRef::open($tt[count($tt) - 1]['secret'], $kc), true)['lat'] === 47.7);
 \MomWatch\Checkins::finish($tc2);
+check('Route bleibt nach dem Ende noch einen Tag', \MomWatch\Checkins::purgeTracks() === 0 && \MomWatch\Checkins::track($tc2) !== []);
+\MomWatch\Checkins::purgeTracks(time() + \MomWatch\Checkins::TRACK_KEEP + 60);
+check('…danach gelöscht', \MomWatch\Checkins::track($tc2) === []);
 
 echo "Akku\n";
 use MomWatch\Battery;
@@ -560,6 +571,7 @@ $lm = Checkins::location($lm, ['lat' => 47.2, 'lng' => 15.2]);
 check('Standort alle 15 Min.: Update gespeichert', (float) $lm['lat'] === 47.2 && (int) $lm['loc_every'] === 15);
 $lm = Checkins::setLocEvery($lm, -1);
 check('Standort ausschalten löscht den letzten Punkt', $lm['lat'] === null && $lm['loc_at'] === null);
+check('…und die Route', Checkins::track($lm) === [] && !Db::value('SELECT 1 FROM {track} WHERE checkin_id = ?', [$lm['id']]));
 check('Standort: ungültiger Modus = live', Checkins::locEvery(7) === 0);
 Checkins::finish($lm);
 

@@ -2,6 +2,22 @@
 $labels = ['start' => 'gemeldet', 'extend' => 'verlängert', 'finish' => 'zurück', 'cancel' => 'abgebrochen']; ?>
 <p style="margin:8px 4px"><a href="<?= V::url('/') ?>" class="small">‹ Übersicht</a></p>
 <?php $detail = true; require __DIR__ . '/_trip.php'; ?>
+<?php if (\MomWatch\Checkins::hasTrack($c) || (in_array($c['status'], L::OPEN, true) && (int) ($c['loc_every'] ?? 0) >= 0)): $v = V::e(MW_VERSION . MW_RELEASE); ?>
+  <h3 id="karte">Karte</h3>
+  <section class="card map-card">
+    <div id="karte-map" class="mw-map" data-id="<?= V::e($c['id']) ?>" data-route="<?= V::url('/m/' . $c['id'] . '/route') ?>"
+      data-name="<?= V::e($c['traveler_name']) ?>" data-alarm="<?= in_array($c['status'], L::ALARM, true) ? '1' : '0' ?>" role="img" aria-label="Karte mit Weg und letztem Standort"></div>
+    <p class="muted small" id="karte-info" style="margin:10px 2px 0">Karte wird geladen …</p>
+    <div class="btn-row" style="margin-top:10px">
+      <button type="button" class="btn quiet" id="karte-fit"><?= V::icon('map', 18) ?> Ganze Route</button>
+      <a class="btn quiet" id="karte-nav" href="#" target="_blank" rel="noopener" hidden><?= V::icon('run', 18) ?> Hinfahren</a>
+    </div>
+    <p class="muted small" style="margin:8px 2px 0">Nur während der Tour geteilt, die Route wird einen Tag nach dem Ende gelöscht.</p>
+  </section>
+  <link rel="stylesheet" href="<?= V::url('/assets/leaflet/leaflet.css') ?>?v=<?= $v ?>">
+  <script src="<?= V::url('/assets/leaflet/leaflet.js') ?>?v=<?= $v ?>" defer></script>
+  <script src="<?= V::url('/assets/track.js') ?>?v=<?= $v ?>" defer></script>
+<?php endif; ?>
 <?php if ($c['status'] === 'done'): ?>
   <section class="card calm"><p style="margin:0"><b><?= ($c['end_kind'] ?? '') === 'cancel' ? 'Abgebrochen' : 'Zurück' ?></b> um <?= V::time((int) $c['ended_at']) ?><?= !empty($c['end_reason']) ? ' – ' . V::e($c['end_reason']) : '' ?><?= !empty($c['closed_by']) ? ' · beendet von ' . V::e($c['closed_by']) : '' ?></p></section>
 <?php endif; ?>
