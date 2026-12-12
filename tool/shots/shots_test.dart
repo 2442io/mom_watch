@@ -17,6 +17,7 @@ import 'package:mom_watch/screens/help_screen.dart';
 import 'package:mom_watch/screens/trip_new_screen.dart';
 import 'package:mom_watch/screens/chat_screen.dart';
 import 'package:mom_watch/screens/pair_screen.dart';
+import 'package:mom_watch/screens/senior.dart';
 import 'package:mom_watch/screens/networks_screen.dart';
 import 'package:mom_watch/services/models.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -106,6 +107,9 @@ Future<Map<String, dynamic>> mock(String m, String path, Map<String, dynamic>? b
   return {};
 }
 
+/// Für Vorher-Bilder: einfache App ohne große Schrift.
+bool noSenior = false;
+
 Future<void> shot(WidgetTester t, String name, Widget w, {Brightness b = Brightness.light, Duration settle = const Duration(seconds: 2)}) async {
   final key = GlobalKey();
   await t.pumpWidget(RepaintBoundary(
@@ -115,6 +119,8 @@ Future<void> shot(WidgetTester t, String name, Widget w, {Brightness b = Brightn
       theme: buildTheme(Brightness.light),
       darkTheme: buildTheme(Brightness.dark),
       themeMode: b == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+      // Einfache App (Mama): wie in der App groß (SeniorScope um den Navigator)
+      builder: (context, child) => SeniorScope(on: Api.seniorMode.value && !noSenior, child: child!),
       home: w,
     ),
   ));

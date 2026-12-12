@@ -3,7 +3,10 @@ import 'dart:convert';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'dart:ui' show DartPluginRegistrant;
+
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show WidgetsFlutterBinding;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
@@ -66,9 +69,34 @@ bool _initialized = false;
 int notificationIdFor(String checkinId) => checkinId.hashCode & 0x7fffffff;
 
 /// Was eine angetippte Meldung öffnen soll: 'daily' = eigener täglicher Check-in,
-/// 'checkin' = Reiter Check-in (Meldungen der anderen).
+/// 'checkin' = Reiter Check-in (Meldungen der anderen), 'trip:<id>' = diese Tour zum Bestätigen,
+/// 'home' = Übersicht, 'chat' = Reiter Chat.
 const String tapDaily = 'daily';
 const String tapCheckin = 'checkin';
+const String tapTrip = 'trip:';
+const String tapHome = 'home';
+const String tapChat = 'chat';
+
+/// Meldungen zu einer Tour, bei denen man etwas tun soll (bestätigen, kümmern, verlängern):
+/// Antippen öffnet genau diese Tour.
+const _tripTypes = {'checkin', 'remind', 'nudge', 'due', 'escalated', 'sos', 'extended', 'acked', 'handled', 'soon', 'noack'};
+
+/// Wohin eine Server-Meldung beim Antippen führt.
+String? tapFor(Map<String, dynamic> d) {
+  final type = '${d['type'] ?? ''}';
+  final cid = '${d['checkinId'] ?? ''}';
+  if (type.startsWith('daily_')) return tapCheckin;
+  if ('${d['chat'] ?? ''}'.isNotEmpty || type == 'chat') return tapChat;
+  if (cid.isNotEmpty) return _tripTypes.contains(type) ? '$tapTrip$cid' : tapHome;
+  return null;
+}
+
+/// Knöpfe in der Meldung: „Gesehen“ bei neuer Tour/Erinnerung, „Ich kümmere mich“ bei Alarm.
+List<AndroidNotificationAction>? _actionsFor(String type) => switch (type) {
+      'checkin' || 'remind' || 'nudge' => [AndroidNotificationAction('ack', tr('👍 Gesehen'), cancelNotification: true)],
+      'escalated' || 'sos' => [AndroidNotificationAction('care', tr('🏃 Ich kümmere mich'), cancelNotification: true)],
+      _ => null,
+    };
 
 final _taps = StreamController<String>.broadcast();
 
@@ -77,7 +105,35 @@ Stream<String> get notificationTaps => _taps.stream;
 
 void _onTap(NotificationResponse r) {
   final p = r.payload;
+  // Knopf in der Meldung (falls er doch hier ankommt): nur senden, nichts öffnen
+  if (r.actionId == 'ack' || r.actionId == 'care') {
+    if (p != null && p.startsWith(tapTrip)) {
+      Api.instance.quickAction(p.substring(tapTrip.length), r.actionId!).then((_) => Api.instance.state()).catchError((Object e) {
+        debugPrint('Knopf in der Meldung: $e');
+        return Api.instance.last!;
+      });
+    }
+    return;
+  }
   if (p != null && p.isNotEmpty) _taps.add(p);
+}
+
+/// Knopf „Gesehen“ / „Ich kümmere mich“ in der Meldung, während die App zu ist (eigener Hintergrund-Ablauf).
+/// Klappt auch am Sperrbildschirm, ohne zu entsperren.
+@pragma('vm:entry-point')
+Future<void> notificationActionBackground(NotificationResponse r) async {
+  final p = r.payload ?? '';
+  final a = r.actionId ?? '';
+  if (!p.startsWith(tapTrip) || (a != 'ack' && a != 'care')) return;
+  try {
+    WidgetsFlutterBinding.ensureInitialized();
+    DartPluginRegistrant.ensureInitialized();
+    await Api.instance.load();
+    if (!Api.instance.paired) return;
+    await Api.instance.quickAction(p.substring(tapTrip.length), a);
+  } catch (e) {
+    debugPrint('Knopf in der Meldung: $e');
+  }
 }
 
 /// Wurde die App durch Antippen einer Meldung gestartet? Liefert deren Ziel (nur einmal).
@@ -104,6 +160,7 @@ Future<void> initLocalNotifications() async {
       android: AndroidInitializationSettings('ic_stat_pin'),
     ),
     onDidReceiveNotificationResponse: _onTap,
+    onDidReceiveBackgroundNotificationResponse: notificationActionBackground,
   );
   final android = _plugin.resolvePlatformSpecificImplementation<
       AndroidFlutterLocalNotificationsPlugin>();
@@ -122,7 +179,7 @@ Future<void> refreshAlarmChannel() async {
   await android?.createNotificationChannel(_nudgeChannel);
 }
 
-NotificationDetails _alarmDetails() => NotificationDetails(
+NotificationDetails _alarmDetails([List<AndroidNotificationAction>? actions]) => NotificationDetails(
       android: AndroidNotificationDetails(
         _alarmChannel.id,
         _alarmChannel.name,
@@ -137,10 +194,11 @@ NotificationDetails _alarmDetails() => NotificationDetails(
         additionalFlags: Int32List.fromList([_flagInsistent]),
         visibility: NotificationVisibility.public,
         ongoing: true,
+        actions: actions,
       ),
     );
 
-NotificationDetails _infoDetails() => NotificationDetails(
+NotificationDetails _infoDetails([List<AndroidNotificationAction>? actions]) => NotificationDetails(
       android: AndroidNotificationDetails(
         _infoChannel.id,
         _infoChannel.name,
@@ -148,6 +206,7 @@ NotificationDetails _infoDetails() => NotificationDetails(
         importance: Importance.high,
         priority: Priority.high,
         visibility: NotificationVisibility.public,
+        actions: actions,
       ),
     );
 
@@ -157,6 +216,7 @@ Future<void> showLocal({
   required String body,
   required bool alarm,
   String? payload,
+  List<AndroidNotificationAction>? actions,
 }) async {
   await initLocalNotifications();
   // Alarm: Wecker-Lautstärke hoch, damit er auch bei Lautlos und leisem Wecker laut klingelt
@@ -165,13 +225,14 @@ Future<void> showLocal({
     id: id,
     title: title,
     body: body,
-    notificationDetails: alarm ? _alarmDetails() : _infoDetails(),
+    notificationDetails: alarm ? _alarmDetails(actions) : _infoDetails(actions),
     payload: payload,
   );
 }
 
 /// Meldung mit Ton, der auch bei Lautlos zu hören ist (einmal, nicht wie ein Alarm).
-Future<void> showLoud({required int id, required String title, required String body, String? payload}) async {
+Future<void> showLoud(
+    {required int id, required String title, required String body, String? payload, List<AndroidNotificationAction>? actions}) async {
   await initLocalNotifications();
   await AlarmSetup.ensureVolume(.6);
   await _plugin.show(
@@ -190,6 +251,7 @@ Future<void> showLoud({required int id, required String title, required String b
         sound: _nudgeChannel.sound,
         vibrationPattern: Int64List.fromList([0, 500, 250, 500]),
         visibility: NotificationVisibility.public,
+        actions: actions,
       ),
     ),
     payload: payload,
@@ -360,14 +422,15 @@ Future<void> handleDataMessage(RemoteMessage message) async {
   final id = type == 'due' && cid.isNotEmpty
       ? notificationIdFor(cid)
       : ((chat.isNotEmpty ? chat : (slot.isNotEmpty ? slot : cid)).hashCode ^ type.hashCode) & 0x7fffffff;
-  // Meldungen zum täglichen Check-in der anderen öffnen den Reiter „Check-in“
-  final tap = type.startsWith('daily_') ? tapCheckin : null;
+  // Antippen führt dorthin, wo man etwas tun soll: Tour bestätigen, Reiter „Check-in“, Chat
+  final tap = tapFor(d);
+  final actions = tap != null && tap.startsWith(tapTrip) && Api.instance.role != 'mama' ? _actionsFor(type) : null;
   if (d['loud'] == '1' && d['alarm'] != '1') {
-    await showLoud(id: id, title: title, body: d['body'] ?? '', payload: tap);
+    await showLoud(id: id, title: title, body: d['body'] ?? '', payload: tap, actions: actions);
     return;
   }
   await showLocal(
-      id: id, title: title, body: d['body'] ?? '', alarm: d['alarm'] == '1', payload: tap);
+      id: id, title: title, body: d['body'] ?? '', alarm: d['alarm'] == '1', payload: tap, actions: actions);
 }
 
 /// Firebase-Werte: im Build eingebaut (GitHub-Variablen) oder vom Server geholt
@@ -400,6 +463,7 @@ Future<bool> _initFirebase() async {
 @pragma('vm:entry-point')
 Future<void> firebaseBackgroundHandler(RemoteMessage message) async {
   await _initFirebase();
+  if (!Api.instance.paired) await Api.instance.load(); // Rolle (Mama: keine Knöpfe in der Meldung)
   await handleDataMessage(message);
 }
 

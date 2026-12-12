@@ -746,4 +746,18 @@ const en = <String, String>{
   'Nur während der Tour sichtbar. Die Route wird einen Tag nach dem Ende gelöscht.': 'Only visible during the trip. The route is deleted one day after it ends.',
   'Wo sehe ich, wo jemand unterwegs gerade ist?': 'Where can I see where someone on a trip is right now?',
   'Direkt in der App: Bei der Tour zeigt eine kleine Karte den Weg und den letzten Standort. Antippen öffnet die große Karte mit Route, Weg in km und „Hinfahren“. Auf dem iPhone: in der ntfy-Meldung auf „Karte“ tippen oder die Tour auf der Webseite öffnen. Die Karte kommt von OpenStreetMap, die Route wird einen Tag nach dem Ende gelöscht.': 'Right in the app: the trip shows a small map with the route and the last location. Tap it to open the large map with the route, distance in km and “Drive there”. On an iPhone: tap “Map” in the ntfy notification or open the trip on the website. The map comes from OpenStreetMap; the route is deleted one day after the trip ends.',
+  // 0.25.1: aus der Meldung bestätigen
+  'Einen Moment …': 'One moment …',
+  'Schon erledigt': 'Already done',
+  'Diese Meldung ist schon beendet. In der Übersicht siehst du alles, was gerade los ist.': 'This report has already ended. The overview shows everything that\'s going on right now.',
+  '{name} braucht Hilfe!': '{name} needs help!',
+  '{name} kümmert sich schon.': '{name} is already taking care of it.',
+  'Bitte anrufen und „Ich kümmere mich“ tippen, damit die anderen Bescheid wissen.': 'Please call and tap “I\'ll take care of it” so the others know.',
+  'Danke!': 'Thank you!',
+  '{name} sieht jetzt, dass du es gesehen hast.': '{name} can now see that you\'ve seen it.',
+  'Schon bestätigt von {who}. Du musst nichts mehr tun.': 'Already confirmed by {who}. Nothing more to do.',
+  'Bitte tippe auf „Gesehen“, damit {name} weiß, dass es jemand bemerkt hat.': 'Please tap “Seen” so {name} knows someone noticed.',
+  'Zur Übersicht': 'To the overview',
+  '👍 Gesehen': '👍 Seen',
+  '🏃 Ich kümmere mich': '🏃 I\'ll take care of it',
 };

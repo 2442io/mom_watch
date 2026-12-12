@@ -997,3 +997,133 @@ class NudgeBox extends StatelessWidget {
     );
   }
 }
+
+/// Aus einer Meldung („Anna ist unterwegs“, „Bitte bestätigen“, Alarm) geöffnet: genau diese Tour mit
+/// „Gesehen“ bzw. „Ich kümmere mich“ ganz oben, ohne erst suchen zu müssen.
+class TripConfirmScreen extends StatefulWidget {
+  final String checkinId;
+  const TripConfirmScreen({super.key, required this.checkinId});
+
+  @override
+  State<TripConfirmScreen> createState() => _TripConfirmScreenState();
+}
+
+class _TripConfirmScreenState extends State<TripConfirmScreen> {
+  final api = Api.instance;
+  AppState? _s;
+  String? _error;
+  bool _loading = true;
+  bool _justAcked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _s = api.last;
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    try {
+      final s = await api.state();
+      if (!mounted) return;
+      // Doch die eigene Tour (z. B. „Zeit ist um“): dort sind „Bin zurück“ und „Verlängern“
+      if (s.checkin?.id == widget.checkinId) return _toOverview();
+      setState(() => _s = s);
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _do(Future<AppState> Function() f, {bool ack = false}) async {
+    try {
+      final s = await f();
+      if (mounted) {
+        setState(() {
+          _s = s;
+          _justAcked = ack;
+        });
+      }
+    } on QueuedOffline {
+      if (mounted) {
+        showQueuedSnack(context);
+        setState(() => _justAcked = ack);
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  void _toOverview() {
+    homeTab.value = 0;
+    Navigator.of(context).popUntil((r) => r.isFirst);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = _s;
+    final p = Pal.of(context);
+    final c = s?.open.where((x) => x.id == widget.checkinId).firstOrNull;
+    final iAcked = c != null && c.acks.any((x) => x.id == s!.myId);
+    final String head;
+    final String sub;
+    if (c == null) {
+      head = _loading ? tr('Einen Moment …') : tr('Schon erledigt');
+      sub = _loading ? '' : tr('Diese Meldung ist schon beendet. In der Übersicht siehst du alles, was gerade los ist.');
+    } else if (c.isAlarm) {
+      head = c.status == 'sos' ? tr('{name} braucht Hilfe!', {'name': c.traveler}) : tr('{name} hat sich nicht gemeldet', {'name': c.traveler});
+      sub = c.handledBy != null
+          ? tr('{name} kümmert sich schon.', {'name': c.handledBy})
+          : tr('Bitte anrufen und „Ich kümmere mich“ tippen, damit die anderen Bescheid wissen.');
+    } else if (_justAcked || iAcked) {
+      head = tr('Danke!');
+      sub = tr('{name} sieht jetzt, dass du es gesehen hast.', {'name': c.traveler});
+    } else if (c.acks.isNotEmpty) {
+      head = tr('{name} ist unterwegs', {'name': c.traveler});
+      sub = tr('Schon bestätigt von {who}. Du musst nichts mehr tun.', {'who': c.acks.map((x) => x.name).join(', ')});
+    } else {
+      head = tr('{name} ist unterwegs', {'name': c.traveler});
+      sub = tr('Bitte tippe auf „Gesehen“, damit {name} weiß, dass es jemand bemerkt hat.', {'name': c.traveler});
+    }
+    final done = c != null && !c.isAlarm && (_justAcked || iAcked || c.acks.isNotEmpty);
+    return Scaffold(
+      appBar: AppBar(title: Text(c != null && c.isAlarm ? tr('Alarm') : tr('Bitte bestätigen')), actions: const [HelpButton()]),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          children: [
+            const OfflineBanner(),
+            Row(children: [
+              Icon(
+                  c == null
+                      ? Icons.check_circle_rounded
+                      : c.isAlarm
+                          ? Icons.warning_rounded
+                          : (done ? Icons.check_circle_rounded : Icons.hiking_rounded),
+                  size: 34,
+                  color: c != null && c.isAlarm ? p.danger : p.brand),
+              const SizedBox(width: 12),
+              Expanded(child: Text(head, style: Theme.of(context).textTheme.headlineSmall)),
+            ]),
+            if (sub.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6, bottom: 8), child: Text(sub, style: TextStyle(color: p.muted, fontSize: 16))),
+            if (_error != null && c == null) Text(_error!, style: TextStyle(color: p.danger)),
+            if (c != null) ...[
+              const SizedBox(height: 6),
+              _OpenCard(
+                checkin: c,
+                myId: s!.myId,
+                onAck: () => _do(() => api.ack(c.id), ack: true),
+                onCare: () => _do(() => api.care(c.id)),
+                onClose: () => _do(() => api.close(c.id)),
+              ),
+            ],
+            if (c == null || done) ...[
+              const SizedBox(height: 18),
+              BrandButton(label: tr('Zur Übersicht'), icon: Icons.home_rounded, height: 56, onPressed: _toOverview),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
