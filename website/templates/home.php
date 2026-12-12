@@ -221,12 +221,18 @@ $faq = [
 <section class="wrap gallery-sec" id="app">
   <p class="eyebrow center"><?= V::e(V::t('So sieht die App aus')) ?></p>
   <h2 class="center"><?= V::e(V::t('Ruhig, wenn alles gut ist. Deutlich, wenn nicht.')) ?></h2>
+  <div class="gallery-wrap">
+  <button class="g-nav prev" type="button" hidden aria-label="<?= V::e(V::t('Vorheriges Bild')) ?>">‹</button>
+  <button class="g-nav next" type="button" hidden aria-label="<?= V::e(V::t('Nächstes Bild')) ?>">›</button>
   <div class="gallery" tabindex="0" aria-label="<?= V::e(V::t('Bilder der App')) ?>">
     <?php $gl = V::lang() === 'en' ? 'en' : 'de';
     foreach ([['home', V::t('Übersicht: wer unterwegs ist, mit Landschaft der Jahreszeit und Wetter-Hinweis')], ['map', V::t('Karte mit dem bisherigen Weg, nur während der Tour')], ['history', V::t('Verlauf nach Woche, Monat oder Jahr')], ['trip', V::t('Unterwegs melden: Aktivität, Zeit, Netzwerke')], ['chat', V::t('Chat mit Fotos, Dateien und Smileys')], ['help', V::t('Hilfe mit häufigen Fragen und direkter Frage an die Verwalter')]] as [$k, $cap]): ?>
       <figure><img src="<?= V::asset('/shot-' . $k . '-' . $gl . '.webp') ?>" alt="<?= V::e($cap) ?>" width="420" height="909" loading="lazy"><figcaption><?= V::e($cap) ?></figcaption></figure>
     <?php endforeach; ?>
   </div>
+  </div>
+  <div class="g-dots" hidden></div>
+  <p class="g-hint" hidden><?= V::e(V::t('Mit den Pfeilen blättern oder mit der Maus ziehen')) ?></p>
 </section>
 
 <section class="wrap feature" id="chat">

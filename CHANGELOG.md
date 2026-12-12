@@ -4,6 +4,10 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.26.2
+- Behoben (Webseite): **Bildergalerie „So sieht die App aus“ ließ sich am Computer nicht bewegen.** Auf breiten Bildschirmen waren die Handys links und rechts abgeschnitten, aber weder Wischen noch Scrollen ging. Jetzt ist es ein richtiges Karussell: Pfeile links und rechts, mit der Maus ziehen, Pfeiltasten, Punkte darunter zum Springen, sanft ausgeblendete Ränder. Fährt man mit der Maus über ein Handy, hebt es sich leicht an. Am Handy wischt man wie gewohnt. Deutsch und Englisch.
+- Nur Webseiten-Upload nötig.
+
 ## 0.26.1
 - **Webseite: „Das ist neu“ ganz oben.** Direkt unter dem Überblick stehen jetzt die neuesten Funktionen mit Bildern aus der App: Karte mit Route (0.26), lauter Alarm trotz Lautlos (0.25), „Gesehen“ direkt aus der Meldung und die große einfache App mit „Nochmal erinnern“ (0.25). Oben im Menü der neue Punkt „Neu“. Die Bildergalerie hat zusätzlich die Karte. Deutsch und Englisch.
 - Behoben (App): In der einfachen App (große Schrift) war der Knopf „Nochmal erinnern ab …“ zu niedrig, der Text wurde abgeschnitten. Der Knopf wächst jetzt mit.

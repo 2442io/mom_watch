@@ -220,4 +220,8 @@ return [
     'Einfache App, groß und mit „Nochmal erinnern“' => 'Simple app, large and with “Remind again”',
     'Für Mama ist alles groß und gut lesbar. Hat noch niemand bestätigt, erinnert ein Tipp alle noch einmal mit Ton.' => 'For Mum everything is large and easy to read. If nobody has confirmed yet, one tap reminds everyone again with sound.',
     'Karte mit dem bisherigen Weg, nur während der Tour' => 'Map with the way so far, only during the trip',
+    // 0.26.2: Galerie
+    'Vorheriges Bild' => 'Previous image',
+    'Nächstes Bild' => 'Next image',
+    'Mit den Pfeilen blättern oder mit der Maus ziehen' => 'Use the arrows or drag with the mouse',
 ];
