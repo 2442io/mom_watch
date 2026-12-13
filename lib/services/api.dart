@@ -75,6 +75,9 @@ class Api {
     final p = await SharedPreferences.getInstance();
     await p.remove('token');
     await p.remove('role');
+    await p.remove(_cacheKey);
+    await p.remove(_cacheAtKey);
+    cachedAt.value = null;
     role = 'kind';
     token = null;
     last = null;
@@ -105,13 +108,16 @@ class Api {
       Outbox.markOffline();
       throw ApiException(tr('Keine Verbindung zum Server.'), 0);
     }
-    Outbox.markOnline(true);
     Map<String, dynamic> data;
     try {
       data = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
     } catch (_) {
-      throw ApiException('Unerwartete Antwort vom Server (${r.statusCode}).', r.statusCode);
+      // Keine JSON-Antwort: Sperre (z. B. IP abgelehnt), Wartungsseite, Proxy – für die App wie „nicht erreichbar“,
+      // damit Postausgang und zuletzt gespeicherter Stand greifen.
+      Outbox.markOffline();
+      throw ApiException(tr('Keine Verbindung zum Server.') + ' (${r.statusCode})', 0);
     }
+    Outbox.markOnline(true);
     if (r.statusCode >= 400) {
       throw ApiException(data['error'] as String? ?? 'Fehler ${r.statusCode}', r.statusCode);
     }
@@ -147,6 +153,8 @@ class Api {
     await p.setString('server', server);
     await p.setString('token', token!);
     await p.setString('role', role);
+    await p.remove(_cacheKey); // neues Konto: alten Stand nicht zeigen
+    await p.remove(_cacheAtKey);
   }
 
   Future<void> pair(String serverUrl, String code, String device) async {
@@ -224,11 +232,61 @@ class Api {
     };
   }
 
+  /// Zuletzt geladener Stand liegt auf dem Handy (für die Anzeige ohne Verbindung).
+  static const _cacheKey = 'state_cache';
+  static const _cacheAtKey = 'state_cache_at';
+
+  /// Gesetzt, solange die Übersicht den gespeicherten Stand zeigt (Zeitpunkt, an dem er geladen wurde).
+  static final cachedAt = ValueNotifier<DateTime?>(null);
+
   Future<AppState> state() async {
     e2eRegister();
-    final s = await _state(await _call('GET', '/state'));
+    final Map<String, dynamic> j;
+    try {
+      j = await _call('GET', '/state');
+    } on ApiException catch (e) {
+      // Server nicht erreichbar: letzten Stand zeigen statt leerer Seite
+      if (e.status != 0 || mock != null) rethrow;
+      final cached = await _loadCache();
+      if (cached == null) rethrow;
+      cachedAt.value = cached.$1;
+      return _state(cached.$2);
+    }
+    final s = await _state(j);
+    cachedAt.value = null;
+    _saveCache(j);
     reportBattery(); // nebenbei, Fehler egal
     return s;
+  }
+
+  /// Beim App-Start: gespeicherten Stand sofort zeigen, bis der Server antwortet (kein leerer Bildschirm).
+  Future<void> warmStart() async {
+    if (!paired || last != null || mock != null) return;
+    final cached = await _loadCache();
+    if (cached == null) return;
+    try {
+      await _state(cached.$2);
+    } catch (_) {}
+  }
+
+  Future<void> _saveCache(Map<String, dynamic> j) async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setString(_cacheKey, jsonEncode(j));
+      await p.setInt(_cacheAtKey, DateTime.now().millisecondsSinceEpoch);
+    } catch (_) {}
+  }
+
+  Future<(DateTime, Map<String, dynamic>)?> _loadCache() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      final raw = p.getString(_cacheKey);
+      final at = p.getInt(_cacheAtKey);
+      if (raw == null || at == null) return null;
+      return (DateTime.fromMillisecondsSinceEpoch(at), jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
   }
 
   // ── Hilfe ──

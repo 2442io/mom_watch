@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../services/api.dart';
 import '../services/i18n.dart';
 import '../services/outbox.dart';
 import 'motion.dart';
@@ -15,14 +16,26 @@ class OfflineBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge([Outbox.items, Outbox.online, Outbox.sentLater]),
+        listenable: Listenable.merge([Outbox.items, Outbox.online, Outbox.sentLater, Api.cachedAt]),
         builder: (context, _) {
           final items = Outbox.items.value;
           final online = Outbox.online.value;
           final sent = Outbox.sentLater.value;
           final showSent = sent != null && DateTime.now().difference(sent.$1).inMinutes < 10;
           Widget child;
-          if (items.isNotEmpty || !online) {
+          final cached = Api.cachedAt.value;
+          if (items.isEmpty && !online && cached != null) {
+            // Server nicht erreichbar: die Seite zeigt den zuletzt geladenen Stand
+            child = _Box(
+              key: const ValueKey('cached'),
+              big: big,
+              color: const Color(0xFFB26A00),
+              icon: Icons.cloud_off_rounded,
+              title: tr('Keine Verbindung · Stand von {t}', {'t': _when(cached)}),
+              text: tr('Das sind die zuletzt geladenen Daten. Meldungen werden gesendet, sobald der Server wieder erreichbar ist.'),
+              pulse: true,
+            );
+          } else if (items.isNotEmpty || !online) {
             child = _Box(
               key: const ValueKey('offline'),
               big: big,
@@ -57,6 +70,13 @@ class OfflineBanner extends StatelessWidget {
           return AnimatedSwitcher(duration: Motion.move, child: child);
         },
       );
+}
+
+/// „14:05“ heute, sonst „11.12. 14:05“.
+String _when(DateTime t) {
+  final now = DateTime.now();
+  final today = t.year == now.year && t.month == now.month && t.day == now.day;
+  return DateFormat(today ? 'HH:mm' : 'd.M. HH:mm').format(t);
 }
 
 class _Box extends StatelessWidget {

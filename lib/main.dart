@@ -39,6 +39,7 @@ Future<void> main() async {
   await initLocalNotifications();
   initPush();
   initBatteryWatch();
+  await Api.instance.warmStart(); // letzter Stand sofort sichtbar, auch ohne Verbindung
   runApp(const MomWatchApp());
 }
 
