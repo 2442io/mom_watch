@@ -61,10 +61,10 @@ $faq = [
   </div>
   <div class="news-grid">
     <?php foreach ([
+        ['weg', '0.33', V::t('Weg nachgehen'), V::t('Im Verlauf zeigt die Karte den ganzen Weg einer Tour, 90 Tage lang. Mit dem eigenen Standort geht man ihn direkt in der App nach, oder schickt ihn an Google Maps oder als GPX-Datei an Komoot.')],
         ['einfach', '0.30', V::t('Pensionistenmodus im Browser'), V::t('Kein Android-Handy? Die großen Knöpfe gibt es jetzt auch im Browser, am Tablet, Computer oder iPhone. Einmal den Code eingeben, fertig.')],
         ['map', '0.26', V::t('Karte mit Route'), V::t('Wo ist jemand gerade, und welchen Weg ist er gegangen? Die Karte zeigt es direkt in der App, mit OpenStreetMap statt Google. Nur während der Tour, verschlüsselt.')],
         ['loud', '0.25', V::t('Lauter Alarm trotz Lautlos'), V::t('Ein Alarm klingelt auf Android laut, auch wenn das Handy auf lautlos steht oder „Nicht stören“ an ist. Die App prüft, ob alles richtig eingestellt ist.')],
-        ['mama', '0.25', V::t('Einfache App, groß und mit „Nochmal erinnern“'), V::t('Für Mama ist alles groß und gut lesbar. Hat noch niemand bestätigt, erinnert ein Tipp alle noch einmal mit Ton.')],
     ] as $i => [$k, $ver, $title, $text]): ?>
       <article class="news-card n<?= $i ?>">
         <div class="news-copy">
@@ -292,7 +292,7 @@ $faq = [
     <ul class="ts-grid">
       <li><span class="ti"><?= V::icon('lock', 22) ?></span><b><?= V::e(V::t('Ende-zu-Ende verschlüsselt')) ?></b><p><?= V::e(V::t('Nachrichten, Fotos, Tour-Links und Standorte können nur die Handys und Browser im Netzwerk lesen, nicht der Server.')) ?></p></li>
       <li><span class="ti"><?= V::icon('server', 22) ?></span><b><?= V::e(V::t('Eigener Server')) ?></b><p><?= V::e(V::t('Die Daten liegen auf dem Server des Betreibers dieser Seite, nicht bei einem großen Anbieter, und werden nicht verkauft.')) ?></p></li>
-      <li><span class="ti"><?= V::icon('pin', 22) ?></span><b><?= V::e(V::t('Standort nur unterwegs')) ?></b><p><?= V::e(V::t('Nur solange du unterwegs gemeldet bist. Die Route wird einen Tag nach dem Ende gelöscht. Im Alltag verfolgt dich Mom Watch nicht.')) ?></p></li>
+      <li><span class="ti"><?= V::icon('pin', 22) ?></span><b><?= V::e(V::t('Standort nur unterwegs')) ?></b><p><?= V::e(V::t('Nur solange du unterwegs gemeldet bist. Die Route wird 90 Tage nach dem Ende gelöscht. Im Alltag verfolgt dich Mom Watch nicht.')) ?></p></li>
       <li><span class="ti"><?= V::icon('eye-off', 22) ?></span><b><?= V::e(V::t('Keine Werbung, kein Tracking')) ?></b><p><?= V::e(V::t('Keine Werbe- oder Analyse-Cookies. Die Benachrichtigung am Handy zeigt keinen Chat-Inhalt.')) ?></p></li>
     </ul>
   </div>

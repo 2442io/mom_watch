@@ -429,8 +429,9 @@ final class Checkins
      */
     /** Höchstens so viele Punkte pro Tour (live alle 30 s ≈ 40 Stunden). */
     public const TRACK_MAX = 5000;
-    /** So lange nach dem Ende bleibt die Route noch sichtbar, dann wird sie gelöscht. */
-    public const TRACK_KEEP = 86400;
+    /** So viele Tage nach dem Ende bleibt die Route im Verlauf (Karte, GPX, Weg nachgehen), dann wird sie gelöscht. */
+    public const TRACK_KEEP_DAYS = 90;
+    public const TRACK_KEEP = self::TRACK_KEEP_DAYS * 86400;
 
     /** Standort-Felder einer Änderung zusätzlich als Punkt der Route merken. */
     private static function trackPoint(string $id, array $f): void
@@ -478,6 +479,19 @@ final class Checkins
             return (bool) Db::value('SELECT 1 FROM {track} WHERE checkin_id = ? LIMIT 1', [$c['id']]);
         } catch (\Throwable $e) {
             return false;
+        }
+    }
+
+    /** Welche dieser Touren haben eine Route? (für den Verlauf: eine Abfrage statt einer pro Tour) */
+    public static function withTrack(array $ids): array
+    {
+        $ids = array_values(array_unique(array_filter($ids, static fn($x) => is_string($x) && preg_match('/^[a-f0-9]{16}$/', $x))));
+        if (!$ids) return [];
+        try {
+            $rows = Db::all('SELECT DISTINCT checkin_id FROM {track} WHERE checkin_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')', $ids);
+            return array_fill_keys(array_column($rows, 'checkin_id'), true);
+        } catch (\Throwable $e) {
+            return [];
         }
     }
 

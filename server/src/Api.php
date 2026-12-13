@@ -93,7 +93,10 @@ final class Api
         }
         if ($method === 'GET' && $path === '/history') {
             $h = Checkins::history($me, (string) ($_GET['group'] ?? 'week'), (int) ($_GET['page'] ?? 0));
-            foreach ($h['periods'] as &$p) $p['items'] = array_map([self::class, 'checkin'], $p['items']);
+            $ids = [];
+            foreach ($h['periods'] as $p) foreach ($p['items'] as $c) if ((int) ($c['loc_every'] ?? 0) >= 0) $ids[] = $c['id'];
+            $tracks = Checkins::withTrack($ids);
+            foreach ($h['periods'] as &$p) $p['items'] = array_map(static fn($c) => self::checkin($c) + ['has_track' => isset($tracks[$c['id']])], $p['items']);
             unset($p);
             View::json($h);
             return;
@@ -175,7 +178,7 @@ final class Api
             $c = Checkins::load($m[1]);
             if (!$c || !Checkins::visibleTo($c, $me)) { View::json(['error' => 'Nicht gefunden'], 404); return; }
             View::json(['points' => Checkins::track($c, (int) ($_GET['since'] ?? 0), (int) ($_GET['max'] ?? 400)),
-                'open' => in_array($c['status'], Logic::OPEN, true)]);
+                'open' => in_array($c['status'], Logic::OPEN, true), 'keep_days' => Checkins::TRACK_KEEP_DAYS]);
             return;
         }
         // Meldungen anderer: bestätigen, kümmern, beenden (nur wer sie sehen darf)

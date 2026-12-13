@@ -6,6 +6,7 @@ import '../services/i18n.dart';
 import '../services/models.dart';
 import 'help_screen.dart';
 import 'palette.dart';
+import 'trip_map.dart' show openTripMap;
 import 'ui.dart';
 
 /// Verlauf: Touren nach Woche, Monat oder Jahr zusammengefasst, ältere Zeiträume werden beim Scrollen nachgeladen.
@@ -237,8 +238,23 @@ class HistoryTile extends StatelessWidget {
           '${c.endedAt != null ? '–${t.format(c.endedAt!)}' : ''}'
           '${bad ? ' · SOS' : ''}'
           '${c.endKind == 'cancel' ? tr(' · abgebrochen') : ''}', style: TextStyle(color: p.muted, fontSize: 13.5)),
-      trailing: Icon(c.endKind == 'cancel' ? Icons.cancel_outlined : (bad ? Icons.warning_amber_rounded : Icons.check_circle_rounded),
-          color: c.endKind == 'cancel' ? p.muted : (bad ? p.danger : p.ok), size: 22),
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (c.hasTrack)
+          Container(
+            margin: const EdgeInsets.only(right: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(color: p.okSoft, borderRadius: BorderRadius.circular(99)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.route_rounded, size: 16, color: p.brand),
+              const SizedBox(width: 4),
+              Text(tr('Weg'), style: TextStyle(color: p.brand, fontWeight: FontWeight.w700, fontSize: 12.5)),
+            ]),
+          ),
+        Icon(c.endKind == 'cancel' ? Icons.cancel_outlined : (bad ? Icons.warning_amber_rounded : Icons.check_circle_rounded),
+            color: c.endKind == 'cancel' ? p.muted : (bad ? p.danger : p.ok), size: 22),
+      ]),
+      // Touren mit gespeicherter Route: antippen zeigt den Weg auf der Karte (nachgehen, Google Maps, GPX)
+      onTap: c.hasTrack ? () => openTripMap(context, c) : null,
     );
   }
 }

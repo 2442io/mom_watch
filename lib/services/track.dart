@@ -22,6 +22,9 @@ class Track {
   static final _cache = <String, List<TrackPoint>>{};
   static final _since = <String, int>{};
 
+  /// So viele Tage nach dem Ende hebt der Server die Route auf (kommt mit jeder Antwort).
+  static int keepDays = 90;
+
   /// Bisher bekannte Punkte (ohne Laden).
   static List<TrackPoint> cached(String id) => List.unmodifiable(_cache[id] ?? const []);
 
@@ -30,6 +33,8 @@ class Track {
     final since = _since[id] ?? 0;
     final r = await Api.instance.track(id, since: since);
     final pts = (r['points'] as List?) ?? const [];
+    final keep = r['keep_days'];
+    if (keep is num && keep > 0) keepDays = keep.toInt();
     var last = since;
     for (final raw in pts) {
       if (raw is! Map) continue;

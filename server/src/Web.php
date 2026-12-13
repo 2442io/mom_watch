@@ -86,7 +86,8 @@ final class Web
             if (!$c || !Checkins::visibleTo($c, $me)) { self::notFound($me); return; }
             if ($method === 'POST') self::tripAction($c, $me);
             View::page('trip', ['me' => $me, 'ok' => $ok, 'tab' => 'home', 'title' => Logic::label($c), 'c' => $c,
-                'refresh' => in_array($c['status'], Logic::OPEN, true) ? 30 : 0]);
+                // mit Karte lädt track.js die Seite selbst neu (außer beim Folgen oder mit eigenem Standort)
+                'refresh' => in_array($c['status'], Logic::OPEN, true) && (int) ($c['loc_every'] ?? 0) < 0 && !Checkins::hasTrack($c) ? 30 : 0]);
             return;
         }
         if ($method === 'POST' && preg_match('#^/c/([a-f0-9]{16})/(ack|care|close)$#', $path, $m)) {
