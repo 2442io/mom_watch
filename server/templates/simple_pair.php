@@ -1,6 +1,6 @@
 <?php use MomWatch\View as V; ?>
 <section class="sx-hero">
-  <p class="sx-kicker">Pensionistenmodus</p>
+  <p class="sx-kicker">Fokus Mode</p>
   <h1>Mom Watch – ganz einfach</h1>
   <p class="sx-lead">Große Knöpfe, ohne App. Einmal den Code eingeben, dann merkt sich dieser Browser alles.</p>
 </section>

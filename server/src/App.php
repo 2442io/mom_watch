@@ -84,7 +84,7 @@ final class App
                 View::json(['ok' => true, 'changed' => $n]);
                 return;
             }
-            // Pensionistenmodus im Browser: große Knöpfe, verbunden per Kopplungs-Code (ohne SSO)
+            // Fokus Mode im Browser: große Knöpfe, verbunden per Kopplungs-Code (ohne SSO)
             if (($path === '/einfach' || str_starts_with($path, '/einfach/')) && $path !== '/einfach/konto') {
                 Simple::handle($method, $path);
                 return;

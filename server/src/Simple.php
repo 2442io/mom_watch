@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MomWatch;
 
 /**
- * Pensionistenmodus im Browser (/einfach): dieselben großen Knöpfe wie die einfache App, ohne App und ohne SSO.
+ * Fokus Mode im Browser (/einfach): dieselben großen Knöpfe wie die einfache App, ohne App und ohne SSO.
  * Verbunden wird einmal mit dem Kopplungs-Code (wie das Mama-Handy) oder mit dem eigenen Konto. Der Browser bekommt
  * dafür ein eigenes Gerät (Tabelle devices, unter „Handy“ sichtbar und entfernbar) und merkt sich dessen Token in einem
  * HttpOnly-Cookie, das nur für /einfach gilt.

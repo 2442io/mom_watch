@@ -25,7 +25,7 @@ void main() {
     I18n.lang.value = 'en';
     await base.shot(t, 'v031-7-search-en', const HelpScreen(query: 'silent'));
     I18n.lang.value = 'de';
-    // Pensionistenmodus (Mama): große Schrift
+    // Fokus Mode (Mama): große Schrift
     Api.instance.role = 'mama';
     Api.seniorMode.value = true;
     Api.mock = (m, p, b) async => p == '/help' ? {'admin': false, 'inbox': [], 'mine': []} : {};
