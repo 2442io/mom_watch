@@ -4,6 +4,21 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.28.0
+- **Webseite neu gestaltet.** Sie sah aus wie eine Standard-Vorlage. Jetzt wirkt sie ruhig, warm und eigenständig, damit Familien, die auf ihre Eltern aufpassen, ihr vertrauen:
+  - Eigene Schrift: Überschriften in einer Serifen-Schrift (Fraunces), Text in Inter. Beide liegen im Paket, nichts wird von Google geladen.
+  - Warmer Papier-Ton statt Weiß, feine **Höhenlinien** als Motiv (wie auf einer Wanderkarte), schwebende Kopfleiste mit DE/EN-Umschalter.
+  - Oben ein **echtes App-Bild** im Handy, daneben drei schwebende Meldungen („Anna ist zurück“, „Mama · Check-in 9:02“, „Paul · Alarm in 4:59“ mit laufendem Countdown).
+  - Neue Leiste direkt darunter: Ende-zu-Ende verschlüsselt, Daten auf eigenem Server, kostenlos ohne Abo, Made in Austria.
+  - „Das ist neu“ als Kachel-Raster mit großen App-Bildern.
+  - Neu: **„Was passiert, wenn sich jemand nicht meldet?“** als Zeitleiste in vier Schritten (Bescheid sagen → Erinnerung 15 Min vorher → Countdown 5 Min → Alarm), mit wanderndem Punkt.
+  - Neu: Abschnitt **„Für Mama, Papa und alle, die allein leben“** mit Mamas einfacher App und dem täglichen Check-in.
+  - Funktionen als Kacheln statt sieben gleicher Abschnitte untereinander.
+  - Neu: dunkler Abschnitt **„Eure Daten gehören eurer Familie“** (Verschlüsselung, eigener Server, Standort nur unterwegs, kein Tracking), im Menü als „Sicherheit“.
+  - Fragen zweispaltig, Schritte mit großen Ziffern, Schluss-Aufruf dunkel, größerer Fuß mit Spalten.
+  - Hell und dunkel, Handy, Deutsch und Englisch. Bei „weniger Bewegung“ steht alles still.
+- Nur Webseiten-Upload nötig. Kein Server-Upload (nur die Versionsnummer zieht mit), keine Datenbankänderung, keine neue App.
+
 ## 0.27.0
 - Neu (Weiche 1.7.0): **Versionen in `/control` direkt von GitHub holen.** Kein Herunterladen und wieder Hochladen der ZIP mehr. Getrennt für **Server**, **Webseite** (oben umschalten) und die **Weiche** selbst.
   - Vor dem Holen siehst du genau, was kommt: „Neueste auf GitHub: **0.27.0 (v140)**“, ob sie schon da ist, und eine Liste der letzten 8 Releases zur Auswahl.
