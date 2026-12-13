@@ -4,6 +4,13 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.28.1
+- Behoben (Webseite): **Handy-Bilder waren abgeschnitten.** Bei „Das ist neu“ und „Jahreszeit und Wetter“ fehlte der untere Teil des Handys. Jetzt sieht man jedes App-Bild ganz, mit Rahmen rundherum. „Das ist neu“ zeigt die vier Neuheiten nebeneinander (am Handy untereinander).
+- Neu (Webseite): Abschnitt **„Pensionistenmodus · Alles größer. Alles einfacher.“** mit Mamas einfacher App: Schrift und Symbole 40 % größer, nur „Ich gehe weg“, „Bin zurück“ und Check-in, großer Notruf-Knopf, kein Konto, die Familie richtet alles ein. Im Menü als „Pensionisten“.
+- Neu (Webseite): Abschnitt **„Geht auch ganz ohne App“**: Android-App, iPhone (ntfy + Browser) und im Browser am Computer, mit Link zum Anmelden.
+- Der tägliche Check-in hat jetzt eine eigene Kachel unter dem Pensionistenmodus. Alles auf Deutsch und Englisch.
+- Nur Webseiten-Upload nötig.
+
 ## 0.28.0
 - **Webseite neu gestaltet.** Sie sah aus wie eine Standard-Vorlage. Jetzt wirkt sie ruhig, warm und eigenständig, damit Familien, die auf ihre Eltern aufpassen, ihr vertrauen:
   - Eigene Schrift: Überschriften in einer Serifen-Schrift (Fraunces), Text in Inter. Beide liegen im Paket, nichts wird von Google geladen.
