@@ -4,6 +4,11 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.28.2
+- Neu (Webseite): **Die App zum Ausprobieren.** Das Handy oben auf der Seite zeigt jetzt sechs echte Bildschirme (Übersicht, Unterwegs melden, Karte, „Gesehen“, Chat, Pensionistenmodus). Wischen (Handy), mit der Maus ziehen oder antippen blättert weiter, links antippen zurück, Pfeiltasten und Punkte gehen auch. Darunter steht, was man gerade sieht. Von selbst blättert es langsam weiter, bis man selbst etwas tut (nicht bei „weniger Bewegung“).
+- Neu (Webseite): **Jedes Handy-Bild lässt sich antippen** und öffnet groß. In der Großansicht wischen oder mit Pfeilen zum nächsten Bild derselben Reihe („Das ist neu“, Galerie), Esc oder × schließt. Mit der Maus neigen sich die Handys leicht mit.
+- Deutsch und Englisch, mit Tastatur bedienbar. Nur Webseiten-Upload nötig.
+
 ## 0.28.1
 - Behoben (Webseite): **Handy-Bilder waren abgeschnitten.** Bei „Das ist neu“ und „Jahreszeit und Wetter“ fehlte der untere Teil des Handys. Jetzt sieht man jedes App-Bild ganz, mit Rahmen rundherum. „Das ist neu“ zeigt die vier Neuheiten nebeneinander (am Handy untereinander).
 - Neu (Webseite): Abschnitt **„Pensionistenmodus · Alles größer. Alles einfacher.“** mit Mamas einfacher App: Schrift und Symbole 40 % größer, nur „Ich gehe weg“, „Bin zurück“ und Check-in, großer Notruf-Knopf, kein Konto, die Familie richtet alles ein. Im Menü als „Pensionisten“.
