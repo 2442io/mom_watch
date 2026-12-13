@@ -420,8 +420,6 @@ const en = <String, String>{
   'Frage an die Verwalter senden': 'Send question to the admins',
   '1 passende Antwort': '1 matching answer',
   '{n} passende Antworten': '{n} matching answers',
-  'Nicht das Richtige? Frage an die Verwalter senden': 'Not what you need? Ask the admins',
-  'Nichts gefunden? Frage an die Verwalter senden': 'Nothing found? Ask the admins',
   'Frage senden': 'Send question',
   'Deine Fragen': 'Your questions',
   'Hilfe und Fragen': 'Help and questions',
