@@ -37,6 +37,10 @@ $tab ??= '';
   <?= $content ?>
   <?php if (empty($simple)): ?><p class="muted small" style="text-align:center;margin:28px 0 8px;opacity:.7"><a href="<?= V::url('/start') ?>">Webseite</a> · <a href="<?= V::url('/statistik') ?>">Statistik</a> · <a href="<?= V::url('/hilfe') ?>">Hilfe</a><?php $don = \MomWatch\Site::donate(); if ($don): ?> · <a href="<?= V::e($don['url']) ?>" target="_blank" rel="noopener" title="<?= V::e($don['text']) ?>">☕ Unterstützen</a><?php endif; ?> · Mom Watch <?= V::e(MW_RELEASE) ?> · <?= V::e(MW_VERSION) ?></p><?php endif; ?>
 </main>
+<script>
+// Teilen-Knopf: Teilen-Menü des Handys (WhatsApp, Signal, SMS …), sonst WhatsApp-Link. Entschlüsselten Tour-Link anhängen.
+document.addEventListener('click',function(ev){var a=ev.target.closest&&ev.target.closest('a[data-share]');if(!a)return;var t=a.getAttribute('data-share'),card=a.closest('.card'),l=card&&card.querySelector('a[data-tour]');if(l&&t.indexOf(l.href)<0)t+='\nTour: '+l.href;if(navigator.share){ev.preventDefault();navigator.share({text:t}).catch(function(){});}else{a.href='https://wa.me/?text='+encodeURIComponent(t);}});
+</script>
 <?php if ($tabs): ?>
 <script>
 // Countdown bis zum Alarm (data-countdown = Unix-Zeit)

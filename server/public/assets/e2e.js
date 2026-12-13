@@ -200,7 +200,7 @@
         el.appendChild(a);
       }
       if (s.link && /^https?:\/\//i.test(s.link)) {
-        var t = document.createElement('a'); t.className = cls; t.target = '_blank'; t.rel = 'noopener'; t.href = s.link; t.textContent = '🔗 Tour';
+        var t = document.createElement('a'); t.className = cls; t.target = '_blank'; t.rel = 'noopener'; t.href = s.link; t.setAttribute('data-tour', ''); t.textContent = '🔗 Tour';
         el.appendChild(t);
       }
     }

@@ -83,6 +83,49 @@ final class Logic
         return $t !== '' ? $t : self::actOf($c)['label'];
     }
 
+    /**
+     * Teilen-Knopf: fertiger Text für WhatsApp, Signal, SMS … (wie in der App, lib/services/trip_share.dart).
+     * Tour-Link nur, wenn er nicht Ende-zu-Ende verschlüsselt ist (sonst hängt ihn der Browser an),
+     * Standort nur im Alarmfall.
+     */
+    public static function shareText(array $c, string $meId, ?int $now = null): string
+    {
+        $now ??= time();
+        $tz = new \DateTimeZone('Europe/Vienna');
+        $day = static fn(int $ts) => (new \DateTimeImmutable('@' . $ts))->setTimezone($tz)->format('Y-m-d');
+        $at = static fn(int $ts) => ($day($ts) !== $day($now) ? (new \DateTimeImmutable('@' . $ts))->setTimezone($tz)->format('j.n. ') : '') . self::hhmm($ts);
+        $a = self::actOf($c);
+        $title = trim((string) ($c['title'] ?? ''));
+        $what = $a['emoji'] . ' ' . $a['label'] . ($title !== '' && $title !== $a['label'] ? ' – ' . $title : '');
+        $own = ($c['member_id'] ?? '') === $meId;
+        $name = (string) ($c['traveler_name'] ?? '');
+        $with = implode(', ', array_column(array_filter($c['companions'] ?? [], static fn($x) => $x['id'] !== $meId), 'name'));
+        $start = (int) $c['started_at'];
+        $back = $at((int) $c['deadline']);
+        $planned = $start > $now;
+        $status = (string) ($c['status'] ?? 'active');
+        $lines = [];
+        if ($status === 'sos') {
+            $r = (string) ($c['sos_reason'] ?? '') ?: 'Notfall';
+            $lines[] = $own ? "🆘 Ich brauche Hilfe: $r" : "🆘 $name hat Hilfe gerufen: $r";
+            $lines[] = $what;
+        } elseif (in_array($status, ['due', 'escalated'], true) && !$own) {
+            $lines[] = "⚠️ $name wollte um $back zurück sein und hat sich noch nicht gemeldet.";
+            $lines[] = $what;
+        } else {
+            $subj = $own ? 'Ich bin' : "$name ist";
+            $lines[] = $subj . ($planned ? ' ab ' . $at($start) : '') . ($with !== '' ? " mit $with" : '') . " unterwegs: $what.";
+            $end = self::roundTrip($c) ? "zurück um ca. $back" : "Ankunft ca. $back";
+            $lines[] = $planned ? ucfirst($end) . '.' : 'Seit ' . $at($start) . ", $end.";
+        }
+        $link = (string) ($c['link'] ?? '');
+        if ($link !== '' && preg_match('~^https?://~i', $link)) $lines[] = "Tour: $link";
+        if (in_array($status, self::ALARM, true) && ($map = self::mapsUrl($c))) {
+            $lines[] = 'Letzter Standort' . (!empty($c['loc_at']) ? ' (' . $at((int) $c['loc_at']) . ')' : '') . ": $map";
+        }
+        return implode("\n", $lines);
+    }
+
     /** „9:00–15:30“ bzw. mit Tag, wenn nicht heute. */
     public static function window(array $c): string
     {

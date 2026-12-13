@@ -12,6 +12,7 @@ import 'weather_card.dart';
 import '../services/location_service.dart';
 import 'trip_new_screen.dart' show pickDuration;
 import '../services/models.dart';
+import '../services/trip_share.dart';
 import '../services/notification_service.dart';
 import 'emergency_screen.dart';
 import 'daily_board.dart';
@@ -396,6 +397,16 @@ class _ActiveCheckin extends StatelessWidget {
               ),
             ],
           ]),
+          const SizedBox(height: 14),
+          // Teilen: Mama kann z. B. der Nachbarin per WhatsApp schreiben, wohin sie geht
+          SizedBox(
+            height: 72,
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.share_rounded, size: 30),
+              label: Text(tr('Teilen'), style: const TextStyle(fontSize: 24)),
+              onPressed: () => shareTrip(c, own: true),
+            ),
+          ),
         ],
       ),
     );
