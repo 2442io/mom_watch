@@ -22,16 +22,38 @@ class Activity {
 }
 
 const activities = <Activity>[
+  // Alltag (zuerst, damit sie oben stehen)
   Activity('garten', 'Garten', '🌷'),
   Activity('einkaufen', 'Einkaufen', '🛒'),
   Activity('spazieren', 'Spazieren', '🚶‍♀️'),
+  Activity('gassi', 'Gassi gehen', '🐕'),
   Activity('arzt', 'Arzt', '🩺'),
+  Activity('apotheke', 'Apotheke', '💊'),
+  Activity('friseur', 'Friseur', '💇‍♀️'),
   Activity('besuch', 'Besuch', '☕'),
+  Activity('kirche', 'Kirche', '⛪'),
+  Activity('friedhof', 'Friedhof', '🕯️'),
+  Activity('post', 'Post & Bank', '🏦'),
+  // Sport und Freizeit
   Activity('wandern', 'Wandern', '🥾'),
   Activity('rad', 'Radfahren', '🚲'),
+  Activity('laufen', 'Laufen', '🏃'),
+  Activity('schwimmen', 'Schwimmen', '🏊'),
+  Activity('ski', 'Skifahren', '⛷️'),
+  // Wege
+  Activity('auto', 'Autofahrt', '🚗'),
+  Activity('arbeit', 'Arbeit', '💼'),
   Activity('reise', 'Reise', '🧳'),
   Activity('sonstiges', 'Unterwegs', '📍'),
 ];
+
+/// Was Mama in ihrer großen Ansicht sieht: der Alltag, ohne Sport und Arbeitsweg, damit die Liste kurz bleibt.
+const seniorActivityKeys = {
+  'garten', 'einkaufen', 'spazieren', 'gassi', 'arzt', 'apotheke', 'friseur', 'besuch',
+  'kirche', 'friedhof', 'post', 'wandern', 'reise', 'sonstiges',
+};
+
+List<Activity> get seniorActivities => activities.where((a) => seniorActivityKeys.contains(a.key)).toList();
 
 Activity activityByKey(String key) =>
     activities.firstWhere((a) => a.key == key, orElse: () => activities.last);
@@ -185,7 +207,10 @@ class Checkin {
 
   /// Kommt man von der Aktivität zurück (Garten, Wandern …)? Sonst (Reise, Besuch, Arbeitsweg, eigene) „angekommen“.
   bool get roundTrip => (activityLabel ?? '').isEmpty && roundTripKeys.contains(activity);
-  static const roundTripKeys = {'garten', 'einkaufen', 'spazieren', 'arzt', 'wandern', 'rad'};
+  static const roundTripKeys = {
+    'garten', 'einkaufen', 'spazieren', 'gassi', 'arzt', 'apotheke', 'friseur', 'kirche', 'friedhof', 'post',
+    'wandern', 'rad', 'laufen', 'schwimmen', 'ski',
+  };
 
   /// Text des Knopfs zum Beenden.
   String get finishLabel => roundTrip ? tr('Bin zurück') : tr('Bin angekommen');

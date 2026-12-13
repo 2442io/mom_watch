@@ -224,7 +224,7 @@ class _ActivityPicker extends StatelessWidget {
               crossAxisSpacing: 12,
               childAspectRatio: 1.15,
               children: [
-                for (final a in activities)
+                for (final a in seniorActivities)
                   FilledButton.tonal(
                     style: FilledButton.styleFrom(
                         shape: RoundedRectangleBorder(
@@ -239,9 +239,9 @@ class _ActivityPicker extends StatelessWidget {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text(a.emoji, style: const TextStyle(fontSize: 48)),
+                        Text(a.emoji, style: const TextStyle(fontSize: 48, fontFamilyFallback: ['NotoColorEmoji'])),
                         const SizedBox(height: 6),
-                        Text(a.label, style: const TextStyle(fontSize: 24)),
+                        FittedBox(fit: BoxFit.scaleDown, child: Text(a.label, maxLines: 1, style: const TextStyle(fontSize: 24))),
                       ],
                     ),
                   ),

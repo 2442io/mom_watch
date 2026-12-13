@@ -132,8 +132,11 @@ class _ScenePainter extends CustomPainter {
         _hike(c, t);
       case 'rad':
         _bike(c, t);
-      case 'spazieren':
+      case 'spazieren' || 'laufen' || 'friedhof':
         _walk(c, t);
+      case 'gassi':
+        _walk(c, t);
+        _paws(c, t);
       case 'reise':
         _plane(c, t);
       case 'garten':
@@ -286,6 +289,26 @@ class _ScenePainter extends CustomPainter {
       c.rotate(-.65);
       c.drawOval(const Rect.fromLTWH(-4, -7, 8, 11), _fill(o, const Color(0xFF5D4037)));
       c.drawOval(const Rect.fromLTWH(-3, 5, 6, 5), _fill(o, const Color(0xFF5D4037)));
+      c.restore();
+    }
+  }
+
+  // Pfotenabdrücke neben den Fußspuren (Gassi gehen)
+  void _paws(Canvas c, double t) {
+    const steps = 7;
+    const brown = Color(0xFF6D4C41);
+    for (var i = 0; i < steps; i++) {
+      final appear = i / steps;
+      final age = (t - appear + .08) % 1;
+      final o = age < .5 ? .5 * (1 - age * 2) + .07 : .07;
+      final x = 34 + i * 10.5, y = 92 - i * 9.0 + (i.isEven ? 0 : -4);
+      c.save();
+      c.translate(x, y);
+      c.rotate(.55);
+      c.drawOval(const Rect.fromLTWH(-3, -1, 6, 5), _fill(o, brown));
+      for (final (dx, dy) in [(-3.6, -3.4), (-1.2, -5.0), (1.2, -5.0), (3.6, -3.4)]) {
+        c.drawCircle(Offset(dx, dy), 1.25, _fill(o, brown));
+      }
       c.restore();
     }
   }

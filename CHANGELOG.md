@@ -4,6 +4,17 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.29.0
+- **Mehr Aktivitäten zum Auswählen** unter „Ich bin unterwegs“, in App und Web, Deutsch und Englisch. Bisher 9, jetzt 20:
+  - Alltag: Garten, Einkaufen, Spazieren, **Gassi gehen 🐕**, Arzt, **Apotheke 💊**, **Friseur 💇‍♀️**, Besuch, **Kirche ⛪**, **Friedhof 🕯️**, **Post & Bank 🏦**
+  - Sport: Wandern, Radfahren, **Laufen 🏃**, **Schwimmen 🏊**, **Skifahren ⛷️**
+  - Wege: **Autofahrt 🚗**, **Arbeit 💼**, Reise, Unterwegs
+- **Mama-Ansicht:** zeigt nur den Alltag (14 große Kacheln, ohne Sport und Arbeit), damit die Liste übersichtlich bleibt. Lange Namen werden verkleinert statt abgeschnitten.
+- Beim Zurückkommen heißt der Knopf wie gewohnt „Bin zurück“ (Gassi, Friseur, Kirche …), bei Autofahrt, Arbeit, Besuch und Reise „Bin angekommen“.
+- Gassi gehen hat eine eigene kleine Animation (Pfotenabdrücke neben den Fußspuren), wo sonst die Spazier-Spuren laufen. Laufen und Friedhof bekommen die Fußspuren. In der Advent-Zeit bleibt oben wie gewünscht das Fest-Motiv.
+- „Eigenes …“: Symbole, die jetzt eine eigene Kachel haben (Auto, Schwimmen, Ski, Kirche), sind dort durch neue ersetzt (Theater, Musik, Karten, Handarbeit, Zelten).
+- Server-Upload und neue App nötig (der Server kennt die neuen Aktivitäten erst ab 0.29.0, ältere Server machen daraus „Unterwegs“). Keine Datenbankänderung.
+
 ## 0.28.4
 - Neu (Webseite): **Die App zum Ausprobieren.** Das Handy oben auf der Seite zeigt jetzt sechs echte Bildschirme (Übersicht, Unterwegs melden, Karte, „Gesehen“, Chat, Pensionistenmodus). Wischen (Handy), mit der Maus ziehen oder antippen blättert weiter, links antippen zurück, Pfeiltasten und Punkte gehen auch. Darunter steht, was man gerade sieht. Von selbst blättert es langsam weiter, bis man selbst etwas tut (nicht bei „weniger Bewegung“).
 - Neu (Webseite): **Jedes Handy-Bild lässt sich antippen** und öffnet groß. In der Großansicht wischen oder mit Pfeilen zum nächsten Bild derselben Reihe („Das ist neu“, Galerie), Esc oder × schließt. Mit der Maus neigen sich die Handys leicht mit.

@@ -24,7 +24,7 @@ $round = (int) (ceil(time() / 900) * 900);
   <div id="own" hidden>
     <label>Was machst du? <span class="hint">z. B. Ruhe, Auszeit, Schlafen – wird für nächstes Mal gemerkt</span><input name="activity_label" maxlength="40" placeholder="z. B. Auszeit"></label>
     <div class="acts" role="radiogroup" aria-label="Symbol">
-      <?php foreach (['😌', '🧘', '😴', '🏠', '🚗', '🏊', '⛷️', '🎣', '⛪', '🏥', '🎉', '📍'] as $k => $e): ?>
+      <?php foreach (['😌', '🧘', '😴', '🏠', '🎣', '🏥', '🎉', '🎭', '🎶', '🃏', '🧶', '⛺', '📍'] as $k => $e): ?>
         <label class="pick"><input type="radio" name="activity_emoji" value="<?= $e ?>"<?= $k === 0 ? ' checked' : '' ?>><span><b><?= $e ?></b></span></label>
       <?php endforeach; ?>
     </div>

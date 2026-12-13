@@ -589,7 +589,7 @@ class _OwnActivitySheet extends StatefulWidget {
 }
 
 class _OwnActivitySheetState extends State<_OwnActivitySheet> {
-  static const emojis = ['😌', '🧘', '😴', '🏠', '🚗', '🏊', '⛷️', '🎣', '⛪', '🏥', '🎉', '📍'];
+  static const emojis = ['😌', '🧘', '😴', '🏠', '🎣', '🏥', '🎉', '🎭', '🎶', '🃏', '🧶', '⛺', '📍'];
   final _name = TextEditingController();
   String _emoji = emojis.first;
 
