@@ -650,6 +650,14 @@ class Api {
           // „Jetzt prüfen“ lädt die neue App (~40 MB) auf den Server, das dauert
           Duration(seconds: action == 'app-check' ? 300 : 20));
 
+  /// Server soll sofort bei GitHub nach einer neuen App schauen (lädt sie ggf. gleich herunter, daher lange Wartezeit).
+  /// Fehler egal: ältere Server kennen das noch nicht, dann bleibt es bei der stündlichen Prüfung.
+  Future<void> appCheck() async {
+    try {
+      await _call('POST', '/app/check', {}, const Duration(seconds: 300));
+    } catch (_) {}
+  }
+
   Future<void> pushToken(String t) async =>
       _call('POST', '/push-token', {'token': t, 'platform': 'android'});
 }

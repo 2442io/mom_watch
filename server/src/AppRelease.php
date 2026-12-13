@@ -11,7 +11,9 @@ namespace MomWatch;
 final class AppRelease
 {
     public const REPO_DEFAULT = '2442io/mom_watch';
-    private const CHECK_EVERY = 3600;
+    private const CHECK_EVERY = 900;
+    /** „Nach Update suchen“ in der App fragt GitHub höchstens so oft. */
+    private const CHECK_NOW_EVERY = 60;
     private const KEEP = 2;
 
     public static function repo(): string
@@ -47,6 +49,19 @@ final class AppRelease
         if (self::token() === '') return;
         if (time() - (int) (Kv::get('gh_checked') ?? 0) < self::CHECK_EVERY) return;
         try { self::check(); } catch (\Throwable $e) { self::status(false, $e->getMessage()); }
+    }
+
+    /** Aus der App („Nach Update suchen“, jede/r): sofort prüfen, aber höchstens einmal pro Minute. */
+    public static function checkNow(): string
+    {
+        if (self::token() === '') return 'Kein GitHub-Token eingetragen.';
+        if (time() - (int) (Kv::get('gh_checked') ?? 0) < self::CHECK_NOW_EVERY) return (string) (Kv::get('gh_status') ?: '');
+        try {
+            return self::check();
+        } catch (\Throwable $e) {
+            self::status(false, $e->getMessage());
+            return 'GitHub-Prüfung fehlgeschlagen.';
+        }
     }
 
     /** Neuesten Release holen, falls neuer als die vorhandene APK. Zurück: Meldung für die Verwaltung. */
