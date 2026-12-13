@@ -345,7 +345,7 @@ final class Control
         $me = self::me();
         if (!hash_equals(self::csrf($me), (string)($_SERVER['HTTP_X_CSRF'] ?? ''))) { self::json(['ok' => false, 'error' => 'Sitzung abgelaufen – Seite neu laden.'], 403); return; }
         $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
-        $risky = in_array($action, ['assign', 'promote', 'rollback', 'upload', 'delete', 'hosts', 'settings', 'maintenance', 'access', 'weiche-update'], true);
+        $risky = in_array($action, ['assign', 'promote', 'rollback', 'upload', 'delete', 'hosts', 'settings', 'maintenance', 'access', 'weiche-update', 'gh-fetch', 'gh-weiche', 'gh-token'], true);
         if ($risky && !empty(self::cfg()['require_mfa']) && !$me['mfa']) {
             self::json(['ok' => false, 'error' => 'Für diese Aktion ist eine Anmeldung mit zweitem Faktor nötig (oder der Notzugang).'], 403); return;
         }
@@ -360,6 +360,10 @@ final class Control
                 'rollback' => self::rollback((string)($in['channel'] ?? '')),
                 'upload' => self::upload(),
                 'weiche-update' => self::weicheUpdate(),
+                'gh-state' => self::ghState(),
+                'gh-token' => self::ghToken((string)($in['token'] ?? '')),
+                'gh-fetch' => self::ghFetch((int)($in['build'] ?? 0), !empty($in['to_t'])),
+                'gh-weiche' => self::ghWeiche((int)($in['build'] ?? 0), !empty($in['profiles'])),
                 'delete' => self::delete((string)($in['version'] ?? '')),
                 'preview' => self::preview((string)($in['channel'] ?? ''), (string)($in['version'] ?? '')),
                 'maintenance' => self::maintenance($in),
@@ -746,14 +750,19 @@ final class Control
      */
     private static function upload(): array
     {
-        if (!class_exists('ZipArchive')) throw new RuntimeException('Auf dem Server fehlt die PHP-Erweiterung „zip“.');
         $f = $_FILES['zip'] ?? null;
         if (!$f || ($f['error'] ?? 1) !== UPLOAD_ERR_OK) throw new RuntimeException('Hochladen fehlgeschlagen' . (($f['error'] ?? 0) === UPLOAD_ERR_INI_SIZE ? ' – Datei größer als upload_max_filesize.' : '.'));
-        $hash = hash_file('sha256', $f['tmp_name']);
-        $expect = strtolower(trim((string)($_POST['sha256'] ?? '')));
+        return self::importVersion($f['tmp_name'], strtolower(trim((string)($_POST['sha256'] ?? ''))), !empty($_POST['to_t']), '');
+    }
+
+    /** Version aus einer ZIP-Datei übernehmen – gemeinsamer Weg für Hochladen und GitHub (ab 1.7.0). */
+    private static function importVersion(string $file, string $expect, bool $toT, string $via, ?int $wantBuild = null): array
+    {
+        if (!class_exists('ZipArchive')) throw new RuntimeException('Auf dem Server fehlt die PHP-Erweiterung „zip“.');
+        $hash = hash_file('sha256', $file);
         if ($expect !== '' && !hash_equals($expect, $hash)) throw new RuntimeException('Prüfsumme stimmt nicht – Datei nicht verwenden.');
         $zip = new ZipArchive();
-        if ($zip->open($f['tmp_name']) !== true) throw new RuntimeException('Keine gültige ZIP-Datei.');
+        if ($zip->open($file) !== true) throw new RuntimeException('Keine gültige ZIP-Datei.');
 
         // Namen prüfen, gemeinsamen Ordner (vNN/) erkennen
         $names = [];
@@ -773,6 +782,7 @@ final class Control
         if ($boot === false || $zip->locateName($prefix . 'index.php') === false) { $zip->close(); throw new RuntimeException('Das ist keine ' . $A['name'] . '-Version (index.php oder ' . $A['version_file'] . ' fehlt).'); }
         if (!preg_match((string)$A['version_regex'], $boot, $m)) { $zip->close(); throw new RuntimeException('Versionsnummer in ' . $A['version_file'] . ' nicht gefunden.'); }
         $v = 'v' . (int)$m[1];
+        if ($wantBuild !== null && (int)$m[1] !== $wantBuild) { $zip->close(); throw new RuntimeException("Die ZIP von GitHub enthält $v statt v$wantBuild. Nichts geändert."); }
         $dest = Weiche::root() . '/versions/' . $v;
         if (is_dir($dest)) { $zip->close(); throw new RuntimeException("$v ist schon vorhanden. Zum Ersetzen erst löschen (nur wenn nicht aktiv)."); }
 
@@ -801,14 +811,57 @@ final class Control
             self::rrmdir($tmp);
             throw $e;
         }
-        self::history(['action' => 'upload', 'to' => $v, 'note' => "$files Dateien, SHA-256 " . substr($hash, 0, 16) . '…' . ($skipped ? ", $skipped kanal-eigene Dateien ausgelassen" : '')]);
+        self::history(['action' => 'upload', 'to' => $v, 'note' => ($via !== '' ? "$via, " : '') . "$files Dateien, SHA-256 " . substr($hash, 0, 16) . '…' . ($skipped ? ", $skipped kanal-eigene Dateien ausgelassen" : '')]);
         $out = ['version' => $v, 'sha256' => $hash, 'files' => $files, 'skipped' => $skipped];
         try { $out['audit'] = self::audit($v)['audit']; } catch (Throwable $e) { $out['audit'] = ['status' => 'fail', 'items' => [['level' => 'fail', 'test' => 'Abnahme', 'msg' => $e->getMessage()]]]; }
-        if (!empty($_POST['to_t'])) {
-            try { $out['assign'] = self::assign('t', $v, false, 'assign', 'nach dem Hochladen'); }
+        if ($toT) {
+            try { $out['assign'] = self::assign('t', $v, false, 'assign', $via !== '' ? 'nach dem Holen von GitHub' : 'nach dem Hochladen'); }
             catch (Throwable $e) { $out['assign'] = ['switched' => false, 'error' => $e->getMessage()]; }
         }
         return $out;
+    }
+
+    // ═══════════════════════════ Von GitHub holen (ab 1.7.0) ══════════════════
+
+    private static function gh(): void { require_once __DIR__ . '/GitHub.php'; }
+
+    /** Releases auf GitHub für diesen Bereich (und die neueste Weiche). Langsam, deshalb getrennt von state. */
+    private static function ghState(): array
+    {
+        self::gh();
+        $s = WeicheGitHub::state(fn(int $b) => is_dir(Weiche::root() . '/versions/v' . $b));
+        if (!empty($s['releases'])) $s['releases'][0]['latest'] = true;
+        return ['github' => $s, 'weiche' => Weiche::VERSION];
+    }
+
+    private static function ghToken(string $t): array
+    {
+        self::gh();
+        $r = WeicheGitHub::saveToken($t);
+        self::history(['action' => 'settings', 'note' => $t === '' ? 'GitHub-Token der Weiche entfernt' : 'GitHub-Token der Weiche gespeichert']);
+        return $r;
+    }
+
+    /** Version build-N von GitHub laden und wie eine hochgeladene ZIP übernehmen (Prüfung, Abnahme, wahlweise auf T). */
+    private static function ghFetch(int $build, bool $toT): array
+    {
+        self::gh();
+        if (is_dir(Weiche::root() . '/versions/v' . $build)) throw new RuntimeException("v$build ist schon vorhanden.");
+        $dl = WeicheGitHub::download($build, false);
+        try {
+            $label = 'von GitHub build-' . $build . ($dl['info']['release'] !== '' ? ' (' . $dl['info']['release'] . ')' : '');
+            $out = self::importVersion($dl['file'], $dl['info']['sha256'], $toT, $label, $build);
+        } finally { @unlink($dl['file']); }
+        return $out + ['release' => $dl['info']['release'], 'build' => $build];
+    }
+
+    /** Weiche aus dem Release build-N einspielen: gleicher Weg wie die hochgeladene ZIP (Sicherung, Selbsttest, Rücknahme), nie ein Downgrade. */
+    private static function ghWeiche(int $build, bool $profiles): array
+    {
+        self::gh();
+        $dl = WeicheGitHub::download($build, true);
+        try { return self::installWeiche($dl['file'], false, $profiles, 'von GitHub build-' . $build, true); }
+        finally { @unlink($dl['file']); }
     }
 
     // ═══════════════════════════ Weiche aktualisieren (ab 1.6.0) ═════════════
@@ -826,12 +879,18 @@ final class Control
      */
     private static function weicheUpdate(): array
     {
-        if (!class_exists('ZipArchive')) throw new RuntimeException('Auf dem Server fehlt die PHP-Erweiterung „zip“.');
         $f = $_FILES['zip'] ?? null;
         if (!$f || ($f['error'] ?? 1) !== UPLOAD_ERR_OK) throw new RuntimeException('Hochladen fehlgeschlagen' . (($f['error'] ?? 0) === UPLOAD_ERR_INI_SIZE ? ' – Datei größer als upload_max_filesize.' : '.'));
-        $hash = hash_file('sha256', $f['tmp_name']);
+        return self::installWeiche($f['tmp_name'], !empty($_POST['force']), !empty($_POST['profiles']), '');
+    }
+
+    /** Weiche aus einer ZIP-Datei einspielen – gemeinsamer Weg für Hochladen und GitHub (ab 1.7.0). */
+    private static function installWeiche(string $file, bool $force, bool $profiles, string $via, bool $sameIsError = false): array
+    {
+        if (!class_exists('ZipArchive')) throw new RuntimeException('Auf dem Server fehlt die PHP-Erweiterung „zip“.');
+        $hash = hash_file('sha256', $file);
         $zip = new ZipArchive();
-        if ($zip->open($f['tmp_name']) !== true) throw new RuntimeException('Keine gültige ZIP-Datei.');
+        if ($zip->open($file) !== true) throw new RuntimeException('Keine gültige ZIP-Datei.');
         $names = [];
         for ($i = 0; $i < $zip->numFiles; $i++) {
             $n = (string)$zip->getNameIndex($i);
@@ -853,8 +912,8 @@ final class Control
         if (!preg_match("/const\s+VERSION\s*=\s*'(\d+\.\d+\.\d+)'/", $core, $m)) { $zip->close(); throw new RuntimeException('Versionsnummer in weiche/Weiche.php nicht gefunden.'); }
         $new = $m[1];
         $old = Weiche::VERSION;
-        if (version_compare($new, $old, '<') && empty($_POST['force'])) { $zip->close(); throw new RuntimeException("Downgrade: die ZIP enthält Weiche $new, installiert ist $old."); }
-        $profiles = !empty($_POST['profiles']);
+        if (version_compare($new, $old, '<') && !$force) { $zip->close(); throw new RuntimeException("Downgrade: die ZIP enthält Weiche $new, installiert ist $old."); }
+        if ($sameIsError && $new === $old) { $zip->close(); throw new RuntimeException("Weiche $old ist schon installiert."); }
 
         $base = Weiche::base();
         $stage = $base . '/data/.weiche-up-' . bin2hex(random_bytes(4));
@@ -905,11 +964,11 @@ final class Control
         if ($test['status'] === 'fail') {
             self::weicheRestore($bk, $loose);
             if (function_exists('opcache_reset')) @opcache_reset();
-            self::history(['action' => 'weiche', 'to' => $new, 'note' => 'Selbsttest rot, Weiche ' . $old . ' wiederhergestellt: ' . $test['msg']]);
+            self::history(['action' => 'weiche', 'to' => $new, 'note' => ($via !== '' ? "$via, " : '') . 'Selbsttest rot, Weiche ' . $old . ' wiederhergestellt: ' . $test['msg']]);
             throw new RuntimeException("Weiche $new antwortet nicht richtig ({$test['msg']}). Weiche $old ist wiederhergestellt.");
         }
         self::pruneBackups($base . '/data/weiche-backup', 3);
-        self::history(['action' => 'weiche', 'from' => $old, 'to' => $new, 'note' => count($files) . ' Dateien, SHA-256 ' . substr($hash, 0, 16) . '…, Sicherung data/weiche-backup/' . basename($bk)]);
+        self::history(['action' => 'weiche', 'from' => $old, 'to' => $new, 'note' => ($via !== '' ? "$via, " : '') . count($files) . ' Dateien, SHA-256 ' . substr($hash, 0, 16) . '…, Sicherung data/weiche-backup/' . basename($bk)]);
         return ['from' => $old, 'to' => $new, 'files' => count($files), 'skipped' => $skipped, 'sha256' => $hash, 'backup' => 'data/weiche-backup/' . basename($bk), 'selftest' => $test];
     }
 

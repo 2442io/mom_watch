@@ -26,6 +26,9 @@ return [
     'version_regex' => "/define\\('MWW_VERSION',\\s*'v(\\d+)'\\)/",
     'zip_example'   => 'momwatch-website-0.9.0-v40.zip',
 
+    // Von GitHub holen (ab Weiche 1.7.0); Repo und Token wie beim Server (Hauptbereich)
+    'github'        => ['asset' => 'momwatch-website.zip'],
+
     'health_file'   => 'health.php',
     'health_boot'   => 'health.php',
     'migrations'    => 'migrations/[0-9][0-9][0-9]_*.php',   // die Webseite hat keine

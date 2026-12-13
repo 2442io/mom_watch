@@ -24,7 +24,7 @@ server/          PHP-App (läuft wie das SSO auf easyname, hinter der Weiche ode
   health.php     Gesundheits-Check für die Weiche, prüft auch die Verbindung nach außen (ntfy)
   cron.php       Timer (Cron alle 5 Minuten)
 website/         Öffentliche Webseite (eigenes Paket, ohne Datenbank, Texte kommen vom Server über /api/site)
-deploy/weiche/   Weiche 1.5.0 mit zwei Bereichen: Server (data/app.php) und Webseite (areas/web/) → momwatch-weiche.zip
+deploy/weiche/   Weiche 1.7.0 mit zwei Bereichen: Server (data/app.php) und Webseite (areas/web/) → momwatch-weiche.zip
   lib/sso-client.php   SSO-Kit (unverändert aus dem SSO v48)
 lib/             Android-App (Flutter)
 .github/workflows/build.yml   Tests, APK und Server-ZIP – nichts lokal zu installieren
@@ -107,7 +107,7 @@ Wie beim SSO: Konfiguration, SSO-Kopplung, Firebase-Schlüssel und Datenbank geh
 3. **Cron alle 5 Minuten** (easyname): `php /app/app24_prod/momwatch/cron.php prod` (Pfad zeigt die Seite unter Einstellungen › Einrichtung). Optional cron-job.org jede Minute auf `https://mom.2442.io/cron/<CRON_KEY>` (steht in `env/prod.env` und unter Einstellungen › Technik).
 4. Firebase-Schlüssel hochladen, Mama anlegen, Handys koppeln (Abschnitte 3 und 4).
 
-**Updates:** neue `momwatch-server.zip` hochladen → T → Q → Prod. Zurück ist ein Klick („Zurück auf vNN“).
+**Updates:** ab Weiche 1.7.0 in `/control` unter **Von GitHub holen** die gewünschte Version wählen (z. B. „0.27.0 (v140)“) → **Holen** → landet auf T → Q → Prod. Oder wie bisher `momwatch-server.zip` hochladen. Zurück ist ein Klick („Zurück auf vNN“). Für GitHub nutzt die Weiche das Token aus System › App-Updates von GitHub (oder ein eigenes in `/control`).
 
 **Ohne Weiche** (Einzelordner): ZIP entpacken, Ordner `vNN` hochladen, Webspace auf `…/vNN/public/` stellen, Adresse öffnen → Assistent schreibt `data/.env`. Cron: `php /pfad/zu/vNN/cron.php`.
 

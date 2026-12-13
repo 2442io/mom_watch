@@ -16,6 +16,15 @@ return [
     'version_regex' => "/define\\('MW_VERSION',\\s*'v(\\d+)'\\)/",
     'zip_example'   => 'momwatch-v12.zip',
 
+    // Von GitHub holen (ab Weiche 1.7.0): Datei im Release build-N, die zu diesem Bereich gehört.
+    // Token: eigenes der Weiche (/control) oder das, das Mom Watch schon für App-Updates nutzt (System › App-Updates von GitHub).
+    'github'        => [
+        'repo'         => '2442io/mom_watch',
+        'asset'        => 'momwatch-server.zip',
+        'weiche_asset' => 'momwatch-weiche.zip',
+        'token_files'  => ['shared/prod/storage/github-token.txt', 'shared/q/storage/github-token.txt', 'shared/t/storage/github-token.txt'],
+    ],
+
     // Gesundheits-Check vor jedem Umschalten (spielt dabei auch Datenbank-Änderungen ein)
     'health_file'   => 'health.php',
     'health_boot'   => 'health.php',
