@@ -192,6 +192,8 @@ class Checkin {
   final String travelerId;
   final List<String> networks;
   final String? endKind;
+  /// Verlauf: Gibt es zu der Tour noch eine gespeicherte Route (Karte, GPX, Weg nachgehen)?
+  final bool hasTrack;
   final String? endReason;
   final DateTime escalateAt;
   final String? activityLabel; // eigene Aktivität
@@ -241,6 +243,7 @@ class Checkin {
     this.travelerId = '',
     this.networks = const [],
     this.endKind,
+    this.hasTrack = false,
     this.endReason,
     required this.escalateAt,
     this.activityLabel,
@@ -307,6 +310,7 @@ class Checkin {
         travelerId: j['traveler_id'] as String? ?? '',
         networks: ((j['networks'] as List?) ?? []).map((e) => '$e').toList(),
         endKind: j['end_kind'] as String?,
+        hasTrack: j['has_track'] == true,
         endReason: j['end_reason'] as String?,
         escalateAt: j['escalate_at'] == null
             ? _ts(j['deadline']).add(const Duration(minutes: 5))

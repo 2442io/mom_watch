@@ -1,13 +1,17 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/i18n.dart';
+import '../services/location_service.dart';
 import '../services/models.dart';
+import '../services/route_export.dart';
 import '../services/track.dart';
 import 'emergency_screen.dart' show callNumber;
 import 'help_screen.dart';
@@ -23,7 +27,13 @@ class TripMap extends StatelessWidget {
   final MapController? controller;
   final bool attribution; // „© OpenStreetMap“ (große Karte zeigt es selbst über der Leiste)
   final EdgeInsets? fitPadding; // Rand beim Einpassen der Route (große Karte: unten Platz für die Leiste)
-  const TripMap({super.key, required this.checkin, required this.points, this.interactive = true, this.controller, this.attribution = true, this.fitPadding});
+  final LatLng? me; // eigener Standort (blauer Punkt), nur wenn „Mein Standort“ an ist
+  final double? meAcc;
+  final VoidCallback? onMapReady;
+  const TripMap({super.key, required this.checkin, required this.points, this.interactive = true, this.controller, this.attribution = true, this.fitPadding, this.me, this.meAcc, this.onMapReady});
+
+  /// Farbe für „ich“ – wie man es von Karten-Apps kennt.
+  static const meColor = Color(0xFF1A73E8);
 
   /// Nur für Bildschirmfotos: Kacheln aus einem Ordner ({z}/{x}/{y}.png, Zoom 14) statt aus dem Netz.
   static String? debugTileDir;
@@ -46,6 +56,7 @@ class TripMap extends StatelessWidget {
       mapController: controller,
       options: MapOptions(
         initialCameraFit: fit(points, padding: fitPadding ?? EdgeInsets.all(interactive ? 56 : 28)),
+        onMapReady: onMapReady,
         interactionOptions: InteractionOptions(flags: interactive ? InteractiveFlag.all & ~InteractiveFlag.rotate : InteractiveFlag.none),
         backgroundColor: dark ? const Color(0xFF1D2420) : const Color(0xFFEFEDE6),
       ),
@@ -82,8 +93,38 @@ class TripMap extends StatelessWidget {
               ),
             ],
           ),
+        if (me != null && (meAcc ?? 0) > 10)
+          CircleLayer(
+            circles: [
+              CircleMarker(
+                point: me!,
+                radius: meAcc!.clamp(0, 2000),
+                useRadiusInMeter: true,
+                color: TripMap.meColor.withValues(alpha: .10),
+                borderColor: TripMap.meColor.withValues(alpha: .35),
+                borderStrokeWidth: 1,
+              ),
+            ],
+          ),
         MarkerLayer(
           markers: [
+            if (me != null)
+              Marker(
+                point: me!,
+                width: 26,
+                height: 26,
+                child: Semantics(
+                  label: tr('Mein Standort'),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: TripMap.meColor,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 3.5),
+                      boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 5, offset: Offset(0, 1))],
+                    ),
+                  ),
+                ),
+              ),
             if (line.length > 1)
               Marker(
                 point: line.first,
@@ -323,6 +364,10 @@ class TripMapScreen extends StatefulWidget {
   final String? myId;
   const TripMapScreen({super.key, required this.checkin, this.myId});
 
+  /// Nur für Bildschirmfotos: eigener Standort und „Folgen“ schon an.
+  static LatLng? debugMe;
+  static bool debugFollow = false;
+
   @override
   State<TripMapScreen> createState() => _TripMapScreenState();
 }
@@ -332,20 +377,34 @@ class _TripMapScreenState extends State<TripMapScreen> {
   List<TrackPoint> _pts = const [];
   bool _loading = true;
   bool _moved = false;
+  bool _follow = false; // Karte bleibt bei der Person
+  StreamSubscription<Position>? _meSub; // „Mein Standort“
+  LatLng? _me;
+  double? _meAcc;
+  bool _meWaiting = false;
   Timer? _t;
+
+  bool get _open => widget.checkin.isOpen;
 
   @override
   void initState() {
     super.initState();
     _pts = Track.cached(widget.checkin.id);
     _loading = _pts.isEmpty;
+    if (TripMapScreen.debugMe != null) {
+      _me = TripMapScreen.debugMe;
+      _meAcc = 12;
+      _follow = TripMapScreen.debugFollow;
+    }
     _load();
-    _t = Timer.periodic(const Duration(seconds: 30), (_) => _load());
+    // beendete Tour (Verlauf): die Route ändert sich nicht mehr
+    if (_open) _t = Timer.periodic(Duration(seconds: _follow ? 15 : 30), (_) => _load());
   }
 
   @override
   void dispose() {
     _t?.cancel();
+    _meSub?.cancel();
     super.dispose();
   }
 
@@ -358,20 +417,136 @@ class _TripMapScreenState extends State<TripMapScreen> {
         _pts = pts;
         _loading = false;
       });
-      if (grew && !_moved && pts.isNotEmpty) _fitAll();
+      if (grew && pts.isNotEmpty) {
+        if (_ready) _place(); // sonst, sobald die Karte bereit ist (onMapReady)
+      }
     } catch (_) {
       if (mounted) setState(() => _loading = false);
     }
   }
 
-  static const _pad = EdgeInsets.fromLTRB(48, 96, 48, 340);
+  static const _pad = EdgeInsets.fromLTRB(48, 96, 48, 360);
+  bool _ready = false;
+
+  void _onReady() {
+    _ready = true;
+    // die Karte passt die Route erst nach dem ersten Layout ein – danach erst folgen/einpassen
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _pts.isNotEmpty) _place();
+    });
+  }
+
+  /// Kamera nach neuen Punkten: beim Folgen zur Person, sonst (unberührt) alles einpassen.
+  void _place() {
+    if (_follow) {
+      _center();
+    } else if (!_moved) {
+      _fitAll();
+    }
+  }
 
   void _fitAll() {
     try {
-      _map.fitCamera(TripMap.fit(_pts, padding: _pad));
+      final all = [..._pts, if (_me != null) TrackPoint(DateTime.now(), _me!)];
+      _map.fitCamera(TripMap.fit(all, padding: _pad));
     } catch (_) {
       /* Karte noch nicht bereit */
     }
+  }
+
+  /// Letzten Standort der Person in die Mitte (über der Leiste unten).
+  void _center() {
+    if (_pts.isEmpty) return;
+    try {
+      final z = math.max(_map.camera.zoom, 16.0);
+      _map.move(_pts.last.pos, z, offset: const Offset(0, -130));
+    } catch (_) {
+      /* Karte noch nicht bereit */
+    }
+  }
+
+  void _toggleFollow() {
+    setState(() => _follow = !_follow);
+    _t?.cancel();
+    if (_open) _t = Timer.periodic(Duration(seconds: _follow ? 15 : 30), (_) => _load());
+    if (_follow) {
+      _moved = true;
+      _center();
+      _load();
+    }
+  }
+
+  Future<void> _toggleMe() async {
+    if (_meSub != null || _me != null) {
+      await _meSub?.cancel();
+      setState(() {
+        _meSub = null;
+        _me = null;
+        _meAcc = null;
+      });
+      return;
+    }
+    setState(() => _meWaiting = true);
+    final ok = await LocationService.ensurePermission();
+    if (!mounted) return;
+    if (!ok) {
+      setState(() => _meWaiting = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Standort ist nicht freigegeben. Bitte in den Android-Einstellungen erlauben.'))));
+      return;
+    }
+    var first = true;
+    _meSub = Geolocator.getPositionStream(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, distanceFilter: 3)).listen(
+      (pos) {
+        if (!mounted) return;
+        setState(() {
+          _me = LatLng(pos.latitude, pos.longitude);
+          _meAcc = pos.accuracy;
+          _meWaiting = false;
+        });
+        if (first) {
+          first = false;
+          if (!_follow) {
+            _moved = true;
+            _fitAll(); // Route und ich auf einen Blick
+          }
+        }
+      },
+      onError: (Object e) {
+        if (mounted) setState(() => _meWaiting = false);
+      },
+    );
+    setState(() {});
+  }
+
+  Future<void> _gmaps() async {
+    if (_pts.length < 2) return;
+    await launchUrl(RouteExport.googleMapsUrl(_pts), mode: LaunchMode.externalApplication);
+  }
+
+  Future<void> _gpx() async {
+    if (_pts.length < 2) return;
+    try {
+      await RouteExport.shareGpx(widget.checkin, _pts);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  Widget _roundButton({required String tag, required String tooltip, required IconData icon, required VoidCallback? onPressed, bool active = false, Color? activeColor, bool busy = false}) {
+    final p = Pal.of(context);
+    final on = activeColor ?? p.brand;
+    return Padding(
+      padding: const EdgeInsets.only(left: 8),
+      child: FloatingActionButton.small(
+        heroTag: tag,
+        tooltip: tooltip,
+        elevation: 2,
+        backgroundColor: active ? on : p.card,
+        foregroundColor: active ? Colors.white : (activeColor ?? p.brand),
+        onPressed: onPressed,
+        child: busy ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.4, color: activeColor ?? p.brand)) : Icon(icon),
+      ),
+    );
   }
 
   @override
@@ -382,6 +557,9 @@ class _TripMapScreenState extends State<TripMapScreen> {
     final end = _pts.isEmpty ? null : _pts.last;
     final ago = end == null ? null : DateTime.now().difference(end.at);
     final km = Track.km(_pts);
+    final done = !_open;
+    final canExport = _pts.length > 1;
+    final ended = c.endedAt ?? end?.at ?? c.deadline;
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: AppBar(
@@ -397,6 +575,22 @@ class _TripMapScreenState extends State<TripMapScreen> {
           ),
         ),
         actions: [
+          if (!done && canExport)
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: DecoratedBox(
+                decoration: BoxDecoration(color: p.card.withValues(alpha: .95), shape: BoxShape.circle),
+                child: PopupMenuButton<String>(
+                  tooltip: tr('Weg weitergeben'),
+                  icon: const Icon(Icons.more_vert_rounded),
+                  onSelected: (v) => v == 'gpx' ? _gpx() : _gmaps(),
+                  itemBuilder: (_) => [
+                    PopupMenuItem(value: 'gmaps', child: ListTile(leading: const Icon(Icons.directions_walk_rounded), title: Text(tr('Weg in Google Maps')), contentPadding: EdgeInsets.zero)),
+                    PopupMenuItem(value: 'gpx', child: ListTile(leading: const Icon(Icons.file_download_outlined), title: Text(tr('Als GPX-Datei teilen')), contentPadding: EdgeInsets.zero)),
+                  ],
+                ),
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: DecoratedBox(
@@ -412,8 +606,11 @@ class _TripMapScreenState extends State<TripMapScreen> {
             child: _loading
                 ? Center(child: CircularProgressIndicator(color: p.brand))
                 : Listener(
-                    onPointerDown: (_) => _moved = true,
-                    child: TripMap(checkin: c, points: _pts, controller: _map, attribution: false, fitPadding: _pad),
+                    onPointerDown: (_) {
+                      _moved = true;
+                      if (_follow) setState(() => _follow = false); // selbst verschieben beendet das Folgen
+                    },
+                    child: TripMap(checkin: c, points: _pts, controller: _map, attribution: false, fitPadding: _pad, me: _me, meAcc: _meAcc, onMapReady: _onReady),
                   ),
           ),
           Positioned(
@@ -425,7 +622,7 @@ class _TripMapScreenState extends State<TripMapScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // über der Leiste: Quelle der Karte und „Ganze Route“
+                  // über der Leiste: Quelle der Karte, „Ganze Route“, „Folgen“, „Mein Standort“
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
@@ -439,20 +636,56 @@ class _TripMapScreenState extends State<TripMapScreen> {
                       ),
                       const Spacer(),
                       if (!_loading && _pts.length > 1)
-                        FloatingActionButton.small(
-                          heroTag: 'fit',
+                        _roundButton(
+                          tag: 'fit',
                           tooltip: tr('Ganze Route'),
-                          elevation: 2,
-                          backgroundColor: p.card,
-                          foregroundColor: p.brand,
+                          icon: Icons.fit_screen_rounded,
                           onPressed: () {
+                            setState(() => _follow = false);
                             _moved = false;
                             _fitAll();
                           },
-                          child: const Icon(Icons.fit_screen_rounded),
+                        ),
+                      if (!_loading && !done && _pts.isNotEmpty)
+                        _roundButton(
+                          tag: 'follow',
+                          tooltip: _follow ? tr('Nicht mehr folgen') : tr('{name} folgen', {'name': c.traveler}),
+                          icon: Icons.center_focus_strong_rounded,
+                          active: _follow,
+                          onPressed: _toggleFollow,
+                        ),
+                      if (!_loading)
+                        _roundButton(
+                          tag: 'me',
+                          tooltip: _me != null ? tr('Mein Standort aus') : tr('Mein Standort'),
+                          icon: _me != null ? Icons.my_location_rounded : Icons.location_searching_rounded,
+                          active: _me != null,
+                          activeColor: TripMap.meColor,
+                          busy: _meWaiting,
+                          onPressed: _toggleMe,
                         ),
                     ],
                   ),
+                  if (_follow || _me != null) ...[
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(color: p.card.withValues(alpha: .92), borderRadius: BorderRadius.circular(99)),
+                        child: Text(
+                          [
+                            if (_follow) tr('Karte folgt {name}', {'name': c.traveler}),
+                            if (_me != null && end != null)
+                              done
+                                  ? tr('Du bist {d} vom Weg entfernt', {'d': _dist(_nearest(_me!))})
+                                  : tr('Du bist {d} entfernt', {'d': _dist(Track.km([TrackPoint(end.at, _me!), end]))}),
+                          ].join(' · '),
+                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: p.ink),
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 8),
                   SoftCard(
                     child: Column(
@@ -475,7 +708,9 @@ class _TripMapScreenState extends State<TripMapScreen> {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    end == null
+                                    done
+                                        ? tr('{name} · {day}', {'name': c.traveler, 'day': DateFormat('EEEE d. MMMM', I18n.locale).format(c.startedAt)})
+                                        : end == null
                                         ? (_loading ? tr('Karte wird geladen …') : tr('Noch kein Standort geteilt.'))
                                         : ago!.inMinutes < 1
                                         ? tr('{name} · Standort gerade eben', {'name': c.traveler})
@@ -495,40 +730,68 @@ class _TripMapScreenState extends State<TripMapScreen> {
                           children: [
                             _Stat(value: NumberFormat('0.0', I18n.locale).format(km), unit: 'km', label: tr('Weg')),
                             _Stat(value: hm.format(c.startedAt), unit: '', label: tr('Start')),
-                            _Stat(value: hm.format(c.deadline), unit: '', label: c.roundTrip ? tr('zurück bis') : tr('Ankunft bis')),
+                            done
+                                ? _Stat(value: hm.format(ended), unit: '', label: c.roundTrip ? tr('zurück') : tr('angekommen'))
+                                : _Stat(value: hm.format(c.deadline), unit: '', label: c.roundTrip ? tr('zurück bis') : tr('Ankunft bis')),
                           ],
                         ),
                         const SizedBox(height: 14),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: BrandButton(
-                                label: tr('Hinfahren'),
-                                icon: Icons.directions_car_rounded,
-                                height: 50,
-                                gradient: c.isAlarm && c.status != 'due' ? p.dangerGradient : null,
-                                onPressed: end == null
-                                    ? null
-                                    : () => launchUrl(
-                                        Uri.parse('https://www.google.com/maps/dir/?api=1&destination=${end.pos.latitude},${end.pos.longitude}'),
-                                        mode: LaunchMode.externalApplication,
-                                      ),
+                        if (done)
+                          Row(
+                            children: [
+                              Expanded(
+                                child: BrandButton(
+                                  label: tr('Google Maps'),
+                                  icon: Icons.directions_walk_rounded,
+                                  height: 50,
+                                  onPressed: canExport ? _gmaps : null,
+                                ),
                               ),
-                            ),
-                            if (c.travelerPhone.isNotEmpty) ...[
                               const SizedBox(width: 10),
-                              IconButton.filledTonal(
-                                tooltip: tr('{name} anrufen', {'name': c.traveler}),
-                                style: IconButton.styleFrom(minimumSize: const Size(50, 50)),
-                                onPressed: () => callNumber(c.travelerPhone),
-                                icon: const Icon(Icons.call_rounded),
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 50), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+                                  onPressed: canExport ? _gpx : null,
+                                  icon: const Icon(Icons.file_download_outlined),
+                                  label: Text(tr('GPX-Datei')),
+                                ),
                               ),
                             ],
-                          ],
-                        ),
+                          )
+                        else
+                          Row(
+                            children: [
+                              Expanded(
+                                child: BrandButton(
+                                  label: tr('Hinfahren'),
+                                  icon: Icons.directions_car_rounded,
+                                  height: 50,
+                                  gradient: c.isAlarm && c.status != 'due' ? p.dangerGradient : null,
+                                  onPressed: end == null
+                                      ? null
+                                      : () => launchUrl(
+                                          Uri.parse('https://www.google.com/maps/dir/?api=1&destination=${end.pos.latitude},${end.pos.longitude}'),
+                                          mode: LaunchMode.externalApplication,
+                                        ),
+                                ),
+                              ),
+                              if (c.travelerPhone.isNotEmpty) ...[
+                                const SizedBox(width: 10),
+                                IconButton.filledTonal(
+                                  tooltip: tr('{name} anrufen', {'name': c.traveler}),
+                                  style: IconButton.styleFrom(minimumSize: const Size(50, 50)),
+                                  onPressed: () => callNumber(c.travelerPhone),
+                                  icon: const Icon(Icons.call_rounded),
+                                ),
+                              ],
+                            ],
+                          ),
                         const SizedBox(height: 8),
                         Text(
-                          tr('Nur während der Tour sichtbar. Die Route wird einen Tag nach dem Ende gelöscht.'),
+                          done
+                              ? tr('Google Maps zeigt den Weg ungefähr, die GPX-Datei genau. Gespeichert bis {d}.',
+                                  {'d': DateFormat('d. MMMM', I18n.locale).format(ended.add(Duration(days: Track.keepDays)))})
+                              : tr('Nur während der Tour geteilt. Die Route wird {n} Tage nach dem Ende gelöscht.', {'n': Track.keepDays}),
                           textAlign: TextAlign.center,
                           style: TextStyle(color: p.muted, fontSize: 12),
                         ),
@@ -543,6 +806,19 @@ class _TripMapScreenState extends State<TripMapScreen> {
       ),
     );
   }
+
+  /// Abstand zum nächsten Punkt des Wegs (km) – zum Nachgehen wichtiger als der Abstand zum Ende.
+  double _nearest(LatLng me) {
+    var best = double.infinity;
+    for (final x in _pts) {
+      final d = Track.km([TrackPoint(x.at, me), x]);
+      if (d < best) best = d;
+    }
+    return best;
+  }
+
+  /// „350 m“ / „2,4 km“
+  String _dist(double km) => km < 1 ? '${(km * 1000 / 10).round() * 10} m' : '${NumberFormat('0.0', I18n.locale).format(km)} km';
 }
 
 class _Stat extends StatelessWidget {

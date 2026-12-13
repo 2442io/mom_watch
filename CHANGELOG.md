@@ -4,6 +4,17 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.33.0
+- Neu: **Weg im Verlauf nachgehen.** Unter Übersicht › Verlauf haben Touren mit gespeicherter Route ein grünes „Weg“. Antippen öffnet die Karte mit dem ganzen gegangenen Weg (Start, Ende, km, Datum).
+  - **„Mein Standort“** zeigt dich als blauen Punkt auf der Karte und sagt, wie weit du vom Weg weg bist („Du bist 260 m vom Weg entfernt“). So kann man den Weg im Notfall direkt in der App abgehen.
+  - **„Google Maps“** öffnet den Weg als Fußweg-Route (Start, bis zu 8 Zwischenpunkte, Ende). Google legt die Route auf Wege, sie ist also nur ungefähr der gegangene Weg.
+  - **„GPX-Datei“** gibt den genauen Weg mit Uhrzeiten über das Teilen-Menü weiter: speichern, an Komoot, OsmAnd, Google My Maps, Garmin oder per WhatsApp schicken.
+- Neu auf der **Live-Karte**: Knopf **„Folgen“** (Karte bleibt bei der Person, lädt alle 15 Sekunden nach; selbst verschieben beendet das Folgen) und **„Mein Standort“** (blauer Punkt, Abstand zur Person). Weg nach Google Maps oder als GPX gibt es dort im Menü (⋮).
+- **Routen bleiben jetzt 30 Tage** nach dem Ende gespeichert (bisher 1 Tag), danach werden sie automatisch gelöscht. Bei Ende-zu-Ende bleibt der Weg verschlüsselt, entschlüsselt wird nur am Handy bzw. im Browser.
+- Web (`/m/<id>#karte`, z. B. für die iPhones): dieselben Knöpfe „folgen“, „Mein Standort“, „Weg in Google Maps“ und „GPX-Datei“. Mit Karte lädt sich die Seite nicht mehr hart neu, solange man folgt oder den eigenen Standort zeigt.
+- Hilfe: neue Frage „Kann ich den Weg später nachgehen?“. Webseite: „Das ist neu“ zeigt „Weg nachgehen“, Datenschutz-Text auf 30 Tage angepasst.
+- Server-Upload, Webseiten-Upload und neue App nötig, keine Datenbankänderung.
+
 ## 0.32.0
 - Neu: **Teilen-Knopf** bei jeder Unterwegs-Meldung, kostenlos und ohne Konto. Er öffnet das Teilen-Menü von Android mit einem fertigen Text, man wählt WhatsApp, Signal, SMS oder E-Mail und den Empfänger selbst und sieht den Text vor dem Senden:
   - eigene Tour: „Ich bin unterwegs: 🥾 Wandern – Rax-Runde. Seit 13:00, zurück um ca. 16:00. Tour: <Link>“ (geplant: „Ich bin ab 13:00 unterwegs …“, mit Begleitung: „Ich bin mit Peter unterwegs …“, Reise/Besuch: „Ankunft ca. …“)
