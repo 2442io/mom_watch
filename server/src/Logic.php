@@ -22,10 +22,21 @@ final class Logic
         'garten'    => ['Garten', '🌷'],
         'einkaufen' => ['Einkaufen', '🛒'],
         'spazieren' => ['Spazieren', '🚶‍♀️'],
+        'gassi'     => ['Gassi gehen', '🐕'],
         'arzt'      => ['Arzt', '🩺'],
+        'apotheke'  => ['Apotheke', '💊'],
+        'friseur'   => ['Friseur', '💇‍♀️'],
         'besuch'    => ['Besuch', '☕'],
+        'kirche'    => ['Kirche', '⛪'],
+        'friedhof'  => ['Friedhof', '🕯️'],
+        'post'      => ['Post & Bank', '🏦'],
         'wandern'   => ['Wandern', '🥾'],
         'rad'       => ['Radfahren', '🚲'],
+        'laufen'    => ['Laufen', '🏃'],
+        'schwimmen' => ['Schwimmen', '🏊'],
+        'ski'       => ['Skifahren', '⛷️'],
+        'auto'      => ['Autofahrt', '🚗'],
+        'arbeit'    => ['Arbeit', '💼'],
         'reise'     => ['Reise', '🧳'],
         'sonstiges' => ['Unterwegs', '📍'],
     ];
@@ -49,7 +60,10 @@ final class Logic
     }
 
     /** Aktivitäten, von denen man zurückkommt („Bin zurück“). Sonst – Reise, Besuch, Arbeitsweg, eigene – „Bin angekommen“. */
-    public const ROUND_TRIP = ['garten', 'einkaufen', 'spazieren', 'arzt', 'wandern', 'rad'];
+    public const ROUND_TRIP = [
+        'garten', 'einkaufen', 'spazieren', 'gassi', 'arzt', 'apotheke', 'friseur', 'kirche', 'friedhof', 'post',
+        'wandern', 'rad', 'laufen', 'schwimmen', 'ski',
+    ];
 
     public static function roundTrip(array $c): bool
     {

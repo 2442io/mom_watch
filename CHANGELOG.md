@@ -4,6 +4,17 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.29.0
+- **Mehr Aktivitäten zum Auswählen** unter „Ich bin unterwegs“, in App und Web, Deutsch und Englisch. Bisher 9, jetzt 20:
+  - Alltag: Garten, Einkaufen, Spazieren, **Gassi gehen 🐕**, Arzt, **Apotheke 💊**, **Friseur 💇‍♀️**, Besuch, **Kirche ⛪**, **Friedhof 🕯️**, **Post & Bank 🏦**
+  - Sport: Wandern, Radfahren, **Laufen 🏃**, **Schwimmen 🏊**, **Skifahren ⛷️**
+  - Wege: **Autofahrt 🚗**, **Arbeit 💼**, Reise, Unterwegs
+- **Mama-Ansicht:** zeigt nur den Alltag (14 große Kacheln, ohne Sport und Arbeit), damit die Liste übersichtlich bleibt. Lange Namen werden verkleinert statt abgeschnitten.
+- Beim Zurückkommen heißt der Knopf wie gewohnt „Bin zurück“ (Gassi, Friseur, Kirche …), bei Autofahrt, Arbeit, Besuch und Reise „Bin angekommen“.
+- Gassi gehen hat eine eigene kleine Animation (Pfotenabdrücke neben den Fußspuren), wo sonst die Spazier-Spuren laufen. Laufen und Friedhof bekommen die Fußspuren. In der Advent-Zeit bleibt oben wie gewünscht das Fest-Motiv.
+- „Eigenes …“: Symbole, die jetzt eine eigene Kachel haben (Auto, Schwimmen, Ski, Kirche), sind dort durch neue ersetzt (Theater, Musik, Karten, Handarbeit, Zelten).
+- Server-Upload und neue App nötig (der Server kennt die neuen Aktivitäten erst ab 0.29.0, ältere Server machen daraus „Unterwegs“). Keine Datenbankänderung.
+
 ## 0.28.0
 - **Webseite neu gestaltet.** Sie sah aus wie eine Standard-Vorlage. Jetzt wirkt sie ruhig, warm und eigenständig, damit Familien, die auf ihre Eltern aufpassen, ihr vertrauen:
   - Eigene Schrift: Überschriften in einer Serifen-Schrift (Fraunces), Text in Inter. Beide liegen im Paket, nichts wird von Google geladen.

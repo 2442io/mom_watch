@@ -560,6 +560,11 @@ check('Offline beendet: zu alte Zeit wird ignoriert', (int) Checkins::load($late
 check('Bin zurück vs. angekommen', Logic::finishLabel(['activity' => 'wandern']) === 'Bin zurück'
     && Logic::finishLabel(['activity' => 'reise']) === 'Bin angekommen'
     && Logic::finishLabel(['activity' => 'wandern', 'activity_label' => 'Arbeitsweg']) === 'Bin angekommen');
+$gs = Checkins::start($mama, 'gassi', 30);
+check('Neue Aktivität Gassi gehen bleibt erhalten', Checkins::load($gs['id'])['activity'] === 'gassi'
+    && Logic::actOf(Checkins::load($gs['id']))['emoji'] === '🐕' && Logic::finishLabel(['activity' => 'friseur']) === 'Bin zurück'
+    && Logic::finishLabel(['activity' => 'auto']) === 'Bin angekommen');
+Checkins::finish(Checkins::load($gs['id']));
 
 // Standort pro Tour: live / alle N Min. / aus
 $lm = Checkins::start($mama, 'wandern', 60, ['lat' => 47.1, 'lng' => 15.1], ['loc_every' => -1]);

@@ -1,4 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'dart:io';
+
+import 'package:mom_watch/services/i18n_en.dart';
 import 'package:mom_watch/services/models.dart';
 
 void main() {
@@ -72,5 +75,22 @@ void main() {
     expect(r.map((x) => x.emoji).toList(), ['👍']);
     expect(Reaction.map({'a': [{'emoji': '😂', 'count': 1, 'mine': true}]})['a']!.single.mine, isTrue);
     expect(Reaction.map([]), isEmpty); // PHP liefert leere Liste statt {}
+  });
+
+  test('Aktivitäten: App und Server haben dieselben Schlüssel, Symbole und „Bin zurück“-Liste', () {
+    final php = File('server/src/Logic.php').readAsStringSync();
+    final block = php.substring(php.indexOf('ACTIVITIES = ['), php.indexOf('];', php.indexOf('ACTIVITIES = [')));
+    final server = {
+      for (final m in RegExp(r"'(\w+)'\s*=>\s*\['([^']+)',\s*'([^']+)'\]").allMatches(block)) m[1]!: (m[2]!, m[3]!)
+    };
+    expect(server.keys.toList(), activities.map((a) => a.key).toList());
+    for (final a in activities) {
+      expect(server[a.key], (a.de, a.emoji), reason: a.key);
+      expect(en.containsKey(a.de), isTrue, reason: 'Englisch fehlt: ${a.de}');
+    }
+    final rt = php.substring(php.indexOf('ROUND_TRIP = ['), php.indexOf('];', php.indexOf('ROUND_TRIP = [')));
+    expect(RegExp(r"'(\w+)'").allMatches(rt).map((m) => m[1]).toSet(), Checkin.roundTripKeys);
+    expect(seniorActivities.length, lessThan(activities.length));
+    expect(seniorActivities.map((a) => a.key), containsAll(['gassi', 'friseur', 'arzt', 'sonstiges']));
   });
 }
