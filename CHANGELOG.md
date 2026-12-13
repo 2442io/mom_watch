@@ -4,6 +4,19 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.30.0
+- Neu: **Pensionistenmodus im Browser** unter `<Server-Adresse>/einfach`, für alle ohne Android-Handy (Tablet, Computer, iPhone). Dieselben großen Knöpfe wie die einfache App:
+  - **„Ich gehe weg“** → Wohin? (14 große Kacheln, wie in der Mama-App) → Wie lange? (½, 1, 2 oder 3 Stunden). Unterwegs: großer Knopf **„Bin zurück“** bzw. „Bin angekommen“ und „Noch ½ Stunde länger“, dazu wer schon „Gesehen“ getippt hat.
+  - **Täglicher Check-in** mit Grün, Gelb (mit Grund, z. B. „Bitte ruft mich an“) und Rot. Schon gemeldet: nur die Uhrzeit und „Nochmal melden“.
+  - **Notruf** mit Rückfrage („Ja, Notruf senden“ / „Nein, doch nicht“), Rot im Check-in wird wie in der App ein Notruf. Darunter Rettung 144 und Notruf 112.
+  - **Anrufen**: große Knöpfe für alle aus dem Netzwerk mit Telefonnummer.
+  - Schrift 21 px, Knöpfe mindestens 72 px hoch, hell und dunkel. Die Seite aktualisiert sich jede Minute.
+- **Verbinden ohne Konto:** mit demselben Kopplungs-Code wie das Mama-Handy (Netzwerke › „Code fürs Handy“). Der Browser wird ein eigenes Gerät („Browser (einfach)“), das man unter „Handy“ bzw. beim Netzwerk entfernen kann, oder unten mit „In diesem Browser abmelden“. Wer ein eigenes Konto hat, kommt mit „Mit Konto anmelden“ in dieselbe große Ansicht.
+- Sicherheit: das Merk-Cookie gilt nur für `/einfach` (HttpOnly, Secure, SameSite=Lax), Aktionen brauchen ein Formular-Token, Code-Versuche sind wie in der App begrenzt (10 pro Viertelstunde und Adresse). Kein Standort und keine lauten Alarme im Browser.
+- Beim Kopplungs-Code steht jetzt auch der Weg ohne App, die Hilfe (`/hilfe`) hat eine neue Frage dazu.
+- Webseite: neue Karte „Pensionistenmodus im Browser“ ganz oben bei „Das ist neu“, Hinweis und Link im Abschnitt Pensionistenmodus und bei „Geht auch ganz ohne App“.
+- Server- und Webseiten-Upload nötig, keine neue App, keine Datenbankänderung.
+
 ## 0.29.0
 - **Mehr Aktivitäten zum Auswählen** unter „Ich bin unterwegs“, in App und Web, Deutsch und Englisch. Bisher 9, jetzt 20:
   - Alltag: Garten, Einkaufen, Spazieren, **Gassi gehen 🐕**, Arzt, **Apotheke 💊**, **Friseur 💇‍♀️**, Besuch, **Kirche ⛪**, **Friedhof 🕯️**, **Post & Bank 🏦**

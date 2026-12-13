@@ -61,9 +61,9 @@ $faq = [
   </div>
   <div class="news-grid">
     <?php foreach ([
+        ['einfach', '0.30', V::t('Pensionistenmodus im Browser'), V::t('Kein Android-Handy? Die großen Knöpfe gibt es jetzt auch im Browser, am Tablet, Computer oder iPhone. Einmal den Code eingeben, fertig.')],
         ['map', '0.26', V::t('Karte mit Route'), V::t('Wo ist jemand gerade, und welchen Weg ist er gegangen? Die Karte zeigt es direkt in der App, mit OpenStreetMap statt Google. Nur während der Tour, verschlüsselt.')],
         ['loud', '0.25', V::t('Lauter Alarm trotz Lautlos'), V::t('Ein Alarm klingelt auf Android laut, auch wenn das Handy auf lautlos steht oder „Nicht stören“ an ist. Die App prüft, ob alles richtig eingestellt ist.')],
-        ['confirm', '0.25', V::t('„Gesehen“ direkt aus der Meldung'), V::t('Meldung antippen, und die App öffnet gleich „Bitte bestätigen“. Oder in der Meldung selbst auf „Gesehen“ oder „Ich kümmere mich“ tippen.')],
         ['mama', '0.25', V::t('Einfache App, groß und mit „Nochmal erinnern“'), V::t('Für Mama ist alles groß und gut lesbar. Hat noch niemand bestätigt, erinnert ein Tipp alle noch einmal mit Ton.')],
     ] as $i => [$k, $ver, $title, $text]): ?>
       <article class="news-card n<?= $i ?>">
@@ -129,7 +129,9 @@ $faq = [
         <li><?= V::e(V::t('Ein großer Notruf-Knopf, der alle im Netzwerk mit Standort alarmiert.')) ?></li>
         <li><?= V::e(V::t('Hat noch niemand bestätigt, erinnert ein Tipp alle noch einmal mit Ton.')) ?></li>
         <li><?= V::e(V::t('Die Familie richtet alles ein und hilft aus der Ferne, Mama muss nichts einstellen.')) ?></li>
+        <li><?= V::e(V::t('Auch ohne App: dieselben großen Knöpfe im Browser, zum Beispiel am Tablet. Code eingeben, fertig.')) ?></li>
       </ul>
+      <a class="link-arrow dark" href="<?= V::e($d['backend'] . '/einfach') ?>"><?= V::e(V::t('Pensionistenmodus im Browser öffnen')) ?> <?= V::icon('arrow-right', 16) ?></a>
     </div>
     <div class="p-art">
       <div class="device sm"><img data-lb="pens" src="<?= V::asset('/shot-mama-' . $gl . '.webp') ?>" alt="<?= V::e(V::t('Pensionistenmodus: große Schrift, Check-in und Notruf-Knopf')) ?>" width="420" height="909" loading="lazy"></div>
@@ -170,7 +172,7 @@ $faq = [
   <ul class="ways">
     <li><span class="ti"><?= V::icon('android', 22) ?></span><b><?= V::e(V::t('Android-App')) ?></b><p><?= V::e(V::t('Mit Meldungen, lautem Alarm trotz Lautlos, Karte und Pensionistenmodus.')) ?></p></li>
     <li><span class="ti"><?= V::icon('apple', 22) ?></span><b>iPhone</b><p><?= V::e(V::t('Meldungen und Alarme über die kostenlose App ntfy, alles andere im Browser.')) ?></p></li>
-    <li><span class="ti"><?= V::icon('globe', 22) ?></span><b><?= V::e(V::t('Im Browser')) ?></b><p><?= V::e(V::t('Unterwegs melden, „Gesehen“ tippen, Check-in, Chat, Netzwerke und die Karte einer Tour. Auf jedem Computer.')) ?></p><a class="link-arrow dark" href="<?= V::e($d['backend'] . '/anmelden') ?>"><?= V::e(V::t('Im Browser anmelden')) ?> <?= V::icon('arrow-right', 16) ?></a></li>
+    <li><span class="ti"><?= V::icon('globe', 22) ?></span><b><?= V::e(V::t('Im Browser')) ?></b><p><?= V::e(V::t('Unterwegs melden, „Gesehen“ tippen, Check-in, Chat, Netzwerke und die Karte einer Tour. Auf jedem Computer.')) ?></p><a class="link-arrow dark" href="<?= V::e($d['backend'] . '/anmelden') ?>"><?= V::e(V::t('Im Browser anmelden')) ?> <?= V::icon('arrow-right', 16) ?></a><a class="link-arrow dark" href="<?= V::e($d['backend'] . '/einfach') ?>"><?= V::e(V::t('Große, einfache Ansicht')) ?> <?= V::icon('arrow-right', 16) ?></a></li>
   </ul>
 </section>
 

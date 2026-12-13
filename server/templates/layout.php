@@ -26,16 +26,16 @@ $tab ??= '';
 <script src="<?= V::url('/assets/e2e.js') ?>?v=<?= V::e(MW_VERSION . MW_RELEASE) ?>" defer></script>
 <?php endif; ?>
 </head>
-<body class="<?= $tabs ? 'has-tabs' : '' ?>">
+<body class="<?= $tabs ? 'has-tabs' : '' ?><?= !empty($simple) ? 'simple' : '' ?>">
 <header class="top">
-  <a class="brand" href="<?= V::url('/') ?>"><img src="<?= V::url('/assets/icon.svg') ?>" alt="" width="28" height="28"><span>Mom Watch</span></a>
+  <a class="brand" href="<?= V::url(!empty($simple) ? '/einfach' : '/') ?>"><img src="<?= V::url('/assets/icon.svg') ?>" alt="" width="28" height="28"><span>Mom Watch</span></a>
   <?php if ($tabs): ?><a class="help-link" href="<?= V::url('/hilfe') ?>" title="Hilfe" aria-label="Hilfe"><?= V::icon('help', 22) ?></a><?php endif; ?>
   <?php if (!empty($me['name']) && $tabs): ?><a class="me" href="<?= V::url('/handy') ?>" title="<?= V::e($me['name']) ?>"><?= V::initial($me['name']) ?></a><?php endif; ?>
 </header>
 <main>
   <?php if (!empty($ok)): ?><div class="toast" role="status"><?= V::icon('check-circle') ?><span><?= V::e($ok) ?></span></div><?php endif; ?>
   <?= $content ?>
-  <p class="muted small" style="text-align:center;margin:28px 0 8px;opacity:.7"><a href="<?= V::url('/start') ?>">Webseite</a> · <a href="<?= V::url('/statistik') ?>">Statistik</a> · <a href="<?= V::url('/hilfe') ?>">Hilfe</a><?php $don = \MomWatch\Site::donate(); if ($don): ?> · <a href="<?= V::e($don['url']) ?>" target="_blank" rel="noopener" title="<?= V::e($don['text']) ?>">☕ Unterstützen</a><?php endif; ?> · Mom Watch <?= V::e(MW_RELEASE) ?> · <?= V::e(MW_VERSION) ?></p>
+  <?php if (empty($simple)): ?><p class="muted small" style="text-align:center;margin:28px 0 8px;opacity:.7"><a href="<?= V::url('/start') ?>">Webseite</a> · <a href="<?= V::url('/statistik') ?>">Statistik</a> · <a href="<?= V::url('/hilfe') ?>">Hilfe</a><?php $don = \MomWatch\Site::donate(); if ($don): ?> · <a href="<?= V::e($don['url']) ?>" target="_blank" rel="noopener" title="<?= V::e($don['text']) ?>">☕ Unterstützen</a><?php endif; ?> · Mom Watch <?= V::e(MW_RELEASE) ?> · <?= V::e(MW_VERSION) ?></p><?php endif; ?>
 </main>
 <?php if ($tabs): ?>
 <script>

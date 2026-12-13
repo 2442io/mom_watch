@@ -21,6 +21,7 @@ $hidden = static fn(string $do, string $id = '') => '<input type="hidden" name="
       <li>App öffnen, den Code eingeben, „Koppeln“ tippen.</li>
       <li>Fragen nach Benachrichtigungen, Standort und Alarmen mit „Erlauben“ beantworten.</li>
     </ol>
+    <p class="muted small" style="margin-bottom:10px"><b>Ohne App</b> (Tablet, Computer, iPhone): im Browser <b><?= V::e(preg_replace('#^https?://#', '', Config::appUrl())) ?>/einfach</b> öffnen und denselben Code eingeben. Dann gibt es dort die große, einfache Ansicht.</p>
     <p class="muted small">Gültig 30 Minuten und nur einmal. Server-Adresse in der App: <?= V::e(Config::appUrl()) ?></p>
   </section>
 <?php endif; ?>

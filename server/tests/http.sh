@@ -189,6 +189,34 @@ t "Alte Seiten leiten weiter" '[[ $(curl -s -o /dev/null -w "%{http_code}" $B/se
 t "Einrichtung: Mama-Handy erledigt" '[[ "$(curl -s $B/einrichtung)" == *"done"* ]]'
 r=$(curl -s -o /dev/null -w '%{redirect_url}' -X POST -d "csrf=$csrf&do=notify_ok" $B/handy)
 t "Test bestätigt" '[[ "$(curl -s $B/handy)" == *"Du bekommst die Alarme"* ]]'
+# Pensionistenmodus im Browser (/einfach): Code eingeben, dann große Knöpfe ohne SSO
+J="$TMP/simple.jar"
+t "Einfach: ohne Kopplung Code-Eingabe" '[[ "$(curl -s $B/einfach)" == *"Code eingeben"* ]]'
+t "Einfach: falscher Code abgelehnt" '[[ "$(curl -s -X POST -d "code=ZZZZZZ" $B/einfach/koppeln)" == *"passt nicht"* ]]'
+mama=$(curl -s $B/netzwerke/$net | grep -B3 'Code fürs Handy\|Weiteres Handy' | grep -o 'name="id" value="[a-f0-9]\{16\}"' | head -1 | sed 's/.*value="//;s/"//' || true)
+loc=$(curl -s -o /dev/null -w '%{redirect_url}' -X POST -d "csrf=$csrf&do=pair&id=$mama" $B/netzwerke/$net)
+scode=$(echo "$loc" | sed 's/.*pair=//;s/&.*//')
+t "Einfach: Code für Mama" '[[ ${#scode} -eq 6 ]]'
+t "Einfach: koppeln setzt Cookie nur für /einfach" '[[ "$(curl -s -i -c $J -X POST -d "code=${scode,,}" $B/einfach/koppeln)" == *"mw_simple="*"path=/einfach"*"HttpOnly"* ]]'
+sp=$(curl -s -b $J $B/einfach)
+t "Einfach: große Startseite für Mama" '[[ "$sp" == *"Mama!"* && "$sp" == *"Ich gehe weg"* && "$sp" == *"Notruf"* ]]'
+scsrf=$(echo "$sp" | grep -o 'name="csrf" value="[^"]*"' | head -1 | sed 's/.*value="//;s/"//')
+t "Einfach: Aktivitäten ohne Sport" '[[ "$(curl -s -b $J "$B/einfach?s=weg")" == *"Friseur"* && "$(curl -s -b $J "$B/einfach?s=weg")" != *"Skifahren"* ]]'
+t "Einfach: Aktion ohne CSRF wirkt nicht" '[[ "$(curl -s -b $J -o /dev/null -w "%{redirect_url}" -X POST -d "do=weg&activity=garten&minutes=60" $B/einfach/tun)" != *"ok=weg"* ]]'
+t "Einfach: weggehen" '[[ "$(curl -s -b $J -o /dev/null -w "%{redirect_url}" -X POST -d "csrf=$scsrf&do=weg&activity=garten&minutes=60" $B/einfach/tun)" == *"ok=weg"* ]]'
+sp=$(curl -s -b $J "$B/einfach?ok=weg")
+t "Einfach: unterwegs mit „Bin zurück“" '[[ "$sp" == *"Garten"* && "$sp" == *"Bin zurück"* && "$sp" == *"Gute Zeit"* ]]'
+t "Einfach: Familie sieht Mama im Garten" '[[ "$(curl -s $B/)" == *"Garten"* ]]'
+curl -s -b $J -o /dev/null -X POST -d "csrf=$scsrf&do=laenger" $B/einfach/tun
+curl -s -b $J -o /dev/null -X POST -d "csrf=$scsrf&do=zurueck" $B/einfach/tun
+t "Einfach: zurück" '[[ "$(curl -s -b $J $B/einfach)" == *"Ich gehe weg"* ]]'
+t "Einfach: Notruf fragt nach" '[[ "$(curl -s -b $J "$B/einfach?s=sos")" == *"Ja, Notruf senden"* ]]'
+curl -s -b $J -o /dev/null -X POST -d "csrf=$scsrf&do=sos" $B/einfach/tun
+t "Einfach: Notruf gesendet" '[[ "$(curl -s -b $J $B/einfach)" == *"Notruf ist gesendet"* ]]'
+curl -s -b $J -o /dev/null -X POST -d "csrf=$scsrf&do=zurueck" $B/einfach/tun
+curl -s -b $J -c $J -o /dev/null -X POST -d "csrf=$scsrf&do=abmelden" $B/einfach/tun
+t "Einfach: abmelden entfernt das Gerät" '[[ "$(curl -s -b $J $B/einfach)" == *"Code eingeben"* ]]'
+t "Einfach: mit eigenem Konto" '[[ "$(curl -s -i $B/einfach/konto)" == *"mw_simple="* ]]'
 t "Assets" '[[ $(curl -s -o /dev/null -w "%{http_code}" $B/assets/app.css) == 200 ]]'
 if grep -qiE "fatal|warning|deprecated" "$TMP/server.log"; then echo "  ✗ PHP-Fehler im Log:"; grep -iE "fatal|warning|deprecated" "$TMP/server.log" | head; fail=1; else echo "  ✓ keine PHP-Fehler im Log"; fi
 exit $fail

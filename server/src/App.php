@@ -84,6 +84,11 @@ final class App
                 View::json(['ok' => true, 'changed' => $n]);
                 return;
             }
+            // Pensionistenmodus im Browser: große Knöpfe, verbunden per Kopplungs-Code (ohne SSO)
+            if (($path === '/einfach' || str_starts_with($path, '/einfach/')) && $path !== '/einfach/konto') {
+                Simple::handle($method, $path);
+                return;
+            }
             if (str_starts_with($path, '/api/')) {
                 Api::handle($method, substr($path, 4));
                 return;
@@ -103,6 +108,10 @@ final class App
                 if ($inv !== '' && ($i = Networks::inviteInfo($inv))) Networks::remember($i, $me);
                 View::page('message', ['title' => 'Angemeldet', 'me' => $me,
                     'text' => 'Angemeldet als ' . $me['name'] . '. Du kannst dieses Fenster schließen und zur Mom-Watch-App zurückgehen, sie ist jetzt verbunden.']);
+                return;
+            }
+            if ($path === '/einfach/konto') {
+                Simple::linkAccount($me);
                 return;
             }
             if ($method === 'POST' && !Auth::checkCsrf($me)) {
