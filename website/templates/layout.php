@@ -57,6 +57,7 @@ $desc = V::t('Mom Watch: kurz Bescheid sagen, wenn du unterwegs bist, und tägli
     <nav class="links" aria-label="<?= V::e(V::t('Seite')) ?>">
       <a href="<?= V::home('#neu') ?>"><?= V::e(V::t('Neu')) ?></a>
       <a href="<?= V::home('#funktionen') ?>"><?= V::e(V::t('Funktionen')) ?></a>
+      <a href="<?= V::home('#pensionisten') ?>"><?= V::e(V::t('Pensionisten')) ?></a>
       <a href="<?= V::home('#sicherheit') ?>"><?= V::e(V::t('Sicherheit')) ?></a>
       <a href="<?= V::home('#app') ?>"><?= V::e(V::t('App')) ?></a>
       <a href="<?= V::home('#so-gehts') ?>"><?= V::e(V::t('So geht\'s')) ?></a>

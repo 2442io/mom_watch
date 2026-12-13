@@ -65,7 +65,7 @@ $faq = [
           <h3><?= V::e($title) ?></h3>
           <p><?= V::e($text) ?></p>
         </div>
-        <div class="news-shot"><img src="<?= V::asset('/shot-' . $k . '-' . $gl . '.webp') ?>" alt="<?= V::e($title) ?>" width="420" height="909" loading="lazy"></div>
+        <div class="news-shot"><img class="phone-img" src="<?= V::asset('/shot-' . $k . '-' . $gl . '.webp') ?>" alt="<?= V::e($title) ?>" width="420" height="909" loading="lazy"></div>
       </article>
     <?php endforeach; ?>
   </div>
@@ -109,33 +109,62 @@ $faq = [
   </ol>
 </section>
 
-<section class="wrap parents" id="check-in">
+<section class="wrap parents" id="pensionisten">
   <div class="parents-card">
     <div class="topo soft" aria-hidden="true"></div>
     <div class="p-copy">
-      <p class="eyebrow"><?= V::e(V::t('Für Mama, Papa und alle, die allein leben')) ?></p>
-      <h2><?= V::e(V::t('Jeden Tag kurz Grün, Gelb oder Rot.')) ?></h2>
-      <p class="sec-lead"><?= V::e(V::t('Ein ruhiger Blick aufeinander, ohne zu kontrollieren. Mama braucht kein Konto, kein Passwort und keine kleine Schrift.')) ?></p>
+      <p class="eyebrow"><?= V::e(V::t('Pensionistenmodus')) ?></p>
+      <h2><?= V::e(V::t('Alles größer. Alles einfacher.')) ?></h2>
+      <p class="sec-lead"><?= V::e(V::t('Für Mama, Papa, Oma und Opa gibt es eine eigene, einfache App: ohne Konto, ohne Passwort, ohne kleine Schrift. Jemand aus der Familie koppelt das Handy einmal mit einem Code, fertig.')) ?></p>
       <ul class="ticks">
-        <li><?= V::e(V::t('Mama ohne Konto: ein Code, zwei große Knöpfe, fertig.')) ?></li>
+        <li><?= V::e(V::t('Schrift und Symbole auf jeder Seite um 40 % größer, die Knöpfe groß und gut zu treffen.')) ?></li>
+        <li><?= V::e(V::t('Nur das Wichtigste: „Ich gehe weg“, „Bin zurück“ und der tägliche Check-in.')) ?></li>
+        <li><?= V::e(V::t('Ein großer Notruf-Knopf, der alle im Netzwerk mit Standort alarmiert.')) ?></li>
+        <li><?= V::e(V::t('Hat noch niemand bestätigt, erinnert ein Tipp alle noch einmal mit Ton.')) ?></li>
+        <li><?= V::e(V::t('Die Familie richtet alles ein und hilft aus der Ferne, Mama muss nichts einstellen.')) ?></li>
+      </ul>
+    </div>
+    <div class="p-art">
+      <div class="device sm"><img src="<?= V::asset('/shot-mama-' . $gl . '.webp') ?>" alt="<?= V::e(V::t('Pensionistenmodus: große Schrift, Check-in und Notruf-Knopf')) ?>" width="420" height="909" loading="lazy"></div>
+      <span class="big-badge" aria-hidden="true">A<b>A</b></span>
+    </div>
+  </div>
+</section>
+
+<section class="wrap daily-sec" id="check-in">
+  <div class="tile wide daily-tile">
+    <div class="t-copy">
+      <p class="eyebrow"><?= V::e(V::t('Täglicher Check-in')) ?></p>
+      <h3><?= V::e(V::t('Jeden Tag kurz Grün, Gelb oder Rot.')) ?></h3>
+      <ul class="ticks sm">
         <li><?= V::e(V::t('Zu festen Zeiten, zum Beispiel 9 und 20 Uhr, erinnert die App, bis eine Antwort kommt.')) ?></li>
         <li><?= V::e(V::t('Grün heißt alles gut. Gelb: „Bitte ruft mich an“. Rot: Alarm an alle mit Standort.')) ?></li>
         <li><?= V::e(V::t('Bleibt die Meldung aus, erfährt es das Netzwerk, später kommt ein Alarm.')) ?></li>
         <li><?= V::e(V::t('Im Reiter Check-in sehen alle, wie es heute allen geht.')) ?></li>
       </ul>
     </div>
-    <div class="p-art">
-      <div class="device sm"><img src="<?= V::asset('/shot-mama-' . $gl . '.webp') ?>" alt="<?= V::e(V::t('Einfache App, groß und mit „Nochmal erinnern“')) ?>" width="420" height="909" loading="lazy"></div>
-      <div class="mock daily" aria-hidden="true">
-        <p class="m-label"><?= V::e(V::t('Check-in heute')) ?></p>
-        <div class="m-person"><span class="dot g"></span><b><?= V::e(V::t('Mama')) ?></b><small><?= V::e(V::t('9:02 · alles gut')) ?></small></div>
-        <div class="m-person"><span class="dot y"></span><b>Paul</b><small><?= V::e(V::t('„Bitte ruft mich an“')) ?></small></div>
-        <div class="m-person"><span class="dot o"></span><b>Anna</b><small><?= V::e(V::t('fällig um 20:00')) ?></small></div>
-        <div class="m-slider"><i class="n"></i><i class="g"></i><i class="y"></i><i class="r"></i><span class="knob">👉</span></div>
-        <p class="m-sub center"><?= V::e(V::t('Nach rechts schieben: Grün, Gelb oder Rot')) ?></p>
-      </div>
+    <div class="mock daily" aria-hidden="true">
+      <p class="m-label"><?= V::e(V::t('Check-in heute')) ?></p>
+      <div class="m-person"><span class="dot g"></span><b><?= V::e(V::t('Mama')) ?></b><small><?= V::e(V::t('9:02 · alles gut')) ?></small></div>
+      <div class="m-person"><span class="dot y"></span><b>Paul</b><small><?= V::e(V::t('„Bitte ruft mich an“')) ?></small></div>
+      <div class="m-person"><span class="dot o"></span><b>Anna</b><small><?= V::e(V::t('fällig um 20:00')) ?></small></div>
+      <div class="m-slider"><i class="n"></i><i class="g"></i><i class="y"></i><i class="r"></i><span class="knob">👉</span></div>
+      <p class="m-sub center"><?= V::e(V::t('Nach rechts schieben: Grün, Gelb oder Rot')) ?></p>
     </div>
   </div>
+</section>
+
+<section class="wrap web-sec" id="web">
+  <div class="sec-head">
+    <p class="eyebrow"><?= V::e(V::t('App oder Browser')) ?></p>
+    <h2><?= V::e(V::t('Geht auch ganz ohne App.')) ?></h2>
+    <p class="sec-lead"><?= V::e(V::t('Mom Watch läuft auch im Browser, am Computer, Tablet oder iPhone. Einfach anmelden und loslegen.')) ?></p>
+  </div>
+  <ul class="ways">
+    <li><span class="ti"><?= V::icon('android', 22) ?></span><b><?= V::e(V::t('Android-App')) ?></b><p><?= V::e(V::t('Mit Meldungen, lautem Alarm trotz Lautlos, Karte und Pensionistenmodus.')) ?></p></li>
+    <li><span class="ti"><?= V::icon('apple', 22) ?></span><b>iPhone</b><p><?= V::e(V::t('Meldungen und Alarme über die kostenlose App ntfy, alles andere im Browser.')) ?></p></li>
+    <li><span class="ti"><?= V::icon('globe', 22) ?></span><b><?= V::e(V::t('Im Browser')) ?></b><p><?= V::e(V::t('Unterwegs melden, „Gesehen“ tippen, Check-in, Chat, Netzwerke und die Karte einer Tour. Auf jedem Computer.')) ?></p><a class="link-arrow dark" href="<?= V::e($d['backend'] . '/anmelden') ?>"><?= V::e(V::t('Im Browser anmelden')) ?> <?= V::icon('arrow-right', 16) ?></a></li>
+  </ul>
 </section>
 
 <section class="wrap bento-sec" id="funktionen">
@@ -200,7 +229,7 @@ $faq = [
           <li><?= V::e(V::t('Kostenloser Wetterdienst Open-Meteo, nur der ungefähre Ort wird gesendet. Abschaltbar.')) ?></li>
         </ul>
       </div>
-      <div class="t-shot"><img src="<?= V::asset('/shot-season-' . $gl . '.webp') ?>" alt="<?= V::e(V::t('Statuskarte zu Weihnachten im Regen, im Frühling, im Sommer bei Hitze, im Herbst bei Sturm und im Winter bei Schnee')) ?>" width="420" height="909" loading="lazy"></div>
+      <div class="t-shot"><img class="phone-img" src="<?= V::asset('/shot-season-' . $gl . '.webp') ?>" alt="<?= V::e(V::t('Statuskarte zu Weihnachten im Regen, im Frühling, im Sommer bei Hitze, im Herbst bei Sturm und im Winter bei Schnee')) ?>" width="420" height="909" loading="lazy"></div>
     </article>
     <article class="tile">
       <p class="eyebrow"><?= V::e(V::t('Statistik')) ?></p>
