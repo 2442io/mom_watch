@@ -4,6 +4,11 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.33.1
+- **„Pensionistenmodus“ heißt jetzt „Fokus Mode“** (englisch „Focus Mode“): auf der Webseite (Menü, Abschnitt, „Das ist neu“, Bildtexte), im Browser unter `/einfach`, in der Hilfe und als Status bei Mama, Oma, Opa unter Netzwerke (in App und Web, bisher „Einfache App“).
+- Die Adresse `/einfach` bleibt gleich. Auf der Webseite heißt der Abschnitt jetzt `#fokus`, alte Links auf `#pensionisten` funktionieren weiter.
+- Die Hilfe-Suche findet die Frage mit „fokus“, „focus“ und weiterhin mit „pensionist“.
+
 ## 0.33.0
 - Neu: **Weg im Verlauf nachgehen.** Unter Übersicht › Verlauf haben Touren mit gespeicherter Route ein grünes „Weg“. Antippen öffnet die Karte mit dem ganzen gegangenen Weg (Start, Ende, km, Datum).
   - **„Mein Standort“** zeigt dich als blauen Punkt auf der Karte und sagt, wie weit du vom Weg weg bist („Du bist 260 m vom Weg entfernt“). So kann man den Weg im Notfall direkt in der App abgehen.

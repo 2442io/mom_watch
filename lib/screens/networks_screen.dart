@@ -446,7 +446,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
                   title: Text(m.me ? '${m.name} (du)' : m.name),
                   subtitle: Text([
                     if (m.role != 'member') roleLabel(m.role),
-                    if (m.isMama) m.paired ? tr('Einfache App') : tr('Handy noch nicht verbunden'),
+                    if (m.isMama) m.paired ? tr('Fokus Mode') : tr('Handy noch nicht verbunden'),
                     if (m.phone.isNotEmpty) m.phone,
                   ].join(' · ')),
                   trailing: const Icon(Icons.more_vert_rounded),

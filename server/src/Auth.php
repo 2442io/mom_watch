@@ -120,7 +120,7 @@ final class Auth
         return ['token' => $token, 'member' => Members::get($memberId)];
     }
 
-    /** Ein neues Gerät für eine Person (z. B. ein Browser im Pensionistenmodus). */
+    /** Ein neues Gerät für eine Person (z. B. ein Browser im Fokus Mode). */
     public static function deviceFor(string $memberId, string $label): array
     {
         return self::newDevice($memberId, $label);

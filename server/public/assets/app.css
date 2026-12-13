@@ -337,7 +337,7 @@ h1{font-size:30px;letter-spacing:-.025em}
 .mw-map .leaflet-control-attribution{font-size:10px}
 @media (prefers-color-scheme: dark){.mw-map .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.9)}}
 
-/* ───────── Pensionistenmodus im Browser (/einfach): groß, ruhig, eine Sache pro Schritt ───────── */
+/* ───────── Fokus Mode im Browser (/einfach): groß, ruhig, eine Sache pro Schritt ───────── */
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 body.simple{font-size:21px;line-height:1.45}
 body.simple main{max-width:560px;padding:4px 18px 40px}

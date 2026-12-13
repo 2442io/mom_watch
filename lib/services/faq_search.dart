@@ -245,7 +245,7 @@ const faqSynonyms = <List<String>>[
   ['lautlos', 'stumm', 'leise', 'silent', 'mute', 'vibration', 'vibriert', 'klingelt', 'ton', 'laut', 'sound', 'loud', 'wecker'],
   ['alarm', 'notruf', 'notfall', 'sos', 'emergency', 'hilfe', 'help', 'rot', 'red'],
   ['standort', 'gps', 'ort', 'position', 'location', 'karte', 'map', 'route'],
-  ['mama', 'mutter', 'mum', 'mother', 'oma', 'papa', 'vater', 'eltern', 'parents', 'senior', 'pensionist', 'pensionistenmodus'],
+  ['mama', 'mutter', 'mum', 'mother', 'oma', 'papa', 'vater', 'eltern', 'parents', 'senior', 'pensionist', 'pensionistenmodus', 'fokus', 'focus', 'fokusmodus', 'focusmode'],
   ['einladen', 'einladung', 'invite', 'invitation', 'qr', 'beitreten', 'join', 'dazunehmen', 'hinzufuegen', 'add'],
   ['koppeln', 'kopplung', 'code', 'pair', 'pairing', 'verbinden', 'connect'],
   ['akku', 'batterie', 'battery', 'aufladen', 'strom'],

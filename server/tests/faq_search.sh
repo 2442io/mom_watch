@@ -8,7 +8,7 @@ const FaqSearch = require(process.cwd() + '/public/assets/faq-search.js');
 const d = JSON.parse(require('fs').readFileSync(process.argv[2], 'utf8'));
 const s = new FaqSearch(d.faq.map(([question, answer]) => ({ question, answer })), d.syn);
 const cases = {
-  'pensionistenmodus': 'Pensionistenmodus', 'einfach browser': 'ohne App', 'lautlos': 'lautlos', 'stumm': 'lautlos', 'alram': 'Alarm',
+  'pensionistenmodus': 'Fokus Mode', 'fokus mode': 'Fokus Mode', 'focus': 'Fokus Mode', 'einfach browser': 'ohne App', 'lautlos': 'lautlos', 'stumm': 'lautlos', 'alram': 'Alarm',
   'iphone melden': 'iPhone', 'täglich': 'tägliche', 'taeglich': 'tägliche', 'einladen': 'jemanden ein', 'qr code': 'jemanden ein',
   'gemeinsam': 'gemeinsam', 'karte': 'wo jemand', 'smiley': 'reagiere', 'keine meldungen': 'keine Meldungen', 'niemand bestätigt': 'niemand',
   'tabelt': 'ohne App', 'stum': 'lautlos', 'standort immer': 'immer',

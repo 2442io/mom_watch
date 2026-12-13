@@ -52,7 +52,7 @@ $hidden = static fn(string $do, string $id = '') => '<input type="hidden" name="
               <span class="t"><?= V::e($m['name']) ?><?= $isMe ? ' <span class="tag">du</span>' : '' ?><?= $m['net_role'] !== 'member' ? ' <span class="tag">' . V::e($roles[$m['net_role']]) . '</span>' : '' ?></span><br>
               <span class="s">
                 <?php if ($mama): ?>
-                  <?= $m['devices'] ? 'Einfache App · aktiv ' . V::e(V::ago((int) max(array_column($m['devices'], 'last_seen_at') ?: [0]))) : '<b style="color:var(--warn)">Handy noch nicht verbunden</b>' ?>
+                  <?= $m['devices'] ? 'Fokus Mode · aktiv ' . V::e(V::ago((int) max(array_column($m['devices'], 'last_seen_at') ?: [0]))) : '<b style="color:var(--warn)">Handy noch nicht verbunden</b>' ?>
                 <?php else: ?>
                   <?= $push ? 'Mom-Watch-App' : ($m['devices'] ? 'App ohne Push' : 'ntfy') ?><?= $m['phone'] ? ' · ' . V::e($m['phone']) : '' ?>
                 <?php endif; ?>

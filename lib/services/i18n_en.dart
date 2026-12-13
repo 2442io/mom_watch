@@ -158,7 +158,7 @@ const en = <String, String>{
   'Netzwerk verlassen': 'Leave network',
   'Jemanden einladen': 'Invite someone',
   'Du schickst einen Link (z. B. per WhatsApp). Er gilt 7 Tage. Wer ihn öffnet, meldet sich an und ist dabei.': 'You send a link (e.g. via WhatsApp). It is valid for 7 days. Whoever opens it signs in and is part of it.',
-  'Einfache App': 'Simple app',
+  'Fokus Mode': 'Focus Mode',
   'Handy noch nicht verbunden': 'Phone not connected yet',
   'Mama / Oma ohne eigenes Konto dazunehmen': 'Add Mum / Grandma without an account',
   'Auch im Web öffnen': 'Also open on the web',

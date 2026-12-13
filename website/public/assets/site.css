@@ -402,7 +402,7 @@ h3{font-size:clamp(22px,2.2vw,27px);line-height:1.18;font-weight:580}
   *,*::before,*::after,::details-content{animation:none!important;transition:none!important}
 }
 
-/* 0.28.1: Pensionistenmodus, Check-in-Kachel, App oder Browser */
+/* 0.28.1: Fokus Mode (früher Pensionistenmodus), Check-in-Kachel, App oder Browser */
 .p-art .device{transform:none}
 .big-badge{position:absolute;right:8%;top:10%;display:flex;align-items:baseline;gap:2px;padding:12px 18px;border-radius:22px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);font-family:var(--serif);font-weight:600;color:var(--brand);font-size:22px;line-height:1}
 .big-badge b{font-size:40px}

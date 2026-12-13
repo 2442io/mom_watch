@@ -33,7 +33,7 @@ $faq = [
       <div class="halo" aria-hidden="true"></div>
       <div class="device demo">
         <div class="demo-track" tabindex="0" role="group" aria-roledescription="<?= V::e(V::t('Karussell')) ?>" aria-label="<?= V::e(V::t('Die App zum Ausprobieren: wischen oder antippen')) ?>">
-          <?php foreach ([['home', V::t('Übersicht: wer unterwegs ist, mit Landschaft der Jahreszeit und Wetter-Hinweis')], ['trip', V::t('Unterwegs melden: Aktivität, Zeit, Netzwerke')], ['map', V::t('Karte mit dem bisherigen Weg, nur während der Tour')], ['confirm', V::t('„Gesehen“ direkt aus der Meldung')], ['chat', V::t('Chat mit Fotos, Dateien und Smileys')], ['mama', V::t('Pensionistenmodus: große Schrift, Check-in und Notruf-Knopf')]] as $i => [$k, $cap]): ?>
+          <?php foreach ([['home', V::t('Übersicht: wer unterwegs ist, mit Landschaft der Jahreszeit und Wetter-Hinweis')], ['trip', V::t('Unterwegs melden: Aktivität, Zeit, Netzwerke')], ['map', V::t('Karte mit dem bisherigen Weg, nur während der Tour')], ['confirm', V::t('„Gesehen“ direkt aus der Meldung')], ['chat', V::t('Chat mit Fotos, Dateien und Smileys')], ['mama', V::t('Fokus Mode: große Schrift, Check-in und Notruf-Knopf')]] as $i => [$k, $cap]): ?>
             <img src="<?= V::asset('/shot-' . $k . '-' . $gl . '.webp') ?>" alt="<?= V::e($cap) ?>" data-cap="<?= V::e($cap) ?>" width="420" height="909"<?= $i === 0 ? ' fetchpriority="high"' : ' loading="lazy"' ?> draggable="false">
           <?php endforeach; ?>
         </div>
@@ -62,7 +62,7 @@ $faq = [
   <div class="news-grid">
     <?php foreach ([
         ['weg', '0.33', V::t('Weg nachgehen'), V::t('Im Verlauf zeigt die Karte den ganzen Weg einer Tour, 90 Tage lang. Mit dem eigenen Standort geht man ihn direkt in der App nach, oder schickt ihn an Google Maps oder als GPX-Datei an Komoot.')],
-        ['einfach', '0.30', V::t('Pensionistenmodus im Browser'), V::t('Kein Android-Handy? Die großen Knöpfe gibt es jetzt auch im Browser, am Tablet, Computer oder iPhone. Einmal den Code eingeben, fertig.')],
+        ['einfach', '0.30', V::t('Fokus Mode im Browser'), V::t('Kein Android-Handy? Die großen Knöpfe gibt es jetzt auch im Browser, am Tablet, Computer oder iPhone. Einmal den Code eingeben, fertig.')],
         ['map', '0.26', V::t('Karte mit Route'), V::t('Wo ist jemand gerade, und welchen Weg ist er gegangen? Die Karte zeigt es direkt in der App, mit OpenStreetMap statt Google. Nur während der Tour, verschlüsselt.')],
         ['loud', '0.25', V::t('Lauter Alarm trotz Lautlos'), V::t('Ein Alarm klingelt auf Android laut, auch wenn das Handy auf lautlos steht oder „Nicht stören“ an ist. Die App prüft, ob alles richtig eingestellt ist.')],
     ] as $i => [$k, $ver, $title, $text]): ?>
@@ -116,11 +116,12 @@ $faq = [
   </ol>
 </section>
 
-<section class="wrap parents" id="pensionisten">
+<section class="wrap parents" id="fokus">
+  <span id="pensionisten" aria-hidden="true"></span>
   <div class="parents-card">
     <div class="topo soft" aria-hidden="true"></div>
     <div class="p-copy">
-      <p class="eyebrow"><?= V::e(V::t('Pensionistenmodus')) ?></p>
+      <p class="eyebrow"><?= V::e(V::t('Fokus Mode')) ?></p>
       <h2><?= V::e(V::t('Alles größer. Alles einfacher.')) ?></h2>
       <p class="sec-lead"><?= V::e(V::t('Für Mama, Papa, Oma und Opa gibt es eine eigene, einfache App: ohne Konto, ohne Passwort, ohne kleine Schrift. Jemand aus der Familie koppelt das Handy einmal mit einem Code, fertig.')) ?></p>
       <ul class="ticks">
@@ -131,10 +132,10 @@ $faq = [
         <li><?= V::e(V::t('Die Familie richtet alles ein und hilft aus der Ferne, Mama muss nichts einstellen.')) ?></li>
         <li><?= V::e(V::t('Auch ohne App: dieselben großen Knöpfe im Browser, zum Beispiel am Tablet. Code eingeben, fertig.')) ?></li>
       </ul>
-      <a class="link-arrow dark" href="<?= V::e($d['backend'] . '/einfach') ?>"><?= V::e(V::t('Pensionistenmodus im Browser öffnen')) ?> <?= V::icon('arrow-right', 16) ?></a>
+      <a class="link-arrow dark" href="<?= V::e($d['backend'] . '/einfach') ?>"><?= V::e(V::t('Fokus Mode im Browser öffnen')) ?> <?= V::icon('arrow-right', 16) ?></a>
     </div>
     <div class="p-art">
-      <div class="device sm"><img data-lb="pens" src="<?= V::asset('/shot-mama-' . $gl . '.webp') ?>" alt="<?= V::e(V::t('Pensionistenmodus: große Schrift, Check-in und Notruf-Knopf')) ?>" width="420" height="909" loading="lazy"></div>
+      <div class="device sm"><img data-lb="pens" src="<?= V::asset('/shot-mama-' . $gl . '.webp') ?>" alt="<?= V::e(V::t('Fokus Mode: große Schrift, Check-in und Notruf-Knopf')) ?>" width="420" height="909" loading="lazy"></div>
       <span class="big-badge" aria-hidden="true">A<b>A</b></span>
     </div>
   </div>
@@ -170,7 +171,7 @@ $faq = [
     <p class="sec-lead"><?= V::e(V::t('Mom Watch läuft auch im Browser, am Computer, Tablet oder iPhone. Einfach anmelden und loslegen.')) ?></p>
   </div>
   <ul class="ways">
-    <li><span class="ti"><?= V::icon('android', 22) ?></span><b><?= V::e(V::t('Android-App')) ?></b><p><?= V::e(V::t('Mit Meldungen, lautem Alarm trotz Lautlos, Karte und Pensionistenmodus.')) ?></p></li>
+    <li><span class="ti"><?= V::icon('android', 22) ?></span><b><?= V::e(V::t('Android-App')) ?></b><p><?= V::e(V::t('Mit Meldungen, lautem Alarm trotz Lautlos, Karte und Fokus Mode.')) ?></p></li>
     <li><span class="ti"><?= V::icon('apple', 22) ?></span><b>iPhone</b><p><?= V::e(V::t('Meldungen und Alarme über die kostenlose App ntfy, alles andere im Browser.')) ?></p></li>
     <li><span class="ti"><?= V::icon('globe', 22) ?></span><b><?= V::e(V::t('Im Browser')) ?></b><p><?= V::e(V::t('Unterwegs melden, „Gesehen“ tippen, Check-in, Chat, Netzwerke und die Karte einer Tour. Auf jedem Computer.')) ?></p><a class="link-arrow dark" href="<?= V::e($d['backend'] . '/anmelden') ?>"><?= V::e(V::t('Im Browser anmelden')) ?> <?= V::icon('arrow-right', 16) ?></a><a class="link-arrow dark" href="<?= V::e($d['backend'] . '/einfach') ?>"><?= V::e(V::t('Große, einfache Ansicht')) ?> <?= V::icon('arrow-right', 16) ?></a></li>
   </ul>

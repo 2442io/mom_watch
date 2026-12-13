@@ -190,7 +190,7 @@ t "Alte Seiten leiten weiter" '[[ $(curl -s -o /dev/null -w "%{http_code}" $B/se
 t "Einrichtung: Mama-Handy erledigt" '[[ "$(curl -s $B/einrichtung)" == *"done"* ]]'
 r=$(curl -s -o /dev/null -w '%{redirect_url}' -X POST -d "csrf=$csrf&do=notify_ok" $B/handy)
 t "Test bestätigt" '[[ "$(curl -s $B/handy)" == *"Du bekommst die Alarme"* ]]'
-# Pensionistenmodus im Browser (/einfach): Code eingeben, dann große Knöpfe ohne SSO
+# Fokus Mode im Browser (/einfach): Code eingeben, dann große Knöpfe ohne SSO
 J="$TMP/simple.jar"
 t "Einfach: ohne Kopplung Code-Eingabe" '[[ "$(curl -s $B/einfach)" == *"Code eingeben"* ]]'
 t "Einfach: falscher Code abgelehnt" '[[ "$(curl -s -X POST -d "code=ZZZZZZ" $B/einfach/koppeln)" == *"passt nicht"* ]]'
