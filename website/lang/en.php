@@ -289,4 +289,10 @@ return [
     'Karussell' => 'carousel',
     'Die App zum Ausprobieren: wischen oder antippen' => 'Try the app: swipe or tap',
     'Wischen oder antippen' => 'Swipe or tap',
+    // 0.30.0
+    'Auch ohne App: dieselben großen Knöpfe im Browser, zum Beispiel am Tablet. Code eingeben, fertig.' => 'No app needed either: the same big buttons in the browser, for example on a tablet. Enter the code, done.',
+    'Pensionistenmodus im Browser öffnen' => 'Open senior mode in the browser',
+    'Große, einfache Ansicht' => 'Large, simple view',
+    'Pensionistenmodus im Browser' => 'Senior mode in the browser',
+    'Kein Android-Handy? Die großen Knöpfe gibt es jetzt auch im Browser, am Tablet, Computer oder iPhone. Einmal den Code eingeben, fertig.' => 'No Android phone? The big buttons now work in the browser too, on a tablet, computer or iPhone. Enter the code once, done.',
 ];

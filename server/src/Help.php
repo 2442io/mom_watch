@@ -10,6 +10,7 @@ final class Help
 
     /** Häufige Fragen für die Web-Hilfe (iPhones). Die App hat ihre eigene Liste (lib/screens/help_screen.dart). */
     public const FAQ = [
+        ['Geht der Pensionistenmodus auch ohne App?', 'Ja. Im Browser (Tablet, Computer oder iPhone) die Adresse von Mom Watch mit /einfach am Ende öffnen. Dort den Kopplungs-Code eingeben, den du unter Netzwerke bei der Person mit „Code fürs Handy“ bekommst. Danach gibt es große Knöpfe: „Ich gehe weg“, „Bin zurück“, der tägliche Check-in und der Notruf. Der Browser bleibt verbunden, bis man ihn abmeldet oder unter „Handy“ entfernt. Laute Alarme gibt es im Browser nicht, die kommen nur über die App oder ntfy.'],
         ['Was ist der tägliche Check-in?', 'Zu festen Zeiten (z. B. 9:00 und 20:00) meldet eine Person Grün (alles gut), Gelb (Problem) oder Rot (Alarm). Die Erinnerung kommt immer wieder, bis ein Code kommt. Meldet sich jemand nicht, bekommt das Netzwerk nach der eingestellten Frist eine Meldung, nach der doppelten Frist einen Alarm.'],
         ['Wie melde ich mich auf dem iPhone?', 'Die Erinnerung kommt über ntfy. Tippe auf „Jetzt melden“ oder oben auf „Check-in“ und wähle Grün, Gelb oder Rot. Melden kannst du dich jederzeit, auch ohne Erinnerung.'],
         ['Wer richtet den Check-in ein?', 'In der Android-App unter „Check-in“ › „Einrichten“. Für sich selbst jede Person, für andere (z. B. Mama) die Gründer und Moderatoren des Netzwerks.'],

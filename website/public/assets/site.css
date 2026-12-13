@@ -465,3 +465,4 @@ body.lb-on{overflow:hidden}
 @media (max-width:560px){.f3{top:62%}}
 .float{pointer-events:none}
 @media (max-width:560px){.f2{display:none}.f3{top:auto;bottom:22%}}
+.ways .link-arrow{margin-right:18px}
