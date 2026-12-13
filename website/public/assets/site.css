@@ -60,10 +60,10 @@ h3{font-size:clamp(22px,2.2vw,27px);line-height:1.18;font-weight:580}
 .brand img{border-radius:9px}
 .links{display:none;gap:2px}
 .links a{color:var(--ink-2);text-decoration:none;font-weight:550;font-size:15px;padding:8px 12px;border-radius:12px;transition:color var(--t-pop) ease,background-color var(--t-pop) ease}
-.nav-lang{display:none;gap:2px;padding:3px;border-radius:99px;background:var(--surface-2);margin:0 4px}
+.nav-lang{display:inline-flex;gap:2px;padding:3px;border-radius:99px;background:var(--surface-2);margin:0 4px}
 .nav-lang a{padding:4px 9px;border-radius:99px;font-size:13px;font-weight:650;color:var(--ink-3);text-decoration:none;letter-spacing:.03em}
 .nav-lang a[aria-current]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow-sm)}
-@media (min-width:640px){.nav-lang{display:inline-flex}}
+@media (max-width:420px){.brand span{font-size:18px}.nav-in{gap:6px;padding:0 8px 0 12px}.nav-lang a{padding:4px 7px}.nav .btn.sm{padding:8px 14px}}
 @media (min-width:1000px){.links{display:flex}}
 
 /* Knöpfe */

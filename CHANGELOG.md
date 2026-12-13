@@ -7,7 +7,7 @@ Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 ## 0.28.0
 - **Webseite neu gestaltet.** Sie sah aus wie eine Standard-Vorlage. Jetzt wirkt sie ruhig, warm und eigenständig, damit Familien, die auf ihre Eltern aufpassen, ihr vertrauen:
   - Eigene Schrift: Überschriften in einer Serifen-Schrift (Fraunces), Text in Inter. Beide liegen im Paket, nichts wird von Google geladen.
-  - Warmer Papier-Ton statt Weiß, feine **Höhenlinien** als Motiv (wie auf einer Wanderkarte), schwebende Kopfleiste mit DE/EN-Umschalter.
+  - Warmer Papier-Ton statt Weiß, feine **Höhenlinien** als Motiv (wie auf einer Wanderkarte), schwebende Kopfleiste. **Sprachauswahl DE/EN oben im Kopf**, auch am Handy (unten im Fuß bleibt sie zusätzlich).
   - Oben ein **echtes App-Bild** im Handy, daneben drei schwebende Meldungen („Anna ist zurück“, „Mama · Check-in 9:02“, „Paul · Alarm in 4:59“ mit laufendem Countdown).
   - Neue Leiste direkt darunter: Ende-zu-Ende verschlüsselt, Daten auf eigenem Server, kostenlos ohne Abo, Made in Austria.
   - „Das ist neu“ als Kachel-Raster mit großen App-Bildern.
