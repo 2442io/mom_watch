@@ -102,8 +102,8 @@ class _LoudAlarmScreenState extends State<LoudAlarmScreen> with WidgetsBindingOb
                     _Step(
                       ok: s.channelLoud,
                       icon: Icons.campaign_rounded,
-                      title: tr('Alarm-Kanal mit Ton'),
-                      text: tr('Die Meldungsart „Alarm“ muss auf „Ton und Pop-up“ stehen. Sie nutzt den Wecker-Ton – der klingt auch bei Lautlos.'),
+                      title: tr('Alarm-Meldungen eingeschaltet'),
+                      text: tr('Die Meldungsart „Alarm“ muss eingeschaltet sein und als Pop-up erscheinen. Den Ton spielt die App selbst wie ein Wecker, er klingt auch bei Lautlos.'),
                       action: tr('Öffnen'),
                       onFix: () => AlarmSetup.openSettings('channel'),
                     ),

@@ -22,13 +22,26 @@ import 'loud_alarm.dart';
 const bool kPushBuild = bool.fromEnvironment('FIREBASE');
 
 /// Kanäle:
-///  - alarm:   laut, Vollbild, Wecker-Ton, wiederholt bis man reagiert. Der Wecker-Ton (USAGE_ALARM)
-///             klingelt auch bei Lautlos/Vibrieren; „Nicht stören“ überschreibt er, sobald die App
-///             die Freigabe hat (Einstellungen › Lauter Alarm), siehe [refreshAlarmChannel].
+///  - alarm:   Vollbild, vibriert, wiederholt bis man reagiert. Den Ton spielt die App selbst ab
+///             (AlarmSetup.playSound: eigener Dienst auf dem Wecker-Stream), weil Samsung den Ton einer
+///             Meldung bei Lautlos stumm schaltet – auch wenn der Kanal den Wecker-Ton nutzt.
+///             „Nicht stören“ überschreibt er, sobald die App die Freigabe hat, siehe [refreshAlarmChannel].
+///  - alarm_v1: wie früher mit Ton in der Meldung – nur noch, falls die App den Ton nicht selbst starten darf.
 ///  - checkin: normale, gut hörbare Info
 final _alarmChannel = AndroidNotificationChannel(
   AlarmSetup.alarmChannelId,
   tr('Alarm'),
+  description: tr('Zeit abgelaufen, Notfall, keine Rückmeldung'),
+  importance: Importance.max,
+  playSound: false,
+  enableVibration: true,
+  bypassDnd: true,
+  audioAttributesUsage: AudioAttributesUsage.alarm,
+);
+
+final _alarmSoundChannel = AndroidNotificationChannel(
+  'alarm_v1',
+  tr('Alarm (Ersatz mit Ton)'),
   description: tr('Zeit abgelaufen, Notfall, keine Rückmeldung'),
   importance: Importance.max,
   playSound: true,
@@ -48,8 +61,19 @@ final _infoChannel = AndroidNotificationChannel(
 /// „Bitte bestätigen“-Erinnerung von der Person unterwegs: einmal laut mit Wecker-Ton (auch bei Lautlos),
 /// aber ohne Vollbild und ohne Dauerklingeln.
 final _nudgeChannel = AndroidNotificationChannel(
-  'nudge_v1',
+  'nudge_v2',
   tr('Bitte bestätigen'),
+  description: tr('Jemand unterwegs bittet um „Gesehen“'),
+  importance: Importance.max,
+  playSound: false,
+  enableVibration: true,
+  bypassDnd: true,
+  audioAttributesUsage: AudioAttributesUsage.alarm,
+);
+
+final _nudgeSoundChannel = AndroidNotificationChannel(
+  'nudge_v1',
+  tr('Bitte bestätigen (Ersatz mit Ton)'),
   description: tr('Jemand unterwegs bittet um „Gesehen“'),
   importance: Importance.max,
   playSound: true,
@@ -105,6 +129,8 @@ Stream<String> get notificationTaps => _taps.stream;
 
 void _onTap(NotificationResponse r) {
   final p = r.payload;
+  // Meldung angetippt oder Knopf gedrückt: man hat reagiert, Alarm-Ton aus
+  AlarmSetup.stopSound();
   // Knopf in der Meldung (falls er doch hier ankommt): nur senden, nichts öffnen
   if (r.actionId == 'ack' || r.actionId == 'care') {
     if (p != null && p.startsWith(tapTrip)) {
@@ -145,6 +171,7 @@ Future<String?> takeLaunchTap() async {
     await initLocalNotifications();
     final d = await _plugin.getNotificationAppLaunchDetails();
     if (d?.didNotificationLaunchApp != true) return null;
+    await AlarmSetup.stopSound(); // App durch Antippen geöffnet: Alarm-Ton aus
     final p = d?.notificationResponse?.payload;
     return p == null || p.isEmpty ? null : p;
   } catch (_) {
@@ -165,8 +192,10 @@ Future<void> initLocalNotifications() async {
   final android = _plugin.resolvePlatformSpecificImplementation<
       AndroidFlutterLocalNotificationsPlugin>();
   await android?.createNotificationChannel(_alarmChannel);
+  await android?.createNotificationChannel(_alarmSoundChannel);
   await android?.createNotificationChannel(_infoChannel);
   await android?.createNotificationChannel(_nudgeChannel);
+  await android?.createNotificationChannel(_nudgeSoundChannel);
   _initialized = true;
 }
 
@@ -176,20 +205,26 @@ Future<void> refreshAlarmChannel() async {
   await initLocalNotifications();
   final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
   await android?.createNotificationChannel(_alarmChannel);
+  await android?.createNotificationChannel(_alarmSoundChannel);
   await android?.createNotificationChannel(_nudgeChannel);
+  await android?.createNotificationChannel(_nudgeSoundChannel);
 }
 
-NotificationDetails _alarmDetails([List<AndroidNotificationAction>? actions]) => NotificationDetails(
+/// [ownSound] = die App spielt den Ton selbst (dann Meldung ohne Ton, sonst klingt es doppelt).
+NotificationDetails _alarmDetails([List<AndroidNotificationAction>? actions, bool ownSound = false]) {
+  final ch = ownSound ? _alarmChannel : _alarmSoundChannel;
+  return NotificationDetails(
       android: AndroidNotificationDetails(
-        _alarmChannel.id,
-        _alarmChannel.name,
-        channelDescription: _alarmChannel.description,
+        ch.id,
+        ch.name,
+        channelDescription: ch.description,
         importance: Importance.max,
         priority: Priority.max,
         category: AndroidNotificationCategory.alarm,
         fullScreenIntent: true,
+        playSound: !ownSound,
         audioAttributesUsage: AudioAttributesUsage.alarm,
-        sound: _alarmChannel.sound,
+        sound: ownSound ? null : _alarmSoundChannel.sound,
         vibrationPattern: Int64List.fromList([0, 800, 400, 800, 400, 800]),
         additionalFlags: Int32List.fromList([_flagInsistent]),
         visibility: NotificationVisibility.public,
@@ -197,6 +232,10 @@ NotificationDetails _alarmDetails([List<AndroidNotificationAction>? actions]) =>
         actions: actions,
       ),
     );
+}
+
+/// Ton-ID: zu welcher Meldung der selbst gespielte Ton gehört (Antippen/Erledigen stoppt ihn).
+const int _testAlarmId = 4242;
 
 NotificationDetails _infoDetails([List<AndroidNotificationAction>? actions]) => NotificationDetails(
       android: AndroidNotificationDetails(
@@ -219,13 +258,17 @@ Future<void> showLocal({
   List<AndroidNotificationAction>? actions,
 }) async {
   await initLocalNotifications();
-  // Alarm: Wecker-Lautstärke hoch, damit er auch bei Lautlos und leisem Wecker laut klingelt
-  if (alarm) await AlarmSetup.ensureVolume();
+  // Alarm: Ton selbst abspielen (Wecker-Stream, Lautstärke hoch) – klingt auch bei Lautlos, auch auf Samsung
+  var own = false;
+  if (alarm) {
+    await AlarmSetup.ensureVolume();
+    own = await AlarmSetup.playSound(id: id, maxSeconds: id == _testAlarmId ? 20 : 300, title: title);
+  }
   await _plugin.show(
     id: id,
     title: title,
     body: body,
-    notificationDetails: alarm ? _alarmDetails(actions) : _infoDetails(actions),
+    notificationDetails: alarm ? _alarmDetails(actions, own) : _infoDetails(actions),
     payload: payload,
   );
 }
@@ -235,20 +278,24 @@ Future<void> showLoud(
     {required int id, required String title, required String body, String? payload, List<AndroidNotificationAction>? actions}) async {
   await initLocalNotifications();
   await AlarmSetup.ensureVolume(.6);
+  // Kurzer Hinweiston, selbst abgespielt (klingt auch bei Lautlos); geht das nicht, Ton der Meldung
+  final own = await AlarmSetup.playSound(id: id, loop: false, ping: true, maxSeconds: 15, title: title);
+  final ch = own ? _nudgeChannel : _nudgeSoundChannel;
   await _plugin.show(
     id: id,
     title: title,
     body: body,
     notificationDetails: NotificationDetails(
       android: AndroidNotificationDetails(
-        _nudgeChannel.id,
-        _nudgeChannel.name,
-        channelDescription: _nudgeChannel.description,
+        ch.id,
+        ch.name,
+        channelDescription: ch.description,
         importance: Importance.max,
         priority: Priority.max,
         category: AndroidNotificationCategory.reminder,
+        playSound: !own,
         audioAttributesUsage: AudioAttributesUsage.alarm,
-        sound: _nudgeChannel.sound,
+        sound: own ? null : _nudgeSoundChannel.sound,
         vibrationPattern: Int64List.fromList([0, 500, 250, 500]),
         visibility: NotificationVisibility.public,
         actions: actions,
@@ -261,6 +308,9 @@ Future<void> showLoud(
 Future<void> cancelLocal(int id) async {
   await initLocalNotifications();
   await _plugin.cancel(id: id);
+  // Gehört der laufende oder geplante Ton zu dieser Meldung: ebenfalls aus
+  await AlarmSetup.stopSound([id]);
+  await AlarmSetup.cancelSound(id);
 }
 
 /// Lokaler Wecker bei Mama: klingelt pünktlich, auch ganz ohne Netz.
@@ -272,7 +322,9 @@ Future<void> scheduleLocalDueAlarm(String checkinId, DateTime deadline) async {
   if (when.isBefore(tz.TZDateTime.now(tz.UTC))) return;
   // Geplante Wecker läuten ohne die App: Lautstärke schon jetzt sicherstellen
   await AlarmSetup.ensureVolume();
-  await _schedule(id, when, _alarmDetails(), AndroidScheduleMode.alarmClock,
+  // Ton zur selben Zeit selbst abspielen (Samsung spielt den Ton der Meldung bei Lautlos nicht)
+  final own = await AlarmSetup.scheduleSound(id, deadline);
+  await _schedule(id, when, _alarmDetails(null, own), AndroidScheduleMode.alarmClock,
       tr('⏰ Zeit ist um!'), tr('Alles in Ordnung? Bitte die App öffnen und bestätigen.'));
 }
 
@@ -338,7 +390,10 @@ Future<void> scheduleDailyAlarms(List<DateTime> upcoming) async {
   final active = await _activeDailyIds();
   for (var k = 0; k < _dailySlots; k++) {
     // Eine gerade läutende Erinnerung nicht abschalten – das macht erst der Code
-    if (!active.contains(_dailyBase + k)) await _plugin.cancel(id: _dailyBase + k);
+    if (!active.contains(_dailyBase + k)) {
+      await _plugin.cancel(id: _dailyBase + k);
+      await AlarmSetup.cancelSound(_dailyBase + k);
+    }
   }
   var k = 0;
   for (final t in future.take(_dailySlots)) {
@@ -348,7 +403,8 @@ Future<void> scheduleDailyAlarms(List<DateTime> upcoming) async {
     if (k >= _dailySlots) break;
     final when = tz.TZDateTime.from(t.toUtc(), tz.UTC);
     if (when.isBefore(now)) continue;
-    await _schedule(_dailyBase + k, when, _alarmDetails(), AndroidScheduleMode.alarmClock,
+    final own = await AlarmSetup.scheduleSound(_dailyBase + k, t);
+    await _schedule(_dailyBase + k, when, _alarmDetails(null, own), AndroidScheduleMode.alarmClock,
         tr('🟢 Täglicher Check-in'), tr('Wie geht es dir? Bitte Grün, Gelb oder Rot melden.'),
         payload: tapDaily);
     k++;
@@ -376,6 +432,7 @@ Future<void> stopDailyAlarms() async {
     await _plugin.cancel(id: id);
   }
   await _plugin.cancel(id: dailyNotificationId);
+  await AlarmSetup.stopSound([dailyNotificationId, for (var k = 0; k < _dailySlots; k++) _dailyBase + k]);
   // Geplante Termine neu setzen lassen (die abgelaufene Nummer ist wieder frei)
   final p = await SharedPreferences.getInstance();
   await p.remove('daily_sched');

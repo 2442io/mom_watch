@@ -37,6 +37,13 @@ class LoudAlarmPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 "status" -> result.success(status(call.argument<String>("channel")))
                 "ensureAlarmVolume" -> result.success(ensureAlarmVolume(call.argument<Double>("min") ?: 0.8))
                 "open" -> result.success(open(call.argument<String>("what") ?: "app", call.argument<String>("channel")))
+                "playSound" -> result.success(AlarmSound.start(ctx, call.argument<Int>("id") ?: 0,
+                    call.argument<Boolean>("loop") ?: true, call.argument<Int>("max") ?: 300,
+                    call.argument<Boolean>("ping") ?: false, call.argument<String>("title")))
+                "stopSound" -> { AlarmSound.stop(ctx, call.argument<List<Int>>("ids") ?: emptyList()); result.success(null) }
+                "scheduleSound" -> result.success(AlarmSound.schedule(ctx, call.argument<Int>("id") ?: 0,
+                    (call.argument<Number>("at") ?: 0).toLong()))
+                "cancelSound" -> { AlarmSound.cancel(ctx, call.argument<Int>("id") ?: 0); result.success(null) }
                 else -> result.notImplemented()
             }
         } catch (e: Exception) {
