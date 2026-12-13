@@ -21,7 +21,7 @@ void main() {
     await base.shot(t, 'v031-3-tippfehler', const HelpScreen(query: 'akku warnug'));
     await base.shot(t, 'v031-4-synonym', const HelpScreen(query: 'Mutter Telefon'));
     await base.shot(t, 'v031-5-nichts-gefunden', const HelpScreen(query: 'Rezept Gulasch'));
-    await base.shot(t, 'v031-6-dunkel', const HelpScreen(query: 'hingefallen'), b: Brightness.dark);
+    await base.shot(t, 'v031-6-dunkel', const HelpScreen(query: 'wird automatisch der notruf gewählt?'), b: Brightness.dark);
     I18n.lang.value = 'en';
     await base.shot(t, 'v031-7-search-en', const HelpScreen(query: 'silent'));
     I18n.lang.value = 'de';

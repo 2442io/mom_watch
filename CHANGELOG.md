@@ -4,6 +4,10 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.33.2
+- Hilfe: der Link **„Nicht das Richtige? Frage an die Verwalter senden“** unter den Suchtreffern ist weg, ebenso „Nichts gefunden? Frage an die Verwalter senden“ unter der Liste der häufigen Fragen (App und Web). Eine Frage an die Verwalter gibt es nur noch, wenn die Suche gar nichts findet.
+- Server-Upload und neue App nötig, keine Datenbankänderung.
+
 ## 0.33.1
 - **„Pensionistenmodus“ heißt jetzt „Fokus Mode“** (englisch „Focus Mode“): auf der Webseite (Menü, Abschnitt, „Das ist neu“, Bildtexte), im Browser unter `/einfach`, in der Hilfe und als Status bei Mama, Oma, Opa unter Netzwerke (in App und Web, bisher „Einfache App“).
 - Die Adresse `/einfach` bleibt gleich. Auf der Webseite heißt der Abschnitt jetzt `#fokus`, alte Links auf `#pensionisten` funktionieren weiter.

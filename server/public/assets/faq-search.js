@@ -199,7 +199,7 @@
     try { syn = JSON.parse(document.getElementById('faq-synonyms').textContent); } catch (e) {}
     var engine = new FaqSearch(items, syn);
     box.hidden = false;
-    if (ask) ask.open = false;
+    if (ask) { ask.open = false; ask.hidden = true; } // nur noch über „Dazu gibt es noch keine Antwort“
 
     function marked(text, q) {
       var frag = document.createDocumentFragment(), at = 0;
@@ -229,7 +229,7 @@
       clear.hidden = !on;
       list.hidden = on;
       hideOnSearch.forEach(function (el) { el.hidden = on; });
-      if (ask && !asking) ask.hidden = on;
+      if (ask && !asking) ask.hidden = true;
       out.textContent = '';
       out.hidden = !on;
       if (!on) return;
@@ -262,12 +262,6 @@
         d.appendChild(p);
         out.appendChild(d);
       });
-      var more = document.createElement('button');
-      more.type = 'button';
-      more.className = 'linkish';
-      more.textContent = 'Nicht das Richtige? Frage an die Verwalter senden';
-      more.addEventListener('click', openAsk);
-      out.appendChild(more);
     }
     input.addEventListener('input', render);
     clear.addEventListener('click', function () { input.value = ''; render(); input.focus(); });

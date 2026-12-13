@@ -277,14 +277,6 @@ class _HelpScreenState extends State<HelpScreen> {
             );
           }),
         ),
-      Padding(
-        padding: const EdgeInsets.only(top: 4),
-        child: TextButton.icon(
-          onPressed: _busy ? null : _ask,
-          icon: const Icon(Icons.forum_outlined),
-          label: Text(tr('Nicht das Richtige? Frage an die Verwalter senden')),
-        ),
-      ),
     ];
   }
 
@@ -394,14 +386,6 @@ class _HelpScreenState extends State<HelpScreen> {
                     ),
                   ),
               ]),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: TextButton.icon(
-                onPressed: _busy ? null : _ask,
-                icon: const Icon(Icons.forum_outlined),
-                label: Text(tr('Nichts gefunden? Frage an die Verwalter senden')),
-              ),
             ),
           ],
           if (mine.isNotEmpty && query.isEmpty) ...[
