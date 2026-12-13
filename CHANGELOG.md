@@ -15,6 +15,11 @@ Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 - „Eigenes …“: Symbole, die jetzt eine eigene Kachel haben (Auto, Schwimmen, Ski, Kirche), sind dort durch neue ersetzt (Theater, Musik, Karten, Handarbeit, Zelten).
 - Server-Upload und neue App nötig (der Server kennt die neuen Aktivitäten erst ab 0.29.0, ältere Server machen daraus „Unterwegs“). Keine Datenbankänderung.
 
+## 0.28.4
+- Neu (Webseite): **Die App zum Ausprobieren.** Das Handy oben auf der Seite zeigt jetzt sechs echte Bildschirme (Übersicht, Unterwegs melden, Karte, „Gesehen“, Chat, Pensionistenmodus). Wischen (Handy), mit der Maus ziehen oder antippen blättert weiter, links antippen zurück, Pfeiltasten und Punkte gehen auch. Darunter steht, was man gerade sieht. Von selbst blättert es langsam weiter, bis man selbst etwas tut (nicht bei „weniger Bewegung“).
+- Neu (Webseite): **Jedes Handy-Bild lässt sich antippen** und öffnet groß. In der Großansicht wischen oder mit Pfeilen zum nächsten Bild derselben Reihe („Das ist neu“, Galerie), Esc oder × schließt. Mit der Maus neigen sich die Handys leicht mit.
+- Deutsch und Englisch, mit Tastatur bedienbar. Nur Webseiten-Upload nötig.
+
 ## 0.28.3
 - Behoben: **Samsung vibriert bei Lautlos nur, statt laut zu klingeln.** Samsung schaltet den Ton von Benachrichtigungen bei Lautlos stumm, auch wenn sie den Wecker-Ton nutzen. Jetzt spielt die App den Alarm-Ton selbst ab, genau wie eine Wecker-App (eigener Dienst auf dem Wecker-Stream, Wecker-Lautstärke mindestens 85 %). Das gilt für Alarme, „Zeit ist um“, Notruf, den fälligen täglichen Check-in, „Jetzt testen“ und (als kurzer Ton) für „Bitte bestätigen“. Geplante Wecker (Mamas „Zeit ist um“, Check-in-Erinnerung) läuten auch bei geschlossener App und nach einem Neustart.
 - Der Ton hört auf, sobald man reagiert: Meldung antippen, „Ton aus“ in der Meldung „Alarm-Ton läuft“, App öffnen (bei Alarmen über andere), „Bin zurück“ bzw. Check-in melden (bei Mama und beim eigenen Check-in), spätestens nach 5 Minuten.

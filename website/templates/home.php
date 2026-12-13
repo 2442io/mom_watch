@@ -31,7 +31,14 @@ $faq = [
     </div>
     <div class="hero-art">
       <div class="halo" aria-hidden="true"></div>
-      <div class="device"><img src="<?= V::asset('/shot-home-' . $gl . '.webp') ?>" alt="<?= V::e(V::t('Übersicht: wer unterwegs ist, mit Landschaft der Jahreszeit und Wetter-Hinweis')) ?>" width="420" height="909" fetchpriority="high"></div>
+      <div class="device demo">
+        <div class="demo-track" tabindex="0" role="group" aria-roledescription="<?= V::e(V::t('Karussell')) ?>" aria-label="<?= V::e(V::t('Die App zum Ausprobieren: wischen oder antippen')) ?>">
+          <?php foreach ([['home', V::t('Übersicht: wer unterwegs ist, mit Landschaft der Jahreszeit und Wetter-Hinweis')], ['trip', V::t('Unterwegs melden: Aktivität, Zeit, Netzwerke')], ['map', V::t('Karte mit dem bisherigen Weg, nur während der Tour')], ['confirm', V::t('„Gesehen“ direkt aus der Meldung')], ['chat', V::t('Chat mit Fotos, Dateien und Smileys')], ['mama', V::t('Pensionistenmodus: große Schrift, Check-in und Notruf-Knopf')]] as $i => [$k, $cap]): ?>
+            <img src="<?= V::asset('/shot-' . $k . '-' . $gl . '.webp') ?>" alt="<?= V::e($cap) ?>" data-cap="<?= V::e($cap) ?>" width="420" height="909"<?= $i === 0 ? ' fetchpriority="high"' : ' loading="lazy"' ?> draggable="false">
+          <?php endforeach; ?>
+        </div>
+      </div>
+      <div class="demo-ui"><p class="demo-cap" aria-live="polite"></p><div class="demo-dots"></div><p class="demo-hint"><?= V::icon('arrow-right', 14) ?> <?= V::e(V::t('Wischen oder antippen')) ?></p></div>
       <div class="float f1" aria-hidden="true"><span class="fi ok"><?= V::icon('check', 18) ?></span><div><b><?= V::e(V::t('Anna ist zurück')) ?></b><small><?= V::e(V::t('Wandern · Schneeberg · 17:24')) ?></small></div></div>
       <div class="float f2" aria-hidden="true"><span class="fi dotg"></span><div><b><?= V::e(V::t('Mama · Check-in')) ?></b><small><?= V::e(V::t('9:02 · alles gut')) ?></small></div></div>
       <div class="float f3" aria-hidden="true"><span class="fi warn"><?= V::icon('bell', 18) ?></span><div><b><?= V::e(V::t('Paul · Radtour')) ?></b><small><?= V::e(V::t('Alarm in')) ?> <span class="js-cd">4:59</span></small></div><span class="fbtn"><?= V::e(V::t('Gesehen')) ?></span></div>
@@ -65,7 +72,7 @@ $faq = [
           <h3><?= V::e($title) ?></h3>
           <p><?= V::e($text) ?></p>
         </div>
-        <div class="news-shot"><img class="phone-img" src="<?= V::asset('/shot-' . $k . '-' . $gl . '.webp') ?>" alt="<?= V::e($title) ?>" width="420" height="909" loading="lazy"></div>
+        <div class="news-shot"><img class="phone-img" data-lb="neu" src="<?= V::asset('/shot-' . $k . '-' . $gl . '.webp') ?>" alt="<?= V::e($title) ?>" width="420" height="909" loading="lazy"></div>
       </article>
     <?php endforeach; ?>
   </div>
@@ -125,7 +132,7 @@ $faq = [
       </ul>
     </div>
     <div class="p-art">
-      <div class="device sm"><img src="<?= V::asset('/shot-mama-' . $gl . '.webp') ?>" alt="<?= V::e(V::t('Pensionistenmodus: große Schrift, Check-in und Notruf-Knopf')) ?>" width="420" height="909" loading="lazy"></div>
+      <div class="device sm"><img data-lb="pens" src="<?= V::asset('/shot-mama-' . $gl . '.webp') ?>" alt="<?= V::e(V::t('Pensionistenmodus: große Schrift, Check-in und Notruf-Knopf')) ?>" width="420" height="909" loading="lazy"></div>
       <span class="big-badge" aria-hidden="true">A<b>A</b></span>
     </div>
   </div>
@@ -229,7 +236,7 @@ $faq = [
           <li><?= V::e(V::t('Kostenloser Wetterdienst Open-Meteo, nur der ungefähre Ort wird gesendet. Abschaltbar.')) ?></li>
         </ul>
       </div>
-      <div class="t-shot"><img class="phone-img" src="<?= V::asset('/shot-season-' . $gl . '.webp') ?>" alt="<?= V::e(V::t('Statuskarte zu Weihnachten im Regen, im Frühling, im Sommer bei Hitze, im Herbst bei Sturm und im Winter bei Schnee')) ?>" width="420" height="909" loading="lazy"></div>
+      <div class="t-shot"><img class="phone-img" data-lb="wetter" src="<?= V::asset('/shot-season-' . $gl . '.webp') ?>" alt="<?= V::e(V::t('Statuskarte zu Weihnachten im Regen, im Frühling, im Sommer bei Hitze, im Herbst bei Sturm und im Winter bei Schnee')) ?>" width="420" height="909" loading="lazy"></div>
     </article>
     <article class="tile">
       <p class="eyebrow"><?= V::e(V::t('Statistik')) ?></p>
@@ -299,7 +306,7 @@ $faq = [
   <button class="g-nav next" type="button" hidden aria-label="<?= V::e(V::t('Nächstes Bild')) ?>">›</button>
   <div class="gallery" tabindex="0" aria-label="<?= V::e(V::t('Bilder der App')) ?>">
     <?php foreach ([['home', V::t('Übersicht: wer unterwegs ist, mit Landschaft der Jahreszeit und Wetter-Hinweis')], ['map', V::t('Karte mit dem bisherigen Weg, nur während der Tour')], ['history', V::t('Verlauf nach Woche, Monat oder Jahr')], ['trip', V::t('Unterwegs melden: Aktivität, Zeit, Netzwerke')], ['chat', V::t('Chat mit Fotos, Dateien und Smileys')], ['help', V::t('Hilfe mit häufigen Fragen und direkter Frage an die Verwalter')]] as [$k, $cap]): ?>
-      <figure><img src="<?= V::asset('/shot-' . $k . '-' . $gl . '.webp') ?>" alt="<?= V::e($cap) ?>" width="420" height="909" loading="lazy"><figcaption><?= V::e($cap) ?></figcaption></figure>
+      <figure><img data-lb="app" src="<?= V::asset('/shot-' . $k . '-' . $gl . '.webp') ?>" alt="<?= V::e($cap) ?>" width="420" height="909" loading="lazy"><figcaption><?= V::e($cap) ?></figcaption></figure>
     <?php endforeach; ?>
   </div>
   </div>
