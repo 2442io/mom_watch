@@ -4,11 +4,18 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
-## 0.28.1
+## 0.28.3
 - Behoben: **Samsung vibriert bei Lautlos nur, statt laut zu klingeln.** Samsung schaltet den Ton von Benachrichtigungen bei Lautlos stumm, auch wenn sie den Wecker-Ton nutzen. Jetzt spielt die App den Alarm-Ton selbst ab, genau wie eine Wecker-App (eigener Dienst auf dem Wecker-Stream, Wecker-Lautstärke mindestens 85 %). Das gilt für Alarme, „Zeit ist um“, Notruf, den fälligen täglichen Check-in, „Jetzt testen“ und (als kurzer Ton) für „Bitte bestätigen“. Geplante Wecker (Mamas „Zeit ist um“, Check-in-Erinnerung) läuten auch bei geschlossener App und nach einem Neustart.
 - Der Ton hört auf, sobald man reagiert: Meldung antippen, „Ton aus“ in der Meldung „Alarm-Ton läuft“, App öffnen (bei Alarmen über andere), „Bin zurück“ bzw. Check-in melden (bei Mama und beim eigenen Check-in), spätestens nach 5 Minuten.
 - Darf die App den Ton ausnahmsweise nicht selbst starten, kommt die Meldung wie bisher mit Ton (Meldungsart „Alarm (Ersatz mit Ton)“). Neue Meldungsarten „Alarm“ und „Bitte bestätigen“ ohne eigenen Ton, damit es nicht doppelt klingt.
 - Nur App-Update nötig. Server und Webseite unverändert, keine Datenbankänderung.
+
+## 0.28.1
+- Behoben (Webseite): **Handy-Bilder waren abgeschnitten.** Bei „Das ist neu“ und „Jahreszeit und Wetter“ fehlte der untere Teil des Handys. Jetzt sieht man jedes App-Bild ganz, mit Rahmen rundherum. „Das ist neu“ zeigt die vier Neuheiten nebeneinander (am Handy untereinander).
+- Neu (Webseite): Abschnitt **„Pensionistenmodus · Alles größer. Alles einfacher.“** mit Mamas einfacher App: Schrift und Symbole 40 % größer, nur „Ich gehe weg“, „Bin zurück“ und Check-in, großer Notruf-Knopf, kein Konto, die Familie richtet alles ein. Im Menü als „Pensionisten“.
+- Neu (Webseite): Abschnitt **„Geht auch ganz ohne App“**: Android-App, iPhone (ntfy + Browser) und im Browser am Computer, mit Link zum Anmelden.
+- Der tägliche Check-in hat jetzt eine eigene Kachel unter dem Pensionistenmodus. Alles auf Deutsch und Englisch.
+- Nur Webseiten-Upload nötig.
 
 ## 0.28.0
 - **Webseite neu gestaltet.** Sie sah aus wie eine Standard-Vorlage. Jetzt wirkt sie ruhig, warm und eigenständig, damit Familien, die auf ihre Eltern aufpassen, ihr vertrauen:

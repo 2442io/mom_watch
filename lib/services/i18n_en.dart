@@ -763,7 +763,7 @@ const en = <String, String>{
   'Zur Übersicht': 'To the overview',
   '👍 Gesehen': '👍 Seen',
   '🏃 Ich kümmere mich': '🏃 I\'ll take care of it',
-  // 0.28.1: Alarm-Ton selbst abspielen
+  // 0.28.3: Alarm-Ton selbst abspielen
   'Alarm (Ersatz mit Ton)': 'Alarm (fallback with sound)',
   'Bitte bestätigen (Ersatz mit Ton)': 'Please confirm (fallback with sound)',
   'Alarm-Meldungen eingeschaltet': 'Alarm notifications on',

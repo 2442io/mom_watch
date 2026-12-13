@@ -12,7 +12,7 @@ import 'package:flutter/services.dart';
 class AlarmSetup {
   static const _ch = MethodChannel('mom_watch/loud_alarm');
 
-  /// Kanal-ID der Alarm-Meldungen (muss zu notification_service.dart passen). Seit 0.28.1 ohne eigenen Ton:
+  /// Kanal-ID der Alarm-Meldungen (muss zu notification_service.dart passen). Seit 0.28.3 ohne eigenen Ton:
   /// den Ton spielt die App selbst ab ([playSound]), weil Samsung den Ton von Meldungen bei Lautlos stumm schaltet.
   static const String alarmChannelId = 'alarm_v2';
 
