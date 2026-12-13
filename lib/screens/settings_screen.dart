@@ -298,6 +298,7 @@ class _UpdateButtonState extends State<_UpdateButton> {
   Future<void> _check() async {
     setState(() => _busy = true);
     try {
+      await Api.instance.appCheck(); // Server holt eine neue Version von GitHub sofort
       final s = await Api.instance.state();
       if (!mounted) return;
       final u = s.update;

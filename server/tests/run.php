@@ -299,11 +299,19 @@ $n = count($ghCalls);
 check('GitHub: gleicher Build wird nicht nochmal geladen', str_contains(AppRelease::check(), 'aktuell') && count(array_filter(array_slice($ghCalls, $n), static fn($c) => str_starts_with($c, 'DL'))) === 0);
 $n = count($ghCalls);
 AppRelease::maybeCheck();
-check('GitHub: höchstens stündlich', count($ghCalls) === $n);
-$ghRel['tag_name'] = 'build-9002'; $ghRel['assets'][0]['digest'] = 'sha256:' . str_repeat('0', 64);
-check('GitHub: falsche Prüfsumme wird verworfen', str_contains(AppRelease::check(), 'Prüfsumme') && \MomWatch\App::apkInfo()['build'] === 9001 && glob(\MomWatch\Paths::data('app/.dl-*')) === []);
-foreach ([9002, 9003, 9004] as $b) { $ghRel['tag_name'] = "build-$b"; $ghRel['assets'][0]['digest'] = 'sha256:' . hash('sha256', $ghBody); AppRelease::check(); }
-check('GitHub: nur die letzten zwei behalten', count(glob(\MomWatch\Paths::data('app/*.apk'))) === 2 && \MomWatch\App::apkInfo()['build'] === 9004);
+check('GitHub: Timer höchstens alle 15 Minuten', count($ghCalls) === $n);
+$n = count($ghCalls);
+AppRelease::checkNow();
+check('GitHub: „Nach Update suchen“ höchstens einmal pro Minute', count($ghCalls) === $n);
+\MomWatch\Kv::set('gh_checked', (string) (time() - 61));
+$ghRel['tag_name'] = 'build-9005'; $ghRel['name'] = 'Mom Watch 9.0.5 (v9005)';
+$msg = AppRelease::checkNow();
+check('GitHub: „Nach Update suchen“ holt neue App sofort', str_contains($msg, 'v9005') && \MomWatch\App::apkInfo()['build'] === 9005, $msg);
+$ghRel['name'] = 'Mom Watch 9.0.0 (v9001)';
+$ghRel['tag_name'] = 'build-9006'; $ghRel['assets'][0]['digest'] = 'sha256:' . str_repeat('0', 64);
+check('GitHub: falsche Prüfsumme wird verworfen', str_contains(AppRelease::check(), 'Prüfsumme') && \MomWatch\App::apkInfo()['build'] === 9005 && glob(\MomWatch\Paths::data('app/.dl-*')) === []);
+foreach ([9006, 9007, 9008] as $b) { $ghRel['tag_name'] = "build-$b"; $ghRel['assets'][0]['digest'] = 'sha256:' . hash('sha256', $ghBody); AppRelease::check(); }
+check('GitHub: nur die letzten zwei behalten', count(glob(\MomWatch\Paths::data('app/*.apk'))) === 2 && \MomWatch\App::apkInfo()['build'] === 9008);
 check('GitHub: Token entfernen', AppRelease::saveToken('') === null && AppRelease::info()['token'] === false);
 exec('rm -rf ' . escapeshellarg(\MomWatch\Paths::data('app')));
 AppRelease::$fake = null;

@@ -300,6 +300,11 @@ final class Api
             self::state($me);
             return;
         }
+        // „Nach Update suchen“: Server fragt GitHub sofort (statt bis zur nächsten Stundenprüfung zu warten)
+        if ($method === 'POST' && $path === '/app/check') {
+            View::json(['msg' => AppRelease::checkNow(), 'app' => App::apkInfo()]);
+            return;
+        }
         if ($me['role'] === 'mama') { View::json(['error' => 'Nicht gefunden'], 404); return; }
         if ($method === 'GET' && $path === '/daily/plans') {
             View::json(['people' => Daily::editable($me), 'repeats' => Daily::REPEATS, 'graces' => Daily::GRACES]);
@@ -324,7 +329,7 @@ final class Api
                 '/admin/fcm-client' => Fcm::saveClientJson($json) ?? 'App-Werte gespeichert.',
                 '/admin/fcm-discover' => Fcm::discoverClient(true) ? 'App-Werte aus Firebase geholt.' : (Kv::get('fcm_client_error') ?: 'Hat nicht geklappt.'),
                 '/admin/site' => Site::save($in) ?? 'Webseite gespeichert.',
-                '/admin/github' => AppRelease::saveToken((string) ($in['token'] ?? '')) ?? (trim((string) ($in['token'] ?? '')) === '' ? 'GitHub-Token entfernt.' : 'GitHub-Token gespeichert und geprüft. Tippe „Jetzt prüfen“ oder warte bis zur nächsten vollen Stunde.'),
+                '/admin/github' => AppRelease::saveToken((string) ($in['token'] ?? '')) ?? (trim((string) ($in['token'] ?? '')) === '' ? 'GitHub-Token entfernt.' : 'GitHub-Token gespeichert und geprüft. Tippe „Jetzt prüfen“ oder warte bis zu 15 Minuten.'),
                 '/admin/app-check' => AppRelease::check(),
                 '/admin/probe' => (static fn($p) => $p['ok'] ? 'Verbindung zu ntfy ok.' : 'ntfy nicht erreichbar: ' . $p['detail'])(Notify::probe()),
                 default => null,

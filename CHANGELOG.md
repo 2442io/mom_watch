@@ -4,6 +4,10 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.26.4
+- Behoben: **„Nach Update suchen“ fand eine neue App erst bis zu einer Stunde nach dem Release.** Der Server holte neue Versionen von GitHub nur stündlich, die App fragte nur den Server. Jetzt fragt der Server beim Tippen auf „Nach Update suchen“ sofort bei GitHub nach (höchstens einmal pro Minute), lädt die neue App und bietet sie gleich an. Die automatische Prüfung läuft außerdem alle 15 Minuten statt stündlich.
+- Server-Upload nötig (neue Server-Version), dazu das App-Update.
+
 ## 0.26.3
 - Behoben (App): **Ohne Verbindung zum Server war die Übersicht leer** („Keine Verbindung zum Server.“). Die App speichert jetzt den zuletzt geladenen Stand auf dem Handy und zeigt ihn weiter an, oben mit dem Hinweis „Keine Verbindung · Stand von 17:42“. Sie versucht es alle 20 Sekunden wieder, Meldungen warten wie gewohnt im Postausgang. Beim Öffnen der App ist der letzte Stand sofort da, bevor der Server antwortet. Gilt auch für Mamas einfache App. Deutsch und Englisch.
 - Auch eine Antwort, die nicht vom Mom-Watch-Server kommt (z. B. Sperrseite des Hosters bei abgelehnter IP, Wartungsseite), gilt jetzt als „nicht erreichbar“ statt als Fehler.
