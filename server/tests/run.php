@@ -424,8 +424,8 @@ $tt = \MomWatch\Checkins::track($tc2);
 check('Route verschlüsselt: nur Umschläge, kein Klartext', count($tt) >= 1 && isset($tt[0]['secret']) && !isset($tt[0]['lat'])
     && json_decode((string) E2eRef::open($tt[count($tt) - 1]['secret'], $kc), true)['lat'] === 47.7);
 \MomWatch\Checkins::finish($tc2);
-check('Route bleibt nach dem Ende im Verlauf (30 Tage)', \MomWatch\Checkins::purgeTracks() === 0 && \MomWatch\Checkins::track($tc2) !== []
-    && \MomWatch\Checkins::purgeTracks(time() + 29 * 86400) === 0 && \MomWatch\Checkins::TRACK_KEEP_DAYS === 30);
+check('Route bleibt nach dem Ende im Verlauf (90 Tage)', \MomWatch\Checkins::purgeTracks() === 0 && \MomWatch\Checkins::track($tc2) !== []
+    && \MomWatch\Checkins::purgeTracks(time() + 89 * 86400) === 0 && \MomWatch\Checkins::TRACK_KEEP_DAYS === 90);
 check('…Verlauf weiß, welche Tour eine Route hat', \MomWatch\Checkins::withTrack([$tc2['id'], $tc['id'], 'kein-id']) === [$tc2['id'] => true]);
 \MomWatch\Checkins::purgeTracks(time() + \MomWatch\Checkins::TRACK_KEEP + 60);
 check('…danach gelöscht', \MomWatch\Checkins::track($tc2) === []);

@@ -23,7 +23,7 @@ class Track {
   static final _since = <String, int>{};
 
   /// So viele Tage nach dem Ende hebt der Server die Route auf (kommt mit jeder Antwort).
-  static int keepDays = 30;
+  static int keepDays = 90;
 
   /// Bisher bekannte Punkte (ohne Laden).
   static List<TrackPoint> cached(String id) => List.unmodifiable(_cache[id] ?? const []);

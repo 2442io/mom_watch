@@ -430,7 +430,7 @@ final class Checkins
     /** Höchstens so viele Punkte pro Tour (live alle 30 s ≈ 40 Stunden). */
     public const TRACK_MAX = 5000;
     /** So viele Tage nach dem Ende bleibt die Route im Verlauf (Karte, GPX, Weg nachgehen), dann wird sie gelöscht. */
-    public const TRACK_KEEP_DAYS = 30;
+    public const TRACK_KEEP_DAYS = 90;
     public const TRACK_KEEP = self::TRACK_KEEP_DAYS * 86400;
 
     /** Standort-Felder einer Änderung zusätzlich als Punkt der Route merken. */

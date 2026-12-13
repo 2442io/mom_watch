@@ -95,7 +95,7 @@ void main() {
       }
       if (p.contains('/track')) {
         final endAt = (hike['ended_at'] as int) - 15 * 60;
-        return {'points': _points(1, 250, endAt), 'open': false, 'keep_days': 30};
+        return {'points': _points(1, 250, endAt), 'open': false, 'keep_days': 90};
       }
       return v024.mock(m, p, b);
     }
@@ -117,7 +117,7 @@ void main() {
       'loc_at': base.now - 60, 'loc_every': 0,
     };
     Api.mock = (m, p, b) async {
-      if (p.contains('/track')) return {'points': _points(.62, 140, base.now - 60), 'open': true, 'keep_days': 30};
+      if (p.contains('/track')) return {'points': _points(.62, 140, base.now - 60), 'open': true, 'keep_days': 90};
       return base.mock(m, p, b);
     };
     final cl = Checkin.fromJson(live);
