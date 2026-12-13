@@ -4,6 +4,15 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.31.0
+- Neu: **Suche in der Hilfe** statt „Frage senden“, in der App und im Web (`/hilfe`). Oben ein großes Suchfeld, die Treffer erscheinen schon beim Tippen, der beste ist gleich aufgeklappt, die passenden Wörter sind markiert.
+  - Funktioniert wie Elasticsearch, aber ohne Server: **Tippfehler** („alram“, „verschlüselt“, „sturtzerkennung“), **Wortanfänge** („akk“ → Akku), **Teilwörter** („warnung“ → Akku-Warnung, „QR“ → QR-Code), **Synonyme** („stumm“ → lautlos, „Telefon“ → Handy, „hingefallen“ → Sturzerkennung, „Funkloch“ → ohne Netz), **Umlaute** egal (ä = ae), Füllwörter („wie“, „ich“) zählen nicht. Ranking nach Relevanz (Treffer in der Frage zählen mehr, alle Suchwörter gefunden zählt mehr, seltene Wörter zählen mehr).
+  - Auf Englisch wird englisch und deutsch gesucht („lautlos“ findet auch „silent“).
+  - In der App läuft die Suche auf dem Handy, also **auch ohne Netz**. Im Pensionistenmodus groß wie alles andere.
+  - **Nichts gefunden?** Dann kommt „Dazu gibt es noch keine Antwort“ mit dem Knopf „Frage an die Verwalter senden“, der Suchtext steht schon drin. Unter den Treffern gibt es „Nicht das Richtige? Frage an die Verwalter senden“. Ohne Suche steht wie bisher die Liste der häufigen Fragen da.
+  - Die Synonyme stehen in einer Datei (`server/src/faq_synonyms.json`), App und Web nutzen dieselbe Liste (Test prüft das).
+- Server-Upload und neue App nötig, keine Datenbankänderung.
+
 ## 0.30.0
 - Neu: **Pensionistenmodus im Browser** unter `<Server-Adresse>/einfach`, für alle ohne Android-Handy (Tablet, Computer, iPhone). Dieselben großen Knöpfe wie die einfache App:
   - **„Ich gehe weg“** → Wohin? (14 große Kacheln, wie in der Mama-App) → Wie lange? (½, 1, 2 oder 3 Stunden). Unterwegs: großer Knopf **„Bin zurück“** bzw. „Bin angekommen“ und „Noch ½ Stunde länger“, dazu wer schon „Gesehen“ getippt hat.

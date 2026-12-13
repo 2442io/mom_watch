@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../services/api.dart';
+import '../services/faq_search.dart';
 import '../services/i18n.dart';
 import 'palette.dart';
 import 'ui.dart';
@@ -80,26 +81,43 @@ class HelpButton extends StatelessWidget {
 }
 
 class HelpScreen extends StatefulWidget {
-  const HelpScreen({super.key});
+  /// Suche gleich mit diesem Text starten (z. B. aus einem Hinweis heraus).
+  final String? query;
+  const HelpScreen({super.key, this.query});
 
   @override
   State<HelpScreen> createState() => _HelpScreenState();
 }
 
 class _HelpScreenState extends State<HelpScreen> {
-  final _q = TextEditingController();
+  final _s = TextEditingController();
   Map<String, dynamic>? _d;
   bool _busy = false;
+  final _open = <int>{};
+  FaqSearch? _engine;
+  String _engineLang = '';
+
+  /// Suchindex über die häufigen Fragen. Auf Englisch wird der deutsche Text mitgesucht.
+  FaqSearch get _search {
+    if (_engine == null || _engineLang != I18n.lang.value) {
+      _engineLang = I18n.lang.value;
+      _engine = FaqSearch([
+        for (final (q, a) in helpFaq) FaqDoc(tr(q), tr(a), extraQ: I18n.en ? q : '', extraA: I18n.en ? a : ''),
+      ]);
+    }
+    return _engine!;
+  }
 
   @override
   void initState() {
     super.initState();
+    if (widget.query != null) _s.text = widget.query!;
     _load();
   }
 
   @override
   void dispose() {
-    _q.dispose();
+    _s.dispose();
     super.dispose();
   }
 
@@ -110,12 +128,13 @@ class _HelpScreenState extends State<HelpScreen> {
       if (!mounted) return;
       setState(() => _d = d);
       if (ask != null) {
-        _q.clear();
+        _s.clear();
         FocusScope.of(context).unfocus();
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Frage gesendet. Du bekommst eine Meldung, sobald jemand antwortet.'))));
       }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+      // Ohne Netz geht die Suche trotzdem; nur beim Senden einer Frage Bescheid geben.
+      if (mounted && ask != null) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -139,6 +158,132 @@ class _HelpScreenState extends State<HelpScreen> {
       ),
     );
     if (a != null && a.isNotEmpty) await _load(answerId: q['id'] as String, answer: a);
+  }
+
+  /// Frage an die Verwalter: nur noch als Ausweg, wenn die Suche nichts findet.
+  Future<void> _ask() async {
+    final c = TextEditingController(text: _s.text.trim());
+    final q = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (d) => Padding(
+        padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.of(d).viewInsets.bottom),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(tr('Frage an die Verwalter'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 6),
+          Text(tr('Sie geht an die Verwalter deines Mom-Watch-Servers. Die Antwort kommt als Meldung und steht dann hier.'),
+              style: TextStyle(color: Pal.of(d).muted)),
+          const SizedBox(height: 12),
+          TextField(
+            controller: c,
+            autofocus: true,
+            minLines: 2,
+            maxLines: 6,
+            maxLength: 2000,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(hintText: tr('Deine Frage'), border: const OutlineInputBorder(), counterText: ''),
+          ),
+          const SizedBox(height: 12),
+          BrandButton(label: tr('Frage senden'), icon: Icons.send_rounded, onPressed: () => Navigator.pop(d, c.text.trim())),
+        ]),
+      ),
+    );
+    if (q != null && q.length >= 3) await _load(ask: q);
+  }
+
+  /// Text mit hervorgehobenen Suchtreffern.
+  Widget _marked(String text, String query, TextStyle style, {int? maxLines}) {
+    final p = Pal.of(context);
+    final spans = <TextSpan>[];
+    var at = 0;
+    for (final (a, b) in _search.highlight(text, query)) {
+      if (a > at) spans.add(TextSpan(text: text.substring(at, a)));
+      spans.add(TextSpan(
+          text: text.substring(a, b),
+          style: TextStyle(fontWeight: FontWeight.w800, color: p.ink, backgroundColor: p.warn.withValues(alpha: .22))));
+      at = b;
+    }
+    if (at < text.length) spans.add(TextSpan(text: text.substring(at)));
+    return Text.rich(TextSpan(style: style, children: spans), maxLines: maxLines, overflow: maxLines == null ? null : TextOverflow.ellipsis);
+  }
+
+  Widget _searchField() {
+    final p = Pal.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 6),
+      child: TextField(
+        controller: _s,
+        onChanged: (_) => setState(_open.clear),
+        textInputAction: TextInputAction.search,
+        onSubmitted: (_) => FocusScope.of(context).unfocus(),
+        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+        decoration: InputDecoration(
+          hintText: tr('Hilfe durchsuchen, z. B. „lautlos“'),
+          prefixIcon: Icon(Icons.search_rounded, color: p.brand, size: 28),
+          suffixIcon: _s.text.isEmpty
+              ? null
+              : IconButton(tooltip: tr('Suche löschen'), icon: const Icon(Icons.close_rounded), onPressed: () => setState(() => _s.clear())),
+          filled: true,
+          fillColor: p.card,
+          contentPadding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide(color: p.line, width: 1.5)),
+          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide(color: p.brand, width: 2)),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _results(String query) {
+    final p = Pal.of(context);
+    final hits = _search.search(query);
+    if (hits.isEmpty) {
+      return [
+        const SizedBox(height: 8),
+        EmptyState(
+          emoji: '🔎',
+          title: tr('Dazu gibt es noch keine Antwort'),
+          text: tr('Versuch ein anderes Wort, oder frag die Verwalter direkt. Die Antwort kommt als Meldung.'),
+          action: BrandButton(label: tr('Frage an die Verwalter senden'), icon: Icons.send_rounded, onPressed: _busy ? null : _ask),
+        ),
+      ];
+    }
+    return [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(4, 6, 4, 8),
+        child: Text(hits.length == 1 ? tr('1 passende Antwort') : tr('{n} passende Antworten', {'n': hits.length}),
+            style: TextStyle(color: p.muted, fontWeight: FontWeight.w600)),
+      ),
+      for (final (i, h) in hits.indexed)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Builder(builder: (_) {
+            final (q, a) = (_search.docs[h.index].question, _search.docs[h.index].answer);
+            // der beste Treffer ist gleich offen, die anderen zeigen den Anfang
+            final open = i == 0 || _open.contains(h.index);
+            return SoftCard(
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+              onTap: i == 0 ? null : () => setState(() => _open.contains(h.index) ? _open.remove(h.index) : _open.add(h.index)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(child: _marked(q, query, TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: p.ink, height: 1.3))),
+                  if (i != 0) Icon(open ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: p.muted),
+                ]),
+                const SizedBox(height: 8),
+                _marked(a, query, TextStyle(fontSize: 15.5, height: 1.45, color: p.ink.withValues(alpha: .86)), maxLines: open ? null : 2),
+              ]),
+            );
+          }),
+        ),
+      Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: TextButton.icon(
+          onPressed: _busy ? null : _ask,
+          icon: const Icon(Icons.forum_outlined),
+          label: Text(tr('Nicht das Richtige? Frage an die Verwalter senden')),
+        ),
+      ),
+    ];
   }
 
   Widget _qa(Map q, {bool inbox = false}) {
@@ -207,12 +352,14 @@ class _HelpScreenState extends State<HelpScreen> {
     final mine = ((_d?['mine'] as List?) ?? []).cast<Map>();
     final inbox = ((_d?['inbox'] as List?) ?? []).cast<Map>();
     final open = inbox.where((q) => q['answer'] == null).length;
+    final query = _s.text.trim();
     return Scaffold(
       appBar: AppBar(title: Text(tr('Hilfe'))),
       body: RefreshIndicator(
         onRefresh: () => _load(),
-        child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 32), children: [
-          if (_d?['admin'] == true) ...[
+        child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 32), keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag, children: [
+          _searchField(),
+          if (_d?['admin'] == true && query.isEmpty) ...[
             SectionTitle(open > 0 ? tr('Fragen an dich ({n} offen)', {'n': open}) : tr('Fragen an dich')),
             if (inbox.isEmpty) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(tr('Noch keine Fragen.'))),
             if (inbox.isNotEmpty && open == 0)
@@ -227,46 +374,35 @@ class _HelpScreenState extends State<HelpScreen> {
             for (final q in inbox.where((q) => q['answer'] == null)) _qa(q, inbox: true),
             _done(inbox.where((q) => q['answer'] != null).take(20).toList(), inbox: true),
           ],
-          SectionTitle(tr('Häufige Fragen')),
-          SoftCard(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Column(children: [
-              for (final (q, a) in helpFaq)
-                Theme(
-                  data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-                  child: ExpansionTile(
-                    title: Text(tr(q), style: const TextStyle(fontWeight: FontWeight.w600)),
-                    childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-                    expandedCrossAxisAlignment: CrossAxisAlignment.start,
-                    children: [Text(tr(a), style: const TextStyle(fontSize: 15.5, height: 1.4))],
-                  ),
-                ),
-            ]),
-          ),
-          ...[
-            SectionTitle(tr('Frage stellen')),
+          if (query.isNotEmpty)
+            ..._results(query)
+          else ...[
+            SectionTitle(tr('Häufige Fragen')),
             SoftCard(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text(tr('Nichts gefunden? Schreib deine Frage. Sie geht an die Verwalter deines Mom-Watch-Servers.')),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _q,
-                  minLines: 2,
-                  maxLines: 6,
-                  maxLength: 2000,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: InputDecoration(hintText: tr('Deine Frage'), border: const OutlineInputBorder(), counterText: ''),
-                ),
-                const SizedBox(height: 10),
-                BrandButton(
-                  label: tr('Frage senden'),
-                  icon: Icons.send_rounded,
-                  onPressed: _busy ? null : () => _q.text.trim().length >= 3 ? _load(ask: _q.text.trim()) : null,
-                ),
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Column(children: [
+                for (final (q, a) in helpFaq)
+                  Theme(
+                    data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                    child: ExpansionTile(
+                      title: Text(tr(q), style: const TextStyle(fontWeight: FontWeight.w600)),
+                      childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                      expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                      children: [Text(tr(a), style: const TextStyle(fontSize: 15.5, height: 1.4))],
+                    ),
+                  ),
               ]),
             ),
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: TextButton.icon(
+                onPressed: _busy ? null : _ask,
+                icon: const Icon(Icons.forum_outlined),
+                label: Text(tr('Nichts gefunden? Frage an die Verwalter senden')),
+              ),
+            ),
           ],
-          if (mine.isNotEmpty) ...[
+          if (mine.isNotEmpty && query.isEmpty) ...[
             SectionTitle(tr('Deine Fragen')),
             for (final q in mine.where((q) => q['answer'] == null)) _qa(q),
             // Beantwortete Fragen sind für dich wichtig: offen anzeigen, aber als erledigt markiert
