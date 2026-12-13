@@ -64,7 +64,7 @@ h3{font-size:clamp(22px,2.2vw,27px);line-height:1.18;font-weight:580}
 .nav-lang a{padding:4px 9px;border-radius:99px;font-size:13px;font-weight:650;color:var(--ink-3);text-decoration:none;letter-spacing:.03em}
 .nav-lang a[aria-current]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow-sm)}
 @media (max-width:420px){.brand span{font-size:18px}.nav-in{gap:6px;padding:0 8px 0 12px}.nav-lang a{padding:4px 7px}.nav .btn.sm{padding:8px 14px}}
-@media (min-width:1000px){.links{display:flex}}
+@media (min-width:1140px){.links{display:flex}}
 
 /* Knöpfe */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:48px;padding:12px 22px;border-radius:99px;border:1px solid transparent;
@@ -135,22 +135,18 @@ h3{font-size:clamp(22px,2.2vw,27px);line-height:1.18;font-weight:580}
 .eyebrow::before{content:"";width:22px;height:1.5px;background:currentColor;opacity:.6}
 .sec-lead{font-size:18.5px;color:var(--ink-2);margin:20px 0 0;max-width:36em}
 
-/* „Das ist neu“: Bento mit echten App-Bildern */
+/* „Das ist neu“: vier Karten, jedes App-Bild ganz (0.28.1: nicht mehr abgeschnitten) */
 .news{padding-top:96px;padding-bottom:40px}
 .news-grid{display:grid;gap:18px;grid-template-columns:1fr}
-@media (min-width:760px){.news-grid{grid-template-columns:1fr 1fr}}
-@media (min-width:1080px){.news-grid{grid-template-columns:1.25fr 1fr 1fr;grid-template-rows:auto auto}.news-card.n0{grid-row:span 2}.news-card.n3{grid-column:span 2;flex-direction:row}.news-card.n3 .news-shot{flex:0 0 46%;height:auto;padding:26px 26px 0 0}.news-card.n3 .news-copy{align-self:center}}
+@media (min-width:640px){.news-grid{grid-template-columns:1fr 1fr}}
+@media (min-width:1100px){.news-grid{grid-template-columns:repeat(4,1fr)}}
 .news-card{position:relative;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow-sm);transition:transform var(--t-move) var(--ease-out),box-shadow var(--t-move) var(--ease-out)}
-.news-copy{padding:26px 28px 6px}
+.news-copy{padding:24px 24px 4px;flex:1}
 .news-tag{display:inline-block;margin:0 0 12px;padding:3px 10px;border-radius:99px;background:var(--accent-soft);color:var(--accent);font-size:12.5px;font-weight:700;letter-spacing:.03em}
-.news-copy h3{margin:0 0 8px}
-.news-copy p:last-child{margin:0;color:var(--ink-2);font-size:15.5px;line-height:1.55}
-.news-shot{flex:1;min-height:250px;height:270px;overflow:hidden;padding:22px 28px 0;display:flex;justify-content:center;
-  background:radial-gradient(80% 90% at 50% 100%,color-mix(in srgb,var(--brand-2) 18%,transparent),transparent 70%)}
-.news-card.n0 .news-shot{height:auto;min-height:420px}
-.news-card.n0 .news-copy h3{font-size:clamp(26px,2.6vw,34px)}
-.news-shot img{display:block;width:100%;max-width:250px;height:auto;align-self:flex-start;border-radius:28px 28px 0 0;border:8px solid #161a18;border-bottom:0;box-shadow:0 24px 50px -22px rgba(0,0,0,.45)}
-.news-card.n0 .news-shot img{max-width:300px}
+.news-copy h3{margin:0 0 8px;font-size:clamp(21px,1.9vw,24px)}
+.news-copy p:last-child{margin:0;color:var(--ink-2);font-size:15px;line-height:1.55}
+.news-shot{display:flex;justify-content:center;padding:22px 24px 26px;background:radial-gradient(80% 70% at 50% 90%,color-mix(in srgb,var(--brand-2) 16%,transparent),transparent 72%)}
+.phone-img{display:block;width:100%;max-width:236px;height:auto;border-radius:30px;border:7px solid #161a18;background:#f3f4f1;box-shadow:0 24px 50px -24px rgba(0,0,0,.45)}
 
 /* Ablauf: Was passiert, wenn sich jemand nicht meldet */
 .flow{padding-top:96px;padding-bottom:40px}
@@ -210,9 +206,9 @@ h3{font-size:clamp(22px,2.2vw,27px);line-height:1.18;font-weight:580}
 .alarm-tile .m-sub{color:inherit;opacity:.8}
 .t-foot{margin:18px 0 0;font-size:14.5px;opacity:.8;line-height:1.5}
 .tile.season{background:linear-gradient(150deg,color-mix(in srgb,#5a8bd6 10%,var(--surface)),var(--surface) 60%)}
-.t-shot{display:flex;justify-content:center;align-self:stretch;margin:-30px -30px -30px 0;padding:30px 30px 0;overflow:hidden;max-height:440px}
-.t-shot img{display:block;width:min(270px,80%);height:auto;align-self:flex-start;border-radius:28px 28px 0 0;border:8px solid #161a18;border-bottom:0;box-shadow:0 24px 50px -22px rgba(0,0,0,.45)}
-@media (max-width:899px){.t-shot{margin:24px -30px -30px;max-height:360px}}
+.t-shot{display:flex;justify-content:center;align-items:center}
+.t-shot .phone-img{max-width:250px}
+@media (max-width:899px){.t-shot{margin-top:24px}}
 
 /* Kleine Attrappen (in Kacheln) */
 .mock{width:100%;background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:22px;box-shadow:var(--shadow);font-size:15px}
@@ -399,9 +395,26 @@ h3{font-size:clamp(22px,2.2vw,27px);line-height:1.18;font-weight:580}
   .link-arrow:hover{border-color:#9ee6c4}
   .faq summary:hover .plus{border-color:var(--ink-3)}
 }
-@media (max-width:759px){.news-shot,.news-card.n0 .news-shot{height:230px;min-height:0}.news-shot img,.news-card.n0 .news-shot img{max-width:220px}.t-shot{max-height:280px}.p-art .device{width:min(230px,62vw)}.news,.flow,.parents,.bento-sec,.gallery-sec,.steps-sec{padding-top:72px}.faq{padding-top:72px;padding-bottom:72px}.trust-sec{margin-top:72px;padding:80px 0}}
+@media (max-width:759px){.p-art .device{width:min(250px,66vw)}.news,.flow,.parents,.bento-sec,.gallery-sec,.steps-sec{padding-top:72px}.faq{padding-top:72px;padding-bottom:72px}.trust-sec{margin-top:72px;padding:80px 0}}
 @media (max-width:520px){.hero .cta .btn{width:100%}.wrap{padding:0 18px}.nav{padding:10px 10px 0}}
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   *,*::before,*::after,::details-content{animation:none!important;transition:none!important}
 }
+
+/* 0.28.1: Pensionistenmodus, Check-in-Kachel, App oder Browser */
+.p-art .device{transform:none}
+.big-badge{position:absolute;right:8%;top:10%;display:flex;align-items:baseline;gap:2px;padding:12px 18px;border-radius:22px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);font-family:var(--serif);font-weight:600;color:var(--brand);font-size:22px;line-height:1}
+.big-badge b{font-size:40px}
+@media (max-width:560px){.big-badge{right:2%;top:2%}}
+.daily-sec{padding-top:18px}
+.daily-tile .mock{max-width:420px;justify-self:center}
+.web-sec{padding-top:96px;padding-bottom:40px}
+.ways{list-style:none;margin:0;padding:0;display:grid;gap:18px}
+@media (min-width:860px){.ways{grid-template-columns:repeat(3,1fr)}}
+.ways li{padding:28px;border-radius:var(--r);background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow-sm)}
+.ways .ti{background:var(--brand-soft);color:var(--brand)}
+.ways b{display:block;font-family:var(--serif);font-size:23px;font-weight:580;letter-spacing:-.01em}
+.ways p{margin:8px 0 0;color:var(--ink-2);font-size:15.5px;line-height:1.55}
+.link-arrow.dark{color:var(--brand);border-color:color-mix(in srgb,var(--brand) 35%,transparent);margin-top:18px}
+@media (max-width:759px){.web-sec{padding-top:72px}}
