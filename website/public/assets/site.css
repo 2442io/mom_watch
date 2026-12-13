@@ -418,3 +418,50 @@ h3{font-size:clamp(22px,2.2vw,27px);line-height:1.18;font-weight:580}
 .ways p{margin:8px 0 0;color:var(--ink-2);font-size:15.5px;line-height:1.55}
 .link-arrow.dark{color:var(--brand);border-color:color-mix(in srgb,var(--brand) 35%,transparent);margin-top:18px}
 @media (max-width:759px){.web-sec{padding-top:72px}}
+
+/* 0.28.2: App zum Ausprobieren im Hero (wischen, antippen, ziehen) */
+.device.demo{padding:10px}
+.demo-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:38px;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;cursor:pointer;background:#f3f4f1;touch-action:pan-x pan-y}
+.demo-track::-webkit-scrollbar{display:none}
+.demo-track img{flex:0 0 100%;width:100%;height:auto;border-radius:0;scroll-snap-align:center;scroll-snap-stop:always;-webkit-user-drag:none;user-select:none}
+.demo-track.drag{cursor:grabbing;scroll-snap-type:none}
+.demo-track:focus-visible{outline:3px solid color-mix(in srgb,var(--brand) 55%,transparent);outline-offset:4px}
+.hero-art{flex-direction:column;align-items:center}
+.demo-ui{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:18px;max-width:320px;text-align:center}
+.demo-cap{margin:0;min-height:2.9em;font-size:14px;line-height:1.45;color:var(--ink-2)}
+.demo-dots{display:flex;gap:7px}
+.demo-dots button{width:9px;height:9px;padding:0;border:0;border-radius:99px;background:var(--line-2);cursor:pointer;transition:width var(--t-move) var(--ease-out),background-color var(--t-pop) ease}
+.demo-dots button[aria-current]{width:26px;background:var(--brand)}
+.demo-dots button:focus-visible{outline:3px solid color-mix(in srgb,var(--brand) 45%,transparent);outline-offset:3px}
+.demo-hint{display:inline-flex;align-items:center;gap:6px;margin:2px 0 0;font-size:12.5px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.demo-hint .ic{animation:nudge 1.8s var(--ease-in-out) infinite}
+@keyframes nudge{0%,100%{transform:translateX(0)}50%{transform:translateX(4px)}}
+.hero-art .float{z-index:3}
+
+/* Handy-Bilder: zum Vergrößern antippen, mit der Maus leicht neigen */
+img[data-lb]{cursor:zoom-in}
+.tilt{transition:transform .35s var(--ease-out);transform-style:preserve-3d;will-change:transform}
+
+/* Großansicht (Lightbox) */
+.lb{position:fixed;inset:0;z-index:100;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:rgba(8,16,13,.86);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff}
+.lb[open]{display:flex;flex-direction:column;align-items:center;justify-content:center;animation:lb-in var(--t-move) var(--ease-out)}
+.lb::backdrop{background:transparent}
+@keyframes lb-in{from{opacity:0}}
+.lb-stage{position:relative;display:flex;align-items:center;justify-content:center;width:100%;flex:1;min-height:0;padding:64px 72px 8px;touch-action:pan-y}
+.lb-img{display:block;max-height:100%;max-width:min(440px,100%);width:auto;height:auto;border-radius:34px;border:8px solid #161a18;background:#f3f4f1;box-shadow:0 40px 90px -30px rgba(0,0,0,.8);user-select:none;-webkit-user-drag:none;transition:transform var(--t-move) var(--ease-out),opacity var(--t-pop) ease}
+.lb-img.swap{opacity:0}
+.lb-cap{margin:12px 20px 0;max-width:36em;text-align:center;font-size:15.5px;line-height:1.5;color:#dbe7e0}
+.lb-count{margin:6px 0 calc(22px + env(safe-area-inset-bottom));font-size:13px;letter-spacing:.08em;color:#9fb3a9;font-variant-numeric:tabular-nums}
+.lb button{position:absolute;display:grid;place-items:center;width:52px;height:52px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#fff;font:400 30px/1 system-ui,sans-serif;cursor:pointer;transition:background-color var(--t-pop) ease,transform var(--t-press) var(--ease-out)}
+.lb button:hover{background:rgba(255,255,255,.18)}
+.lb button:active{transform:scale(.94)}
+.lb button:focus-visible{outline:3px solid #6fd3a8;outline-offset:2px}
+.lb-close{top:14px;right:14px;font-size:26px!important}
+.lb-prev{left:14px;top:50%;margin-top:-26px}.lb-next{right:14px;top:50%;margin-top:-26px}
+.lb button[hidden]{display:none}
+@media (max-width:600px){.lb-stage{padding:64px 12px 8px}.lb-prev,.lb-next{top:auto;bottom:calc(14px + env(safe-area-inset-bottom));margin:0}.lb-prev{left:18px}.lb-next{right:18px}.lb-count{margin-bottom:calc(30px + env(safe-area-inset-bottom))}}
+body.lb-on{overflow:hidden}
+.f3{bottom:auto;top:66%}
+@media (max-width:560px){.f3{top:62%}}
+.float{pointer-events:none}
+@media (max-width:560px){.f2{display:none}.f3{top:auto;bottom:22%}}

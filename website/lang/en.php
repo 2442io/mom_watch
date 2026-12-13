@@ -285,4 +285,8 @@ return [
     'Im Browser' => 'In the browser',
     'Unterwegs melden, „Gesehen“ tippen, Check-in, Chat, Netzwerke und die Karte einer Tour. Auf jedem Computer.' => 'Check out, tap “Seen”, daily check-in, chat, networks and the map of a tour. On any computer.',
     'Im Browser anmelden' => 'Sign in in the browser',
+    // 0.28.2
+    'Karussell' => 'carousel',
+    'Die App zum Ausprobieren: wischen oder antippen' => 'Try the app: swipe or tap',
+    'Wischen oder antippen' => 'Swipe or tap',
 ];
