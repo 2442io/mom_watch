@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/api.dart';
 import '../services/location_service.dart';
 import '../services/models.dart';
+import '../services/trip_share.dart';
 import 'emergency_screen.dart';
 import 'trip_new_screen.dart';
 import 'networks_screen.dart';
@@ -721,6 +722,9 @@ class _OpenCard extends StatelessWidget {
             const SizedBox(width: 8),
             _RoundAction(icon: Icons.map_rounded, tip: tr('Karte'), onTap: () => openTripMap(context, c)),
           ],
+          // Teilen: fertiger Text für WhatsApp, Signal, SMS … (z. B. an jemanden ohne App)
+          const SizedBox(width: 8),
+          _RoundAction(icon: Icons.share_rounded, tip: tr('Teilen (WhatsApp, Signal …)'), onTap: () => shareTrip(c, myId: myId)),
         ]),
         if (c.withMe(myId) && onFinish != null) ...[
           const SizedBox(height: 12),
@@ -948,6 +952,13 @@ class _MyTripCardState extends State<_MyTripCard> {
           const SizedBox(width: 10),
           Expanded(child: OutlinedButton.icon(icon: const Icon(Icons.close_rounded), label: Text(tr('Abbrechen')), onPressed: widget.onCancel)),
         ]),
+        const SizedBox(height: 4),
+        // Teilen: „Ich bin unterwegs …“ per WhatsApp, Signal, SMS an wen man will (kostenlos, über das Teilen-Menü)
+        TextButton.icon(
+          icon: const Icon(Icons.share_rounded),
+          label: Text(tr('Teilen (WhatsApp, Signal …)')),
+          onPressed: () => shareTrip(c, own: true),
+        ),
       ]),
     );
   }

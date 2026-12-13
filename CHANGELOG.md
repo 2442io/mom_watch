@@ -4,6 +4,16 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.32.0
+- Neu: **Teilen-Knopf** bei jeder Unterwegs-Meldung, kostenlos und ohne Konto. Er öffnet das Teilen-Menü von Android mit einem fertigen Text, man wählt WhatsApp, Signal, SMS oder E-Mail und den Empfänger selbst und sieht den Text vor dem Senden:
+  - eigene Tour: „Ich bin unterwegs: 🥾 Wandern – Rax-Runde. Seit 13:00, zurück um ca. 16:00. Tour: <Link>“ (geplant: „Ich bin ab 13:00 unterwegs …“, mit Begleitung: „Ich bin mit Peter unterwegs …“, Reise/Besuch: „Ankunft ca. …“)
+  - Tour von jemand anderem: „Mama ist unterwegs: …“
+  - bei Alarm: „⚠️ Mama wollte um 16:00 zurück sein und hat sich noch nicht gemeldet.“ bzw. „🆘 … hat Hilfe gerufen“, dazu der **letzte Standort** (nur im Alarmfall), z. B. für Nachbarn ohne App.
+  - Wo: eigene Tour unter „Verlängern/Abbrechen“, bei anderen der runde Knopf neben Anrufen/Tour/Karte, in der einfachen App (Mama) ein großer Knopf „Teilen“. Deutsch und Englisch.
+- Web und Pensionistenmodus im Browser (`/einfach`): Knopf „Teilen“. Am Handy öffnet er das Teilen-Menü, sonst WhatsApp (wa.me). Ein verschlüsselter Tour-Link wird im Browser entschlüsselt und angehängt.
+- Kein Empfangen von Nachrichten, keine WhatsApp-Business-API, nichts Kostenpflichtiges. Hilfe hat eine neue Frage dazu.
+- Server-Upload und neue App nötig, keine Datenbankänderung.
+
 ## 0.31.0
 - Neu: **Suche in der Hilfe** statt „Frage senden“, in der App und im Web (`/hilfe`). Oben ein großes Suchfeld, die Treffer erscheinen schon beim Tippen, der beste ist gleich aufgeklappt, die passenden Wörter sind markiert.
   - Funktioniert wie Elasticsearch, aber ohne Server: **Tippfehler** („alram“, „verschlüselt“, „sturtzerkennung“), **Wortanfänge** („akk“ → Akku), **Teilwörter** („warnung“ → Akku-Warnung, „QR“ → QR-Code), **Synonyme** („stumm“ → lautlos, „Telefon“ → Handy, „hingefallen“ → Sturzerkennung, „Funkloch“ → ohne Netz), **Umlaute** egal (ä = ae), Füllwörter („wie“, „ich“) zählen nicht. Ranking nach Relevanz (Treffer in der Frage zählen mehr, alle Suchwörter gefunden zählt mehr, seltene Wörter zählen mehr).

@@ -27,6 +27,8 @@ $cls = match ($c['status']) { 'sos', 'escalated' => 'alarm', 'due' => 'warn', de
     default => [$label, $planned ? ($own ? 'Geplant' : $who . ' plant') : ($own && empty($c['companions']) ? 'Du bist unterwegs' : $who . (empty($c['companions']) ? ' ist' : ' sind') . ' unterwegs')],
 };
 $cardUrl = '/m/' . $c['id'];
+// Teilen-Knopf: WhatsApp-Link ohne JavaScript, mit JavaScript das Teilen-Menü des Handys (Signal, SMS …)
+$share = '<a class="btn ' . ($isAlarm ? 'outline' : 'quiet') . '" href="https://wa.me/?text=' . rawurlencode(L::shareText($c, $me['id'])) . '" target="_blank" rel="noopener" data-share="' . V::e(L::shareText($c, $me['id'])) . '">' . V::icon('share') . ' Teilen</a>';
 ?>
 <section class="card <?= $cls ?>">
   <a class="hero" href="<?= V::url($cardUrl) ?>" style="color:inherit;text-decoration:none">
@@ -85,6 +87,7 @@ $cardUrl = '/m/' . $c['id'];
           <div class="form-actions"><button class="btn quiet block">Meldung abbrechen</button></div>
         </form>
       </details>
+      <div class="btn-row"><?= $share ?></div>
     <?php else: ?>
       <?php if ($isAlarm && !$c['handled_by']): ?>
         <?= V::form('/c/' . $c['id'] . '/care', $me) ?><input type="hidden" name="back" value="<?= $detail ? 'm' : '' ?>"><button class="btn danger xl block"><?= V::icon('run', 22) ?> Ich kümmere mich</button></form>
@@ -94,8 +97,9 @@ $cardUrl = '/m/' . $c['id'];
       <div class="btn-row">
         <?php if ($c['traveler_phone']): ?><a class="btn <?= $isAlarm ? 'outline' : 'quiet' ?>" href="<?= V::e(V::tel($c['traveler_phone'])) ?>"><?= V::icon('phone') ?> Anrufen</a><?php endif; ?>
         <?php if ($map): ?><a class="btn <?= $isAlarm ? 'outline' : 'quiet' ?>" href="<?= V::url($cardUrl) ?>#karte"><?= V::icon('map') ?> Karte <small style="font-weight:500;opacity:.75"><?= V::time((int) $c['loc_at']) ?></small></a><?php endif; ?>
-        <?php if (!empty($c['link'])): ?><a class="btn <?= $isAlarm ? 'outline' : 'quiet' ?>" href="<?= V::e($c['link']) ?>" target="_blank" rel="noopener"><?= V::icon('link') ?> Tour</a><?php endif; ?>
+        <?php if (!empty($c['link'])): ?><a class="btn <?= $isAlarm ? 'outline' : 'quiet' ?>" href="<?= V::e($c['link']) ?>" target="_blank" rel="noopener" data-tour><?= V::icon('link') ?> Tour</a><?php endif; ?>
         <?php if (!empty($c['secret'])): ?><span data-secret="<?= V::e($c['secret']) ?>" data-map="<?= V::url($cardUrl) ?>#karte" data-btn="btn <?= $isAlarm ? 'outline' : 'quiet' ?>" style="display:contents"></span><?php endif; ?>
+        <?= $share ?>
       </div>
       <?php if ($isAlarm && $c['status'] !== 'due'): ?>
         <div class="btn-row three">
@@ -113,7 +117,7 @@ $cardUrl = '/m/' . $c['id'];
     <?php elseif ($c['status'] === 'active'): ?>
       <span class="chip" style="color:var(--warn)"><?= V::icon('clock', 14) ?> Noch nicht gesehen</span>
     <?php endif; ?>
-    <?php if ($own && !empty($c['link'])): ?><a class="chip" href="<?= V::e($c['link']) ?>" target="_blank" rel="noopener" style="color:inherit;text-decoration:none"><?= V::icon('link', 14) ?> Tour</a><?php endif; ?>
+    <?php if ($own && !empty($c['link'])): ?><a class="chip" href="<?= V::e($c['link']) ?>" target="_blank" rel="noopener" data-tour style="color:inherit;text-decoration:none"><?= V::icon('link', 14) ?> Tour</a><?php endif; ?>
     <?php if ($own && !empty($c['secret'])): ?><span data-secret="<?= V::e($c['secret']) ?>" data-map="<?= V::url($cardUrl) ?>#karte" data-btn="chip" style="display:contents"></span><?php endif; ?>
     <?php $le = (int) ($c['loc_every'] ?? 0); ?>
     <span class="chip"><?= V::icon('map', 14) ?> <?= $le < 0 ? 'Standort nicht geteilt' : ($le === 0 ? 'Standort live' : "Standort alle $le Min.") ?></span>

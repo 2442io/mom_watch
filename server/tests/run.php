@@ -45,6 +45,11 @@ $base = ['activity' => 'einkaufen', 'traveler_name' => 'Mama', 'duration_min' =>
     'reminder_sent' => 0, 'reescalated' => 0, 'handled_by' => null];
 $m = Logic::messages(null, $base + ['status' => 'active']);
 check('neuer Check-in → Kinder', count($m) === 1 && $m[0]['to'] === 'kids' && str_contains($m[0]['body'], '11:30'), json_encode($m));
+// Teilen-Knopf (WhatsApp, Signal …)
+$sh = Logic::shareText($base + ['status' => 'active', 'member_id' => 'm', 'traveler_name' => 'Mama', 'activity' => 'wandern', 'link' => 'https://tour.example/1', 'lat' => 47.1, 'lng' => 15.4], 'm', (int) $base['started_at'] + 60);
+check('Teilen: eigener Text mit Tour-Link, ohne Standort', str_starts_with($sh, 'Ich bin unterwegs: ') && str_contains($sh, 'Tour: https://tour.example/1') && !str_contains($sh, 'maps'), $sh);
+$sh = Logic::shareText($base + ['status' => 'escalated', 'member_id' => 'm', 'traveler_name' => 'Mama', 'lat' => 47.1, 'lng' => 15.4, 'link' => 'javascript:x'], 'k');
+check('Teilen: Alarm mit letztem Standort, kein unsicherer Link', str_contains($sh, 'Mama wollte um') && str_contains($sh, 'Letzter Standort') && !str_contains($sh, 'javascript'), $sh);
 check('vor Ablauf nichts', Logic::tick($base + ['status' => 'active'], $t0 + 60) === null);
 check('Erinnerung nach 10 Min, wenn niemand bestätigt hat', (Logic::tick($base + ['status' => 'active'], $t0 + 601)['remind'] ?? false) === true);
 check('keine Erinnerung, wenn einer bestätigt hat', Logic::tick($base + ['status' => 'active', 'acks' => [['member_id' => 'x']]], $t0 + 601) === null);

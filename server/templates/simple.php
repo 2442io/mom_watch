@@ -65,6 +65,8 @@ $back = '<a class="sx-back" href="' . V::url('/einfach') . '">' . V::icon('chevr
         <?php if ($late): ?><p class="sx-ack">Deine Familie wartet auf deine Meldung.</p><?php endif; ?>
         <?= $form('zurueck') ?><button class="btn sx-big block"><?= V::icon('home', 26) ?> <?= V::e(Logic::finishLabel($trip)) ?></button></form>
         <?= $form('laenger') ?><button class="btn quiet sx-big block"><?= V::icon('clock', 24) ?> Noch ½ Stunde länger</button></form>
+        <?php $txt = Logic::shareText($trip, (string) $trip['member_id']); ?>
+        <a class="btn quiet sx-big block" href="https://wa.me/?text=<?= rawurlencode($txt) ?>" target="_blank" rel="noopener" data-share="<?= V::e($txt) ?>"><?= V::icon('share', 24) ?> Teilen</a>
       </section>
     <?php endif; ?>
   <?php else: ?>
