@@ -17,6 +17,7 @@ import 'services/models.dart';
 import 'services/battery_service.dart';
 import 'services/i18n.dart';
 import 'services/notification_service.dart';
+import 'services/loud_alarm.dart';
 import 'services/outbox.dart';
 import 'services/safe_zones.dart';
 import 'services/update_notice.dart';
@@ -245,6 +246,13 @@ class _RootState extends State<Root> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed && Api.instance.paired) {
       Api.instance.state().then((_) {}, onError: (_) {});
       _ifRinging();
+      // App geöffnet: Alarm über andere ist gesehen, Ton aus. Mamas Wecker und der eigene Check-in
+      // läuten weiter, bis sie bestätigt bzw. gemeldet haben.
+      if (Api.instance.role != 'mama') {
+        dailyRinging().then((r) {
+          if (!r) AlarmSetup.stopSound();
+        });
+      }
     }
   }
 

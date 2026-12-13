@@ -1,2 +1,22 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Alarm-Ton aus eigenem Dienst (Wecker-Stream), klingt auch bei Lautlos -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+
+    <application>
+        <service
+            android:name="at.momwatch.loud_alarm.AlarmSoundService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback"/>
+        <receiver android:name="at.momwatch.loud_alarm.AlarmFireReceiver" android:exported="false"/>
+        <receiver android:name="at.momwatch.loud_alarm.AlarmBootReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
+            </intent-filter>
+        </receiver>
+    </application>
 </manifest>

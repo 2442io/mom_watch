@@ -12,8 +12,9 @@ import 'package:flutter/services.dart';
 class AlarmSetup {
   static const _ch = MethodChannel('mom_watch/loud_alarm');
 
-  /// Kanal-ID der Alarme (muss zu notification_service.dart passen).
-  static const String alarmChannelId = 'alarm_v1';
+  /// Kanal-ID der Alarm-Meldungen (muss zu notification_service.dart passen). Seit 0.28.3 ohne eigenen Ton:
+  /// den Ton spielt die App selbst ab ([playSound]), weil Samsung den Ton von Meldungen bei Lautlos stumm schaltet.
+  static const String alarmChannelId = 'alarm_v2';
 
   /// Ab dieser Wecker-Lautstärke (Anteil vom Maximum) gilt der Alarm als laut.
   static const double loudEnough = .7;
@@ -47,7 +48,7 @@ class AlarmSetup {
         dndOn: m['dndOn'] == true,
         battery: m['battery'] == true,
         // Kanal noch nicht angelegt = wird gleich laut angelegt
-        channelLoud: m['channelExists'] != true || ((m['channelImportance'] as int? ?? 4) >= 4 && m['channelSound'] != false),
+        channelLoud: m['channelExists'] != true || (m['channelImportance'] as int? ?? 4) >= 4,
         channelBypassDnd: m['channelBypassDnd'] == true,
         ringer: m['ringer'] as int? ?? 2,
         alarmVolume: m['alarmVolume'] as int? ?? 0,
@@ -93,6 +94,42 @@ class AlarmSetup {
     } catch (_) {
       // Alarm klingelt trotzdem, nur eben mit der eingestellten Lautstärke
     }
+  }
+
+  /// Alarm-Ton selbst abspielen (Wecker-Stream, eigener Dienst) – klingt auch auf Samsung bei Lautlos.
+  /// [ping] = kurzer Hinweiston statt Dauer-Alarm. false = ging nicht (dann bleibt der Ton der Meldung).
+  static Future<bool> playSound({required int id, bool loop = true, int maxSeconds = 300, bool ping = false, String? title}) async {
+    if (debugOverride != null || !supported) return false;
+    try {
+      return await _ch.invokeMethod<bool>('playSound', {'id': id, 'loop': loop, 'max': maxSeconds, 'ping': ping, 'title': title}) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Ton aus, wenn er zu einer der [ids] gehört (null = immer).
+  static Future<void> stopSound([List<int>? ids]) async {
+    if (debugOverride != null || !supported) return;
+    try {
+      await _ch.invokeMethod('stopSound', {'ids': ids ?? <int>[]});
+    } catch (_) {}
+  }
+
+  /// Ton zu einer festen Zeit (Wecker), auch bei geschlossener App und nach Neustart.
+  static Future<bool> scheduleSound(int id, DateTime at) async {
+    if (debugOverride != null || !supported) return false;
+    try {
+      return await _ch.invokeMethod<bool>('scheduleSound', {'id': id, 'at': at.millisecondsSinceEpoch}) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> cancelSound(int id) async {
+    if (debugOverride != null || !supported) return;
+    try {
+      await _ch.invokeMethod('cancelSound', {'id': id});
+    } catch (_) {}
   }
 
   /// Android-Einstellungen öffnen: dnd, fullScreen, battery, channel, notifications, sound, app.
