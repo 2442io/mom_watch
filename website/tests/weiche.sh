@@ -24,9 +24,13 @@ ENV
 cd "$R"
 printf '<?php $_SERVER["SCRIPT_NAME"] = "/index.php"; $_SERVER["SCRIPT_FILENAME"] = "%s/index.php"; chdir("%s"); require "%s/index.php";\n' "$R" "$R" "$R" > "$TMP/router.php"
 # Mehrere Worker: die Webseite holt ihre Texte beim Server auf derselben Weiche
-PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8767 "$TMP/router.php" >"$TMP/server.log" 2>&1 &
+WEICHE_GITHUB_API=http://127.0.0.1:8769 PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8767 "$TMP/router.php" >"$TMP/server.log" 2>&1 &
 PID=$!
-trap 'kill $PID 2>/dev/null; rm -rf "$TMP"' EXIT
+# Nachgebaute GitHub-API (Weiche › Von GitHub holen)
+mkdir -p "$TMP/gh"
+GH_FILES="$TMP/gh" php -S 127.0.0.1:8769 "$REPO/website/tests/fake_github.php" >"$TMP/gh.log" 2>&1 &
+GPID=$!
+trap 'kill $PID $GPID 2>/dev/null; rm -rf "$TMP"' EXIT
 sleep 1
 B=http://127.0.0.1:8767
 fail=0
@@ -149,6 +153,56 @@ t "…alte Weiche gesichert" 'compgen -G "data/weiche-backup/$WOLD-*/index.php" 
 t "…Kanäle, env/, Versionen und fremde Dateien unberührt" '[[ "$(cat data/channels.json)" == "$(cat $TMP/ch-before.json)" && "$(cat env/prod.env)" != *"boese"* && -f versions/$SV/index.php && -f areas/web/versions/$WV/index.php && ! -e x ]]'
 t "…Server und Webseite laufen weiter" '[[ "$(curl -s $B/)" == *"Kurz Bescheid sagen."* && $(code $B/api/state) == 401 ]]'
 t "…im Verlauf" '[[ "$(cat areas/web/data/history.jsonl)" == *"\"action\":\"weiche\""* ]]'
+
+# Von GitHub holen (ab Weiche 1.7.0): Releases build-11 (gut) und build-12 (falsche Prüfsumme) auf der nachgebauten API
+api() { curl -s -b "$CK" -H "X-CSRF: $CS" -X POST -d "${3:-{\}}" "$B/control/@$1/api/$2"; }
+for b in 11 12; do
+  mkdir -p "$TMP/gh/$b" "$TMP/ghz/$b/s/v$b" "$TMP/ghz/$b/w/v$b"
+  cp -r "$REPO/server/." "$TMP/ghz/$b/s/v$b/"; rm -rf "$TMP/ghz/$b/s/v$b/tests"
+  sed -i "s/define('MW_VERSION', 'v0')/define('MW_VERSION', 'v$b')/" "$TMP/ghz/$b/s/v$b/src/bootstrap.php"
+  cp -r "$REPO/website/." "$TMP/ghz/$b/w/v$b/"; rm -rf "$TMP/ghz/$b/w/v$b/tests"
+  sed -i "s/define('MWW_VERSION', 'v0')/define('MWW_VERSION', 'v$b')/" "$TMP/ghz/$b/w/v$b/src/bootstrap.php"
+  (cd "$TMP/ghz/$b/s" && zip -qr "$TMP/gh/$b/momwatch-server.zip" "v$b")
+  (cd "$TMP/ghz/$b/w" && zip -qr "$TMP/gh/$b/momwatch-website.zip" "v$b")
+  mkw "w$b" "9.$((b - 9)).0" && cp "$TMP/w$b.zip" "$TMP/gh/$b/momwatch-weiche.zip"
+  echo "9.$((b - 9)).0" > "$TMP/gh/$b.weiche"
+done
+g=$(api main gh-state)
+t "GitHub: ohne Token Hinweis statt Fehler" '[[ "$g" == *"\"ok\":true"* && "$g" == *"Kein GitHub-Token"* && "$g" == *"\"enabled\":true"* ]]' || echo "$g"
+echo -n "github_pat_test_0123456789abcdefghij" > shared/prod/storage/github-token.txt
+g=$(api main gh-state)
+t "GitHub: nutzt das Token der App (Server › System)" '[[ "$g" == *"\"token\":\"app\""* && "$g" == *"\"build\":12"* && "$g" == *"\"release\":\"0.11.0\""* ]]' || echo "$g"
+t "GitHub: Token taucht nie in der Antwort auf" '[[ "$g" != *"github_pat_"* && "$(curl -s -b "$CK" $B/control)" != *"github_pat_"* ]]'
+t "GitHub: neueste Weiche aus dem Release" '[[ "$g" == *"\"weiche\":\"9.3.0\""* ]]'
+w=$(api web gh-state)
+t "GitHub Webseite: eigene Datei, gleiches Repo und Token" '[[ "$w" == *"momwatch-website.zip"* && "$w" == *"\"token\":\"app\""* && "$w" == *"\"build\":11"* ]]' || echo "$w"
+r=$(api main gh-fetch '{"build":12}')
+t "GitHub: falsche Prüfsumme → nichts übernommen" '[[ "$r" == *"\"ok\":false"* && "$r" == *"Prüfsumme"* && ! -d versions/v12 ]]' || echo "$r"
+before=$(cat data/channels.json)
+r=$(api main gh-fetch '{"build":11,"to_t":true}')
+t "GitHub: Server v11 geholt wie ein Upload (Abnahme, auf T)" '[[ "$r" == *"\"ok\":true"* && "$r" == *"\"version\":\"v11\""* && "$r" == *"\"audit\""* && -f versions/v11/index.php ]]' || echo "$r" | head -c 600
+t "…nur T umgeschaltet, Q und Prod unverändert" '[[ "$(php -r "echo json_decode(file_get_contents(\"data/channels.json\"),true)[\"channels\"][\"t\"][\"version\"];")" == v11 && "$(php -r "\$c=json_decode(file_get_contents(\"data/channels.json\"),true)[\"channels\"]; echo \$c[\"prod\"][\"version\"],\$c[\"q\"][\"version\"];")" == "$(php -r "\$c=json_decode(\$argv[1],true)[\"channels\"]; echo \$c[\"prod\"][\"version\"],\$c[\"q\"][\"version\"];" "$before")" ]]'
+t "…im Verlauf „von GitHub build-11 (0.11.0)“" '[[ "$(tail -n 3 data/history.jsonl)" == *"von GitHub build-11 (0.11.0)"* ]]'
+t "…keine Download-Reste" '! compgen -G "data/.gh-*" >/dev/null'
+r=$(api main gh-fetch '{"build":11}')
+t "GitHub: schon vorhandene Version nicht doppelt" '[[ "$r" == *"schon vorhanden"* ]]'
+g=$(api main gh-state)
+t "GitHub: v11 jetzt als vorhanden markiert" '[[ "$g" == *"\"build\":11,"*"\"have\":true"* ]]'
+r=$(api web gh-fetch '{"build":11}')
+t "GitHub Webseite: v11 landet im Bereich Webseite" '[[ "$r" == *"\"ok\":true"* && -f areas/web/versions/v11/index.php ]]' || echo "$r" | head -c 600
+r=$(api main gh-token '{"token":"kein-token"}')
+t "GitHub: ungültiges Token abgelehnt" '[[ "$r" == *"\"ok\":false"* && ! -f data/github-token.txt ]]'
+r=$(api main gh-token '{"token":"github_pat_eigen_0123456789abcdefghij"}')
+t "GitHub: eigenes Token der Weiche gespeichert und geprüft" '[[ "$r" == *"\"ok\":true"* && -f data/github-token.txt && "$(api main gh-state)" == *"\"token\":\"weiche\""* ]]' || echo "$r"
+t "…data/ für Besucher gesperrt" '[[ $(code $B/data/github-token.txt) != 200 || "$(curl -s $B/data/github-token.txt)" != *"github_pat_"* ]]'
+r=$(api main gh-weiche '{"build":12,"profiles":true}')
+t "GitHub: Weiche mit falscher Prüfsumme abgelehnt" '[[ "$r" == *"Prüfsumme"* && "$(curl -s $B/control)" == *"Weiche 9.1.0"* ]]' || echo "$r"
+r=$(api web gh-weiche '{"build":11,"profiles":true}')
+t "GitHub: Weiche 9.1.0 → 9.2.0 (Sicherung, Selbsttest)" '[[ "$r" == *"\"ok\":true"* && "$r" == *"\"to\":\"9.2.0\""* && "$r" == *"\"selftest\":{\"status\":\"ok\""* && "$(curl -s $B/control)" == *"Weiche 9.2.0"* ]]' || echo "$r"
+t "…Server und Webseite laufen weiter" '[[ "$(curl -s $B/)" == *"Kurz Bescheid sagen."* && $(code $B/api/state) == 401 ]]'
+r=$(api main gh-weiche '{"build":11}')
+t "GitHub: gleiche Weiche nicht noch einmal" '[[ "$r" == *"schon installiert"* ]]'
+t "GitHub: ohne Anmeldung kein Zugriff" '[[ "$(curl -s -X POST -d "{}" $B/control/@main/api/gh-state)" == *"\"ok\":false"* ]]'
 
 if grep -qiE "fatal|warning|deprecated|notice" "$TMP/server.log"; then echo "  ✗ PHP-Fehler im Log:"; grep -iE "fatal|warning|deprecated|notice" "$TMP/server.log" | head; fail=1; else echo "  ✓ keine PHP-Fehler im Log"; fi
 [[ -f data/weiche.log ]] && { echo "  ✗ Weiche-Fehlerprotokoll:"; head data/weiche.log; fail=1; }

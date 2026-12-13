@@ -6,6 +6,7 @@
   const B = JSON.parse(root.dataset.boot);
   const APP = B.app || { name: 'blastified', domain: 'blastified.ai', zip: 'brand2social-v50.zip', maintenance: 'Wir machen gerade ein Update. Deine Kampagnen und Daten sind sicher.', paths: ['/_q/', '/_t/'] };
   let S = null;              // Zustand vom Server
+  let G = null;              // GitHub (ab 1.7.0): null = lädt noch, {enabled:false} = nicht eingerichtet
   let busy = false;
   const openMt = new Set();   // offene Wartungs-Bereiche über Neuladen hinweg merken
 
@@ -44,6 +45,60 @@
 
   async function load() {
     try { S = await api('state'); render(); } catch (e) { root.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+  }
+  // GitHub getrennt laden: ist GitHub langsam, steht die Seite trotzdem sofort
+  let upOut = '';            // Ergebnis von Holen/Hochladen, bleibt beim Neuzeichnen stehen
+  async function loadGh(keep) {
+    if (!keep) { G = null; if (S) render(); }
+    try { G = (await api('gh-state')).github; } catch (e) { G = { enabled: true, error: e.message, releases: [] }; }
+    if (S) render();
+  }
+  const semver = v => String(v || '').split('.').map(n => +n || 0);
+  const cmpVer = (a, b) => { const x = semver(a), y = semver(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };
+  const mb = n => n ? (n / 1048576).toLocaleString('de-AT', { maximumFractionDigits: 1 }) + ' MB' : '';
+  const relName = r => (r.release ? r.release + ' ' : '') + `(v${r.build})`;
+  const area = () => (B.area ? 'Webseite' : 'Server');
+
+  function ghTokenForm() {
+    const src = G && G.token;
+    return `<details class="gh-tok"${src ? '' : ' open'}><summary>${src === 'weiche' ? 'Token: eigenes der Weiche' : src === 'app' ? 'Token: aus der App (System › App-Updates von GitHub)' : 'GitHub-Token eintragen'}</summary>
+      <form id="ghtok" class="gh-tokform">
+        <label>Token (Fine-grained, nur <code>${esc((G && G.repo) || '')}</code>, Contents: Read-only)<input name="token" type="password" autocomplete="off" placeholder="github_pat_…"></label>
+        <div class="mt-acts"><button class="btn sm" type="submit">Speichern</button>${src === 'weiche' ? '<button class="btn sm ghost" type="submit" name="act" value="del">Eigenes entfernen</button>' : ''}</div>
+        <p class="hint">Das Token bleibt auf dem Server und wird nie angezeigt. Hat die App schon eines, braucht die Weiche kein eigenes.</p>
+      </form></details>`;
+  }
+
+  function ghBox() {
+    if (G && G.enabled === false) return '';
+    if (!G) return `<div class="gh"><h3>Von GitHub holen</h3><p class="hint"><span class="spin dark"></span> Sehe auf GitHub nach…</p></div>`;
+    const rels = G.releases || [];
+    if (!rels.length) return `<div class="gh"><h3>Von GitHub holen</h3><p class="err">${esc(G.error || 'Nichts gefunden.')}</p>${ghTokenForm()}</div>`;
+    const first = rels.find(r => !r.have) || rels[0];
+    const opt = r => `<option value="${r.build}"${r === first ? ' selected' : ''}>${esc(relName(r))} · ${esc(when(r.published))}${r.latest ? ' · neueste' : ''}${r.have ? ' · schon da' : ''}</option>`;
+    const newest = rels[0];
+    return `<div class="gh">
+      <h3>Von GitHub holen <small>${esc(area())} · <code>${esc(G.asset)}</code></small></h3>
+      <p class="gh-now">Neueste auf GitHub: <b>${esc(relName(newest))}</b>${newest.have ? ' <span class="tag tag-ok">schon hier</span>' : ' <span class="tag tag-new">neu</span>'}${newest.html ? ` · <a href="${esc(newest.html)}" target="_blank" rel="noopener">Release ansehen</a>` : ''}</p>
+      <form id="ghf" class="gh-form">
+        <label>Version<select name="build">${rels.map(opt).join('')}</select></label>
+        <label class="chk"><input type="checkbox" name="to_t" value="1" checked> danach direkt auf T aktivieren</label>
+        <button class="btn primary" type="submit">Holen</button>
+        <button class="btn sm ghost" type="button" data-ghreload="1" title="Auf GitHub erneut nachsehen">Neu laden</button>
+      </form>
+      <p class="hint">Läuft wie ein Upload: Prüfsumme von GitHub, Prüfung, Code-Abnahme, dann T → Q → Prod. Live geht nichts von selbst.</p>
+      ${ghTokenForm()}
+    </div>`;
+  }
+
+  function ghWeicheBox() {
+    if (!G || G.enabled === false || !G.weiche) return '';
+    const w = G.weiche, v = w.weiche, c = v ? cmpVer(v, S.weiche) : 1;
+    const state = !v ? 'Version wird beim Holen geprüft' : c === 0 ? 'ist installiert' : c < 0 ? 'älter als die installierte' : 'neuer';
+    return `<div class="gh gh-w">
+      <p class="gh-now">Auf GitHub: <b>${v ? 'Weiche ' + esc(v) : esc(G.weiche_asset)}</b> aus ${esc(relName(w))} · ${esc(state)}</p>
+      <button class="btn${c > 0 ? ' primary' : ''}" type="button" data-ghweiche="${w.build}" data-wv="${esc(v)}" ${c <= 0 && v ? 'disabled' : ''}>Weiche von GitHub aktualisieren</button>
+    </div>`;
   }
 
   // ─────────────────────────────────────────── Darstellung
@@ -150,7 +205,8 @@
       </section>
 
       <section aria-labelledby="h-up" class="block">
-        <h2 id="h-up">Neue Version hochladen</h2>
+        <h2 id="h-up">Neue Version holen oder hochladen</h2>
+        ${ghBox()}
         <form id="up" class="up">
           <label class="drop"><input type="file" name="zip" accept=".zip,application/zip" required><span>ZIP wählen oder hierher ziehen</span><small>wie geliefert, z. B. ${esc(APP.zip)} · max. ${Math.round(B.maxUpload / 1048576)} MB</small></label>
           <div class="up-opts">
@@ -158,7 +214,7 @@
             <label class="chk"><input type="checkbox" name="to_t" value="1" checked> danach direkt auf T aktivieren</label>
             <button class="btn primary" type="submit">Hochladen</button>
           </div>
-          <div id="up-out" aria-live="polite"></div>
+          <div id="up-out" aria-live="polite">${upOut}</div>
         </form>
       </section>
 
@@ -194,6 +250,7 @@
       <section aria-labelledby="h-w" class="block">
         <h2 id="h-w">Weiche <span class="count">${esc(S.weiche)}</span></h2>
         <p class="hint">Neue Weiche einspielen: <code>momwatch-weiche.zip</code> hier hochladen. Kanäle, Versionen, Domains, <code>env/</code> und <code>shared/</code> bleiben unverändert. Die bisherige Weiche wird vorher in <code>data/weiche-backup/</code> gesichert und nach einem fehlgeschlagenen Selbsttest sofort zurückgeholt. Gilt für alle Bereiche.</p>
+        ${ghWeicheBox()}
         <form id="wup" class="up">
           <label class="drop"><input type="file" name="zip" accept=".zip,application/zip" required><span>ZIP wählen oder hierher ziehen</span><small>momwatch-weiche.zip · max. ${Math.round(B.maxUpload / 1048576)} MB</small></label>
           <div class="up-opts">
@@ -245,6 +302,18 @@
     const b = e.target.closest('button');
     if (!b) return;
     const sel = ch => root.querySelector(`[data-sel="${ch}"]`).value;
+    if (b.dataset.ghreload) { loadGh(); return; }
+    if (b.dataset.ghweiche) {
+      const wv = b.dataset.wv, wf = document.getElementById('wup');
+      if (!confirm(`Weiche ${S.weiche} → ${wv || 'neue Version'} von GitHub einspielen?\n\nDie bisherige wird gesichert. Antwortet die neue nicht richtig, kommt die alte sofort zurück.`)) return;
+      run(b, async () => {
+        const r = await api('gh-weiche', { build: +b.dataset.ghweiche, profiles: wf ? wf.profiles.checked : true });
+        document.getElementById('wup-out').innerHTML = `<p class="hint">Weiche ${esc(r.from)} → <strong>${esc(r.to)}</strong> von GitHub, ${r.files} Dateien. Sicherung: <code>${esc(r.backup)}</code>. Selbsttest: ${esc(r.selftest.msg)}</p>`;
+        toast(`Weiche ${r.to} ist installiert. Seite wird neu geladen…`);
+        setTimeout(() => location.reload(), 2500);
+      });
+      return;
+    }
     if (b.dataset.copy) {
       navigator.clipboard.writeText(b.dataset.copy).then(() => toast('Link kopiert.'), () => toast('Kopieren nicht möglich – Link markieren und kopieren.', 'bad'));
       return;
@@ -332,10 +401,28 @@
       run(btn, async () => {
         const r = await api('upload', fd, true);
         toast(`${r.version} hochgeladen (${r.files} Dateien).`);
-        await load();
-        const out = document.getElementById('up-out');
-        out.innerHTML = `<p class="hint">SHA-256 <code>${esc(r.sha256)}</code></p>` + (r.audit ? abHtml(r.audit, 'Code-Prüfung ' + r.version) : '') + (r.assign ? (r.assign.switched ? healthHtml(r.assign.health, `Auf T aktiv`) + (r.assign.live ? abHtml(r.assign.live, 'Live-Test T') : '') : `<p class="err">Nicht auf T aktiviert: ${esc(r.assign.error || 'Prüfung fehlgeschlagen')}</p>${healthHtml(r.assign.health, '')}`) : '');
+        upOut = `<p class="hint">SHA-256 <code>${esc(r.sha256)}</code></p>` + (r.audit ? abHtml(r.audit, 'Code-Prüfung ' + r.version) : '') + (r.assign ? (r.assign.switched ? healthHtml(r.assign.health, `Auf T aktiv`) + (r.assign.live ? abHtml(r.assign.live, 'Live-Test T') : '') : `<p class="err">Nicht auf T aktiviert: ${esc(r.assign.error || 'Prüfung fehlgeschlagen')}</p>${healthHtml(r.assign.health, '')}`) : '');
+        await load(); await loadGh(true);
       });
+    }
+    if (f.id === 'ghf') {
+      const build = +f.build.value, rel = (G.releases || []).find(r => r.build === build);
+      if (!rel) return;
+      if (rel.have) { toast(`v${build} ist schon da. Unter „Kanäle“ auswählen.`); return; }
+      if (!confirm(`${relName(rel)} von GitHub holen${f.to_t.checked ? ' und auf T aktivieren' : ''}?\n\n${area()}, ${mb(rel.size)}. Q und Prod bleiben, wie sie sind.`)) return;
+      run(btn, async () => {
+        const r = await api('gh-fetch', { build, to_t: f.to_t.checked });
+        toast(`${relName(rel)} von GitHub geholt.`);
+        upOut = `<p class="hint">${esc(relName(rel))} von GitHub · SHA-256 <code>${esc(r.sha256)}</code></p>` + (r.audit ? abHtml(r.audit, 'Code-Prüfung ' + r.version) : '') + (r.assign ? (r.assign.switched ? healthHtml(r.assign.health, `Auf T aktiv`) + (r.assign.live ? abHtml(r.assign.live, 'Live-Test T') : '') : `<p class="err">Nicht auf T aktiviert: ${esc(r.assign.error || 'Prüfung fehlgeschlagen')}</p>${healthHtml(r.assign.health, '')}`) : '');
+        await load(); await loadGh(true);
+      });
+      return;
+    }
+    if (f.id === 'ghtok') {
+      const del = e.submitter && e.submitter.value === 'del', token = del ? '' : f.token.value.trim();
+      if (!del && !token) { toast('Bitte ein Token einfügen.', 'bad'); return; }
+      run(e.submitter || btn, async () => { const r = await api('gh-token', { token }); toast(r.msg); await loadGh(); });
+      return;
     }
     if (f.id === 'wup') {
       const file = f.zip.files[0];
@@ -400,5 +487,5 @@
     if (e.target.name === 'zip') e.target.closest('.drop').querySelector('span').textContent = e.target.files[0] ? e.target.files[0].name : 'ZIP wählen oder hierher ziehen';
   });
 
-  load();
+  load().then(loadGh);
 })();

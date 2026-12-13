@@ -1,4 +1,15 @@
-# Weiche 1.6.1 – Versionsverwaltung für blastified, snaff, das SSO und Mom Watch
+# Weiche 1.7.0 – Versionsverwaltung für blastified, snaff, das SSO und Mom Watch
+
+## Neu in 1.7.0 – Versionen von GitHub holen
+
+- App-Profil kennt `github`: `['repo' => 'besitzer/repo', 'asset' => 'momwatch-server.zip', 'weiche_asset' => 'momwatch-weiche.zip', 'token_files' => [...]]`.
+  Bereiche geben nur `asset` an; Repo, Token-Dateien und Weiche-Datei kommen vom Hauptbereich. Ohne `github` kein Knopf (wie 1.6.x).
+- `/control` › **Von GitHub holen**: listet die letzten 8 Releases (Tag `build-N`, Titel mit Versionsnummer), markiert vorhandene. Aktion `gh-fetch`
+  lädt die Datei des Releases, prüft die SHA-256 von GitHub und die Größe, prüft dass die ZIP wirklich `vN` enthält, und übernimmt sie über denselben Weg wie ein Upload (Abnahme, wahlweise auf T).
+- `/control` › Weiche › **Weiche von GitHub aktualisieren** (`gh-weiche`): Version aus den Release-Notizen (`` `momwatch-weiche.zip`: Weiche X.Y.Z ``), dann derselbe Weg wie `weiche-update` (Sicherung, Selbsttest, Rücknahme). Kein Downgrade, keine gleiche Version.
+- Token: `data/github-token.txt` der Weiche (`gh-token`, wird geprüft, nie ausgegeben) oder die erste vorhandene Datei aus `token_files` (z. B. das Token der App). Fine-grained, Contents: Read-only.
+  `gh-fetch`, `gh-weiche` und `gh-token` verlangen bei „nur mit zweitem Faktor“ MFA. Tests: `WEICHE_GITHUB_API=http://127.0.0.1:<port>`.
+- Neu: `Weiche::appFor($bereich)` liest das Profil eines anderen Bereichs.
 
 ## Neu in 1.6.1
 

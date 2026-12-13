@@ -4,6 +4,15 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.27.0
+- Neu (Weiche 1.7.0): **Versionen in `/control` direkt von GitHub holen.** Kein Herunterladen und wieder Hochladen der ZIP mehr. Getrennt für **Server**, **Webseite** (oben umschalten) und die **Weiche** selbst.
+  - Vor dem Holen siehst du genau, was kommt: „Neueste auf GitHub: **0.27.0 (v140)**“, ob sie schon da ist, und eine Liste der letzten 8 Releases zur Auswahl.
+  - Die geholte ZIP läuft genau wie ein Upload: Prüfsumme von GitHub, Prüfung, Code-Abnahme, auf Wunsch gleich auf **T**. Nach Q und Prod kommt sie nur über die Kanäle mit Abnahme, live geht nichts von selbst. Im Verlauf steht „von GitHub build-140 (0.27.0)“.
+  - **Weiche von GitHub aktualisieren:** gleicher sicherer Weg wie die hochgeladene ZIP (Sicherung, Selbsttest, bei Fehler sofort die alte zurück), nur nach Bestätigung, nie eine ältere oder dieselbe Version.
+  - Token: Die Weiche nimmt das Token, das du schon im Server unter **System › App-Updates von GitHub** eingetragen hast. Optional ein eigenes direkt in `/control`. Das Token wird nie angezeigt.
+- Release-Notizen nennen jetzt die echte Weiche-Version (bisher fest „1.6.1“).
+- Einmalig nötig: `momwatch-weiche.zip` wie gewohnt in `/control` › Weiche hochladen (Häkchen „App-Profile mit ersetzen“ lassen). Ab dann geht alles per Knopf. Kein Server- oder Webseiten-Upload nötig, keine Datenbankänderung, keine neue App.
+
 ## 0.26.3
 - Behoben (App): **Ohne Verbindung zum Server war die Übersicht leer** („Keine Verbindung zum Server.“). Die App speichert jetzt den zuletzt geladenen Stand auf dem Handy und zeigt ihn weiter an, oben mit dem Hinweis „Keine Verbindung · Stand von 17:42“. Sie versucht es alle 20 Sekunden wieder, Meldungen warten wie gewohnt im Postausgang. Beim Öffnen der App ist der letzte Stand sofort da, bevor der Server antwortet. Gilt auch für Mamas einfache App. Deutsch und Englisch.
 - Auch eine Antwort, die nicht vom Mom-Watch-Server kommt (z. B. Sperrseite des Hosters bei abgelehnter IP, Wartungsseite), gilt jetzt als „nicht erreichbar“ statt als Fehler.

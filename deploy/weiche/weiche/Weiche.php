@@ -15,7 +15,7 @@ date_default_timezone_set('Europe/Vienna');   // Zeiten in Verlauf, Wartungsseit
 
 final class Weiche
 {
-    const VERSION = '1.6.1';
+    const VERSION = '1.7.0';
 
     // ───────────────────────────── Bereiche (ab 1.5.0) ─────────────────────────
     // Eine Weiche, mehrere getrennt hochladbare Bereiche (z. B. Server und Webseite), jeder mit eigenen
@@ -111,6 +111,12 @@ final class Weiche
         if (!preg_match('#^/[A-Za-z0-9_/.\\-]+$#', (string)$a['health_path'])) $a['health_path'] = $def['health_path'];
         if (!preg_match('#^[A-Za-z0-9_\\-]+(/[A-Za-z0-9_\\-]+)*$#', (string)$a['assets_dir'])) $a['assets_dir'] = 'assets';
         return $a;
+    }
+    /** Profil eines anderen Bereichs lesen, ohne den aktuellen zu wechseln (ab 1.7.0; '' = Hauptbereich). */
+    public static function appFor(string $a): array
+    {
+        $prev = self::$area; $src = self::$appSource; self::$area = $a;
+        try { return self::app(); } finally { self::$area = $prev; self::$appSource = $src; }
     }
     /** Woher das App-Profil kommt: data/app.php, weiche/app.php, „erkannt: …“ oder „standard“ (blastified). */
     public static string $appSource = '';
