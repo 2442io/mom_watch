@@ -31,6 +31,8 @@ jobs:
         run: find server website deploy -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
       - name: Ablauf-Tests
         run: php server/tests/run.php
+      - name: Suche in der Hilfe (Web-Engine)
+        run: bash server/tests/faq_search.sh
       - name: HTTP-Tests (SQLite)
         run: bash server/tests/http.sh
       - name: Hinter der Weiche (Health vor dem Umschalten, Kanäle, Cron, Abnahme)

@@ -27,6 +27,13 @@ final class Help
         ['Sieht mein Netzwerk immer, wo ich bin?', 'Nein. Nur während einer Unterwegs-Meldung, und du wählst: live, alle 5, 15 oder 30 Minuten oder gar nicht. Auf der Karte steht, wie der Standort geteilt wird.'],
     ];
 
+    /** Synonyme für die Suche in der Hilfe (gleiche Datei nutzt die App, siehe test/faq_search_test.dart). */
+    public static function synonyms(): array
+    {
+        $j = json_decode((string) @file_get_contents(__DIR__ . '/faq_synonyms.json'), true);
+        return is_array($j) ? $j : [];
+    }
+
     public static function ask(array $me, string $q): ?string
     {
         $q = trim(str_replace("\r\n", "\n", $q));
