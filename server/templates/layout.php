@@ -24,6 +24,11 @@ $tab ??= '';
 <?php if (!empty($me['id']) && ($me['role'] ?? '') === 'kind'): ?>
 <meta name="mw-e2e" content="<?= V::e(json_encode(['base' => \MomWatch\Config::appUrl(), 'csrf' => \MomWatch\Auth::csrf($me), 'me' => $me['id']])) ?>">
 <script src="<?= V::url('/assets/e2e.js') ?>?v=<?= V::e(MW_VERSION . MW_RELEASE) ?>" defer></script>
+<?php $pushKey = null; try { $pushKey = \MomWatch\WebPush::publicKey(); } catch (\Throwable) {} ?>
+<?php if ($pushKey): ?>
+<meta name="mw-push" content="<?= V::e(json_encode(['base' => \MomWatch\Config::appUrl(), 'csrf' => \MomWatch\Auth::csrf($me), 'key' => $pushKey, 'has' => \MomWatch\WebPush::has($me['id'])])) ?>">
+<script src="<?= V::url('/assets/pwa.js') ?>?v=<?= V::e(MW_VERSION . MW_RELEASE) ?>" defer></script>
+<?php endif; ?>
 <?php endif; ?>
 </head>
 <body class="<?= $tabs ? 'has-tabs' : '' ?><?= !empty($simple) ? 'simple' : '' ?>">

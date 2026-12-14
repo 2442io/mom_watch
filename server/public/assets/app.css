@@ -403,3 +403,12 @@ body.simple .toast{font-size:19px}
 .sx-more summary{cursor:pointer;font-size:17px;padding:8px 0}
 @media (prefers-reduced-motion:reduce){.sx-act,.sx-light{transition:none}}
 .sx-again summary{cursor:pointer;margin-top:12px;font-weight:600;color:var(--brand);font-size:19px}
+/* Web-App (PWA): Push-Karte und Hinweis auf der Übersicht */
+.pwa-hint{background:linear-gradient(135deg,var(--ok-soft),var(--surface));border-color:color-mix(in srgb,var(--brand) 25%,transparent)}
+.pwa-hint .badge-ic,.pwa-card .badge-ic{color:var(--brand)}
+.pwa-card[data-state=on]{background:var(--ok-soft);border-color:transparent}
+.pwa-card[data-state=denied]{background:var(--warn-soft);color:var(--warn-ink)}
+.pwa-msg{margin:10px 0 0;font-weight:600;color:var(--brand)}
+.pwa-msg.bad{color:var(--danger)}
+.ios-share{display:inline-flex;vertical-align:-3px;color:var(--brand)}
+.card [data-when][hidden]{display:none!important}

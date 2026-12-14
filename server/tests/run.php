@@ -614,6 +614,78 @@ check('Verlauf Jahr: 1 Jahr pro Seite', count($hy['periods']) === 1 && $hy['peri
 check('Verlauf: Fremde sehen nichts', Checkins::history($friend, 'year', 0)['periods'][0]['count'] === 0 || !in_array($old['id'], $ids(Checkins::history($friend, 'month', 0)), true));
 check('Verlauf: unbekannte Gruppierung = Woche', Checkins::history($bro, 'xx', 0)['group'] === 'week');
 
+echo "\nWeb-Push (Web-App / PWA)\n";
+use MomWatch\WebPush;
+// Empfänger-Seite nach RFC 8291 (wie der Browser): zum Prüfen der Verschlüsselung
+$wpDecrypt = static function (string $body, \OpenSSLAsymmetricKey $ua, string $uaPub, string $auth): ?string {
+    $salt = substr($body, 0, 16); $idlen = ord($body[20]); $as = substr($body, 21, $idlen); $ct = substr($body, 21 + $idlen);
+    $pem = "-----BEGIN PUBLIC KEY-----\n" . chunk_split(base64_encode(hex2bin('3059301306072a8648ce3d020106082a8648ce3d030107034200') . $as), 64, "\n") . "-----END PUBLIC KEY-----\n";
+    $shared = openssl_pkey_derive(openssl_pkey_get_public($pem), $ua, 32);
+    $ikm = hash_hkdf('sha256', $shared, 32, "WebPush: info\0" . $uaPub . $as, $auth);
+    $cek = hash_hkdf('sha256', $ikm, 16, "Content-Encoding: aes128gcm\0", $salt);
+    $nonce = hash_hkdf('sha256', $ikm, 12, "Content-Encoding: nonce\0", $salt);
+    $pt = openssl_decrypt(substr($ct, 0, -16), 'aes-128-gcm', $cek, OPENSSL_RAW_DATA, $nonce, substr($ct, -16));
+    return $pt === false ? null : substr($pt, 0, (int) strrpos($pt, "\x02"));
+};
+$uaKey = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+$ec = openssl_pkey_get_details($uaKey)['ec'];
+$uaPub = "\x04" . str_pad($ec['x'], 32, "\0", STR_PAD_LEFT) . str_pad($ec['y'], 32, "\0", STR_PAD_LEFT);
+$uaAuth = random_bytes(16);
+$vk = WebPush::publicKey();
+check('VAPID-Schlüssel wird selbst erzeugt (65 Bytes, unkomprimiert)', strlen((string) WebPush::unb64u($vk)) === 65 && WebPush::unb64u($vk)[0] === "\x04");
+check('VAPID-Schlüssel bleibt gleich', WebPush::publicKey() === $vk && str_starts_with((string) Db::value("SELECT v FROM {kv} WHERE k = 'webpush_vapid'"), 'v1:'));
+$enc = WebPush::encrypt('{"title":"Hallo ü"}', $uaPub, $uaAuth);
+check('Verschlüsselung aes128gcm: Browser kann entschlüsseln', $wpDecrypt($enc, $uaKey, $uaPub, $uaAuth) === '{"title":"Hallo ü"}');
+check('Verschlüsselung: Kopf mit Datensatzgröße 4096 und Absenderschlüssel', unpack('N', substr($enc, 16, 4))[1] === 4096 && ord($enc[20]) === 65);
+$jwt = WebPush::jwt('https://web.push.apple.com/QAbc', 1000);
+[$jh, $jc, $js] = explode('.', $jwt);
+$claims = json_decode((string) WebPush::unb64u($jc), true);
+$raw = (string) WebPush::unb64u($js);
+$derInt = static function (string $i): string { $i = ltrim($i, "\0"); if ($i === '' || ord($i[0]) & 0x80) $i = "\0" . $i; return "\x02" . chr(strlen($i)) . $i; };
+$der = $derInt(substr($raw, 0, 32)) . $derInt(substr($raw, 32)); $der = "\x30" . chr(strlen($der)) . $der;
+$vpem = "-----BEGIN PUBLIC KEY-----\n" . chunk_split(base64_encode(hex2bin('3059301306072a8648ce3d020106082a8648ce3d030107034200') . WebPush::unb64u($vk)), 64, "\n") . "-----END PUBLIC KEY-----\n";
+check('VAPID-JWT: Ursprung des Push-Dienstes, 12 h, Kontakt-Adresse', $claims['aud'] === 'https://web.push.apple.com' && $claims['exp'] === 1000 + 43200 && $claims['sub'] === 'https://mom.example.at');
+check('VAPID-JWT: ES256-Signatur passt zum öffentlichen Schlüssel', strlen($raw) === 64 && openssl_verify("$jh.$jc", $der, $vpem, OPENSSL_ALGO_SHA256) === 1);
+check('Nur echte Push-Dienste', WebPush::allowedEndpoint('https://web.push.apple.com/QX') && WebPush::allowedEndpoint('https://fcm.googleapis.com/fcm/send/x')
+    && WebPush::allowedEndpoint('https://wns2-par02p.notify.windows.com/w/?token=x') && !WebPush::allowedEndpoint('https://evil.example/web.push.apple.com')
+    && !WebPush::allowedEndpoint('http://web.push.apple.com/x') && !WebPush::allowedEndpoint('https://notify.windows.com.evil.at/x'));
+$wpBro = Members::create(['sub' => 's-wp', 'name' => 'iPhone-Bruder', 'role' => 'kind']);
+check('Abo mit kaputtem Schlüssel abgelehnt', WebPush::subscribe($wpBro, 'https://web.push.apple.com/abc', 'xyz', WebPush::b64u($uaAuth), 'x') !== null);
+check('Abo gespeichert', WebPush::subscribe($wpBro, 'https://web.push.apple.com/abc', WebPush::b64u($uaPub), WebPush::b64u($uaAuth), 'iPhone (Web-App)') === null && WebPush::has($wpBro['id']));
+WebPush::subscribe($wpBro, 'https://web.push.apple.com/abc', WebPush::b64u($uaPub), WebPush::b64u($uaAuth), 'iPhone (Web-App)');
+check('Erneutes Abonnieren: kein Doppel', count(WebPush::of($wpBro['id'])) === 1);
+$wpSent = [];
+$wpCode = 201;
+WebPush::$transport = static function (string $url, array $h, string $body) use (&$wpSent, &$wpCode, $wpDecrypt, $uaKey, $uaPub, $uaAuth) {
+    $wpSent[] = ['url' => $url, 'h' => $h, 'p' => json_decode((string) $wpDecrypt($body, $uaKey, $uaPub, $uaAuth), true)];
+    return ['code' => $wpCode, 'detail' => "HTTP $wpCode"];
+};
+$sent = [];
+Notify::send($wpBro, ['type' => 'chat', 'title' => 'Christoph', 'body' => 'Neue Nachricht', 'priority' => 3, 'chat' => 'abc123']);
+$w = $wpSent[0] ?? null;
+check('Normale Meldung: nur Web-Push, kein ntfy', count($wpSent) === 1 && $sent === []);
+check('Web-Push: entschlüsselbar, Ziel in der Web-App', ($w['p']['title'] ?? '') === 'Christoph' && ($w['p']['url'] ?? '') === 'nachrichten/abc123' && ($w['p']['alarm'] ?? true) === false);
+check('Web-Push: Kopfzeilen', str_starts_with($w['h']['Authorization'] ?? '', 'vapid t=') && str_contains($w['h']['Authorization'], 'k=' . $vk)
+    && ($w['h']['Content-Encoding'] ?? '') === 'aes128gcm' && ($w['h']['Urgency'] ?? '') === 'normal');
+$wpSent = []; $sent = [];
+$wpTrip = ['id' => 'aaaabbbbccccdddd', 'activity' => 'wandern', 'deadline' => time(), 'link' => ''];
+Notify::send($wpBro, ['type' => 'escalated', 'title' => '🚨 Alarm', 'body' => 'Mama ist überfällig', 'priority' => 5, 'alarm' => true], $wpTrip);
+check('Alarm: Web-Push UND ntfy', count($wpSent) === 1 && count($sent) === 1);
+check('Alarm: dringend, bleibt stehen, öffnet die Meldung', ($wpSent[0]['h']['Urgency'] ?? '') === 'high' && ($wpSent[0]['p']['alarm'] ?? false) === true
+    && ($wpSent[0]['p']['url'] ?? '') === 'm/aaaabbbbccccdddd');
+$wpSent = []; $sent = []; $wpCode = 500;
+Notify::send($wpBro, ['type' => 'remind', 'title' => 'x', 'body' => 'y', 'priority' => 3], $wpTrip);
+check('Push-Dienst gestört: Rückfall auf ntfy', count($wpSent) === 1 && count($sent) === 1 && (int) Db::value('SELECT fails FROM {webpush} WHERE member_id = ?', [$wpBro['id']]) === 1);
+$wpSent = []; $sent = []; $wpCode = 410;
+Notify::send($wpBro, ['type' => 'remind', 'title' => 'x', 'body' => 'y', 'priority' => 3], $wpTrip);
+check('Abo abgelaufen (410): Gerät entfernt, ntfy übernimmt', !WebPush::has($wpBro['id']) && count($sent) === 1);
+$wpSent = [];
+Notify::send($mama, ['type' => 'remind', 'title' => 'x', 'body' => 'y']);
+check('Mama bekommt keinen Web-Push', $wpSent === []);
+check('Gerätename', \MomWatch\Web::deviceLabel('Mozilla/5.0 (iPhone; CPU iPhone OS 17_2 like Mac OS X) AppleWebKit/605.1.15 Version/17.2 Mobile/15E148 Safari/604.1', true) === 'iPhone (Web-App)'
+    && \MomWatch\Web::deviceLabel('Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/120 Safari/537.36', false) === 'Chrome auf Windows');
+WebPush::$transport = null;
+
 echo "\n$count Tests, $failures fehlgeschlagen\n";
 exec('rm -rf ' . escapeshellarg($tmp));
 exit($failures ? 1 : 0);

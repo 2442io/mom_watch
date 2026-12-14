@@ -218,6 +218,13 @@ curl -s -b $J -o /dev/null -X POST -d "csrf=$scsrf&do=zurueck" $B/einfach/tun
 curl -s -b $J -c $J -o /dev/null -X POST -d "csrf=$scsrf&do=abmelden" $B/einfach/tun
 t "Einfach: abmelden entfernt das Gerät" '[[ "$(curl -s -b $J $B/einfach)" == *"Code eingeben"* ]]'
 t "Einfach: mit eigenem Konto" '[[ "$(curl -s -i $B/einfach/konto)" == *"mw_simple="* ]]'
+# Web-App (PWA): Service Worker, Manifest, Push-Abo
+t "Web-App: Service Worker" '[[ "$(curl -s -i $B/sw.js)" == *"application/javascript"*"showNotification"* ]]'
+t "Web-App: Manifest startet mit Anmeldung" '[[ "$(curl -s $B/manifest.webmanifest)" == *"\"start_url\": \"./anmelden\""* ]]'
+h=$(curl -s $B/handy)
+t "Web-App: Push-Karte und VAPID-Schlüssel" '[[ "$h" == *"data-pwa"* && "$h" == *"mw-push"* && "$h" == *"pwa.js"* ]]'
+t "Web-App: fremde Push-Adresse abgelehnt" '[[ $(curl -s -o /dev/null -w "%{http_code}" -X POST -d "csrf=$csrf&endpoint=https://evil.example/x&p256dh=a&auth=b" $B/push/abo) == 400 ]]'
+t "Web-App: ohne CSRF abgelehnt" '[[ $(curl -s -o /dev/null -w "%{http_code}" -X POST -d "endpoint=x" $B/push/abo) == 400 ]]'
 t "Assets" '[[ $(curl -s -o /dev/null -w "%{http_code}" $B/assets/app.css) == 200 ]]'
 if grep -qiE "fatal|warning|deprecated" "$TMP/server.log"; then echo "  ✗ PHP-Fehler im Log:"; grep -iE "fatal|warning|deprecated" "$TMP/server.log" | head; fail=1; else echo "  ✓ keine PHP-Fehler im Log"; fi
 exit $fail

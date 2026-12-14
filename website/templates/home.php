@@ -2,7 +2,7 @@
 $faq = [
     [V::t('Was kostet Mom Watch?'), V::t('Nichts. Die App läuft auf dem eigenen Server deiner Familie. Es gibt kein Abo, keine Werbung und keine Käufe in der App.')],
     [V::t('Wo liegen meine Daten?'), V::t('Auf dem Server des Betreibers dieser Seite, nicht bei einem großen Anbieter. Gespeichert wird nur, was für die Sicherheit nötig ist: wer wann wohin unterwegs ist und wer eine Meldung gesehen hat.')],
-    [V::t('Funktioniert das auch am iPhone?'), V::t('Ja. iPhones bekommen Erinnerungen und Alarme über die kostenlose App ntfy. Die eigentliche Mom-Watch-App gibt es derzeit für Android.')],
+    [V::t('Funktioniert das auch am iPhone?'), V::t('Ja. Auf dem iPhone gibt es Mom Watch als Web-App: in Safari „Zum Home-Bildschirm“ wählen, dann kommen Erinnerungen, Alarme und Nachrichten als Push (ab iOS 16.4). Für laute Alarme trotz „Nicht stören“ zusätzlich die kostenlose App ntfy.')],
     [V::t('Braucht Mama ein Konto?'), V::t('Nein. Du fügst sie im Netzwerk hinzu und tippst den sechsstelligen Code in ihr Handy. Sie sieht dann nur zwei große Knöpfe: „Ich gehe weg“ und „Bin zurück“.')],
     [V::t('Was passiert, wenn ich kein Netz habe?'), V::t('Dann meldest du dich zurück, sobald du wieder Empfang hast. Reicht die Zeit nicht, verlängerst du kurz vorher. Der Alarm kommt erst nach dem Countdown, wenn wirklich keine Rückmeldung da ist.')],
     [V::t('Sieht mein Netzwerk, wo ich gerade bin?'), V::t('Nur solange du unterwegs gemeldet bist. Dann sieht dein Netzwerk deinen aktuellen Standort, Ende-zu-Ende verschlüsselt. Sobald du zurück bist, endet das. Im Alltag verfolgt dich Mom Watch nicht.')],
@@ -27,7 +27,7 @@ $faq = [
         <?php if ($d['apk']): ?><a class="btn lg" href="<?= V::e($d['apk']['url']) ?>"><?= V::icon('download', 20) ?> <?= V::e(V::t('App für Android laden')) ?></a><?php endif; ?>
         <a class="btn lg <?= $d['apk'] ? 'ghost' : '' ?>" href="<?= V::e($d['backend'] . '/anmelden') ?>"><?= V::e(V::t('Anmelden')) ?> <?= V::icon('arrow-right', 18) ?></a>
       </div>
-      <?php if ($d['apk']): ?><p class="apk-note"><?= V::icon('android', 16) ?> <?= V::e(V::t('Android-App')) ?> <?= V::e($d['apk']['release']) ?><?= !empty($d['apk']['size']) ? ' · ' . round($d['apk']['size'] / 1048576) . ' MB' : '' ?> · <?= V::icon('apple', 16) ?> <?= V::e(V::t('iPhone über ntfy')) ?></p><?php endif; ?>
+      <?php if ($d['apk']): ?><p class="apk-note"><?= V::icon('android', 16) ?> <?= V::e(V::t('Android-App')) ?> <?= V::e($d['apk']['release']) ?><?= !empty($d['apk']['size']) ? ' · ' . round($d['apk']['size'] / 1048576) . ' MB' : '' ?> · <?= V::icon('apple', 16) ?> <?= V::e(V::t('iPhone als Web-App')) ?></p><?php endif; ?>
     </div>
     <div class="hero-art">
       <div class="halo" aria-hidden="true"></div>
@@ -61,10 +61,10 @@ $faq = [
   </div>
   <div class="news-grid">
     <?php foreach ([
+        ['webapp', '0.34', V::t('Web-App fürs iPhone'), V::t('Kein Android? Mom Watch kommt als Web-App auf den Home-Bildschirm des iPhones, mit Push für Erinnerungen, Alarme und Chat. Einchecken, unterwegs melden und die Karte gibt es dort auch. Ohne App Store.')],
         ['weg', '0.33', V::t('Weg nachgehen'), V::t('Im Verlauf zeigt die Karte den ganzen Weg einer Tour, 90 Tage lang. Mit dem eigenen Standort geht man ihn direkt in der App nach, oder schickt ihn an Google Maps oder als GPX-Datei an Komoot.')],
         ['einfach', '0.30', V::t('Fokus Mode im Browser'), V::t('Kein Android-Handy? Die großen Knöpfe gibt es jetzt auch im Browser, am Tablet, Computer oder iPhone. Einmal den Code eingeben, fertig.')],
         ['map', '0.26', V::t('Karte mit Route'), V::t('Wo ist jemand gerade, und welchen Weg ist er gegangen? Die Karte zeigt es direkt in der App, mit OpenStreetMap statt Google. Nur während der Tour, verschlüsselt.')],
-        ['loud', '0.25', V::t('Lauter Alarm trotz Lautlos'), V::t('Ein Alarm klingelt auf Android laut, auch wenn das Handy auf lautlos steht oder „Nicht stören“ an ist. Die App prüft, ob alles richtig eingestellt ist.')],
     ] as $i => [$k, $ver, $title, $text]): ?>
       <article class="news-card n<?= $i ?>">
         <div class="news-copy">
@@ -172,7 +172,7 @@ $faq = [
   </div>
   <ul class="ways">
     <li><span class="ti"><?= V::icon('android', 22) ?></span><b><?= V::e(V::t('Android-App')) ?></b><p><?= V::e(V::t('Mit Meldungen, lautem Alarm trotz Lautlos, Karte und Fokus Mode.')) ?></p></li>
-    <li><span class="ti"><?= V::icon('apple', 22) ?></span><b>iPhone</b><p><?= V::e(V::t('Meldungen und Alarme über die kostenlose App ntfy, alles andere im Browser.')) ?></p></li>
+    <li><span class="ti"><?= V::icon('apple', 22) ?></span><b>iPhone</b><p><?= V::e(V::t('Mom Watch als Web-App vom Home-Bildschirm, mit Push. Für laute Alarme zusätzlich die kostenlose App ntfy.')) ?></p></li>
     <li><span class="ti"><?= V::icon('globe', 22) ?></span><b><?= V::e(V::t('Im Browser')) ?></b><p><?= V::e(V::t('Unterwegs melden, „Gesehen“ tippen, Check-in, Chat, Netzwerke und die Karte einer Tour. Auf jedem Computer.')) ?></p><a class="link-arrow dark" href="<?= V::e($d['backend'] . '/anmelden') ?>"><?= V::e(V::t('Im Browser anmelden')) ?> <?= V::icon('arrow-right', 16) ?></a><a class="link-arrow dark" href="<?= V::e($d['backend'] . '/einfach') ?>"><?= V::e(V::t('Große, einfache Ansicht')) ?> <?= V::icon('arrow-right', 16) ?></a></li>
   </ul>
 </section>
@@ -323,7 +323,7 @@ $faq = [
     <h2><?= V::e(V::t('In drei Schritten startklar')) ?></h2>
   </div>
   <ol class="steps3">
-    <li><span class="n">1</span><b><?= V::e(V::t('App laden und anmelden')) ?></b><p><?= V::e(V::t('Android-App installieren oder im Browser anmelden. iPhone: ntfy dazu.')) ?></p></li>
+    <li><span class="n">1</span><b><?= V::e(V::t('App laden und anmelden')) ?></b><p><?= V::e(V::t('Android-App installieren. iPhone: Web-App auf den Home-Bildschirm holen.')) ?></p></li>
     <li><span class="n">2</span><b><?= V::e(V::t('Netzwerk gründen')) ?></b><p><?= V::e(V::t('Familie oder Freunde per Link einladen, Mama mit einem Code koppeln.')) ?></p></li>
     <li><span class="n">3</span><b><?= V::e(V::t('Unterwegs melden')) ?></b><p><?= V::e(V::t('Vor dem Losgehen kurz Bescheid sagen, danach „Bin zurück“ tippen.')) ?></p></li>
   </ol>

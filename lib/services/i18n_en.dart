@@ -443,7 +443,7 @@ const en = <String, String>{
   'Wie bekomme ich die neueste App?': 'How do I get the latest app?',
   'Die App sucht selbst nach Updates und zeigt oben einen Hinweis. Unter Einstellungen › Version kannst du auch selbst nachsehen.': 'The app checks for updates itself and shows a notice at the top. You can also check under Settings › Version.',
   'Geht das auch auf dem iPhone?': 'Does it work on iPhone?',
-  'Ja, über die kostenlose App ntfy für die Meldungen und die Webseite deines Servers für Chat und Melden. Eine eigene iPhone-App gibt es noch nicht.': 'Yes, with the free ntfy app for notifications and your server\'s website for chat and check-ins. There is no dedicated iPhone app yet.',
+  'Ja, als Web-App: die Adresse deines Servers in Safari öffnen, Teilen › „Zum Home-Bildschirm“, Mom Watch von dort öffnen, anmelden und unter „Handy“ „Mitteilungen einschalten“ tippen (ab iOS 16.4). Dann kommen Erinnerungen, Alarme und Nachrichten als Push, Einchecken, Unterwegs melden und Chat gehen dort auch. Für laute Alarme trotz „Nicht stören“ zusätzlich die kostenlose App ntfy.': 'Yes, as a web app: open your server\'s address in Safari, Share › “Add to Home Screen”, open Mom Watch from there, sign in and tap “Mitteilungen einschalten” under “Handy” (iOS 16.4 or later). Reminders, alarms and messages then arrive as push notifications, and check-ins, trips and chat work there too. For loud alarms despite Do Not Disturb, add the free ntfy app.',
   '🔒 Auf diesem Handy nicht lesbar': '🔒 Not readable on this phone',
   '🔒 Ende-zu-Ende verschlüsselt · alle im Netzwerk lesen mit': '🔒 End-to-end encrypted · everyone in the network can read',
   '🔒 Ende-zu-Ende verschlüsselt': '🔒 End-to-end encrypted',
