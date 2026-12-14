@@ -4,6 +4,10 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.34.1
+- Webseite: neuer Abschnitt **„iPhone“** (`#iphone`, auch im Menü): Mom Watch als Web-App ohne App Store, Anleitung in 4 Schritten (Safari, „Zum Home-Bildschirm“, öffnen und anmelden, Mitteilungen einschalten), was geht und was nicht (laut trotz Lautlos, Standort im Hintergrund → ntfy dazu), Bild der Push-Karte. Deutsch und Englisch, hell und dunkel. Der „Neu“-Hinweis oben nennt jetzt die Web-App fürs iPhone.
+- Nur Webseiten-Upload nötig.
+
 ## 0.34.0
 - Neu: **Mom Watch als Web-App fürs iPhone** (PWA), ohne App Store und ohne Apple-Konto. In Safari die Adresse des Servers öffnen, Teilen › **„Zum Home-Bildschirm“**, Mom Watch vom Home-Bildschirm öffnen, einmal anmelden und unter „Handy“ **„Mitteilungen einschalten“** tippen (ab iOS 16.4). Geht genauso in Chrome, Edge und Firefox am Computer.
   - **Push direkt in die Web-App:** Erinnerungen, Alarme, Check-in und Chat kommen als Mitteilung mit Mom-Watch-Symbol. Tippen öffnet die passende Seite in der Web-App (Tour, Check-in, Chat).

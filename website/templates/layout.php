@@ -58,6 +58,7 @@ $desc = V::t('Mom Watch: kurz Bescheid sagen, wenn du unterwegs bist, und tägli
       <a href="<?= V::home('#neu') ?>"><?= V::e(V::t('Neu')) ?></a>
       <a href="<?= V::home('#funktionen') ?>"><?= V::e(V::t('Funktionen')) ?></a>
       <a href="<?= V::home('#fokus') ?>"><?= V::e(V::t('Fokus Mode')) ?></a>
+      <a href="<?= V::home('#iphone') ?>">iPhone</a>
       <a href="<?= V::home('#sicherheit') ?>"><?= V::e(V::t('Sicherheit')) ?></a>
       <a href="<?= V::home('#app') ?>"><?= V::e(V::t('App')) ?></a>
       <a href="<?= V::home('#so-gehts') ?>"><?= V::e(V::t('So geht\'s')) ?></a>
