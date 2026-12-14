@@ -4,6 +4,10 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.34.2
+- Webseite, Abschnitt „iPhone“: statt des Bildschirmfotos der Web-App jetzt ein **iPhone mit Dynamic Island und Sperrbildschirm**, auf dem Mitteilungen von Mom Watch liegen (Alarm „Anna ist überfällig“, Chat, täglicher Check-in von Mama). Deutsch und Englisch, passt zu hell und dunkel.
+- Nur Webseiten-Upload nötig.
+
 ## 0.34.1
 - Webseite: neuer Abschnitt **„iPhone“** (`#iphone`, auch im Menü): Mom Watch als Web-App ohne App Store, Anleitung in 4 Schritten (Safari, „Zum Home-Bildschirm“, öffnen und anmelden, Mitteilungen einschalten), was geht und was nicht (laut trotz Lautlos, Standort im Hintergrund → ntfy dazu), Bild der Push-Karte. Deutsch und Englisch, hell und dunkel. Der „Neu“-Hinweis oben nennt jetzt die Web-App fürs iPhone.
 - Nur Webseiten-Upload nötig.
