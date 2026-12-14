@@ -482,5 +482,5 @@ body.lb-on{overflow:hidden}
 .ios-can p{margin:6px 0 0;font-size:15px;line-height:1.5;color:var(--ink-2)}
 .ios-note{margin:16px 0 0;font-size:14px;color:var(--ink-2)}
 .ios-shot{display:flex;justify-content:center}
-.ios-shot img{width:min(320px,80vw);height:auto}
+.ios-shot img{display:block;width:min(340px,82vw);height:auto;filter:drop-shadow(0 30px 40px rgba(17,36,29,.28))}
 @media (min-width:900px){.ios-sec{grid-template-columns:1.25fr .75fr;gap:64px}.ios-can{grid-template-columns:1fr 1fr}}

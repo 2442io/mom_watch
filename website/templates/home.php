@@ -197,7 +197,7 @@ $faq = [
     <p class="ios-note"><?= V::e(V::t('Ab iOS 16.4. Die Mitteilungen sind für jedes Gerät einzeln verschlüsselt.')) ?></p>
     <a class="link-arrow dark" href="<?= V::e($d['backend'] . '/anmelden') ?>"><?= V::e(V::t('Jetzt in Safari öffnen')) ?> <?= V::icon('arrow-right', 16) ?></a>
   </div>
-  <div class="ios-shot"><img class="phone-img" data-lb="iphone" src="<?= V::asset('/shot-webapp-push-' . $gl . '.webp') ?>" alt="<?= V::e(V::t('Mitteilungen einschalten')) ?>" width="420" height="909" loading="lazy"></div>
+  <div class="ios-shot"><img class="ios-device" data-lb="iphone" src="<?= V::asset('/shot-iphone-lock-' . $gl . '.webp') ?>" alt="<?= V::e(V::t('Mitteilungen von Mom Watch auf dem Sperrbildschirm eines iPhones')) ?>" width="520" height="954" loading="lazy"></div>
 </section>
 
 <section class="wrap bento-sec" id="funktionen">

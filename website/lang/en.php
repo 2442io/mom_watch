@@ -232,6 +232,7 @@ return [
     'Lauter Alarm trotz Lautlos oder „Nicht stören“ und Standort im Hintergrund. Für laute Alarme zusätzlich die kostenlose App ntfy einrichten.' => 'Loud alarm despite silent mode or Do Not Disturb, and location in the background. For loud alarms, also set up the free ntfy app.',
     'Ab iOS 16.4. Die Mitteilungen sind für jedes Gerät einzeln verschlüsselt.' => 'iOS 16.4 or later. Notifications are encrypted for each device individually.',
     'Jetzt in Safari öffnen' => 'Open in Safari now',
+    'Mitteilungen von Mom Watch auf dem Sperrbildschirm eines iPhones' => 'Mom Watch notifications on an iPhone lock screen',
     'Weg nachgehen' => 'Walk the route',
     'Im Verlauf zeigt die Karte den ganzen Weg einer Tour, 90 Tage lang. Mit dem eigenen Standort geht man ihn direkt in der App nach, oder schickt ihn an Google Maps oder als GPX-Datei an Komoot.' => 'In the history, the map shows the whole route of a trip for 90 days. With your own location you can walk it right in the app, or send it to Google Maps or as a GPX file to Komoot.',
     'Wo ist jemand gerade, und welchen Weg ist er gegangen? Die Karte zeigt es direkt in der App, mit OpenStreetMap statt Google. Nur während der Tour, verschlüsselt.' => 'Where is someone right now, and which way did they go? The map shows it right in the app, with OpenStreetMap instead of Google. Only during the trip, encrypted.',
