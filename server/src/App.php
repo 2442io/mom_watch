@@ -252,12 +252,14 @@ final class App
             require MW_ROOT . '/public/sso.php';
             return true;
         }
-        if (!preg_match('#^/(assets/(leaflet/(images/)?)?[a-z0-9_-][a-z0-9._-]*|manifest\.webmanifest|mom-watch\.apk)$#', $path) || str_contains($path, '..')) return false;
+        if (!preg_match('#^/(assets/(leaflet/(images/)?)?[a-z0-9_-][a-z0-9._-]*|manifest\.webmanifest|sw\.js|mom-watch\.apk)$#', $path) || str_contains($path, '..')) return false;
         $file = $path === '/mom-watch.apk' ? (string) self::apkFile() : MW_ROOT . '/public' . $path;
         if (!is_file($file)) return false;
         $types = ['css' => 'text/css; charset=utf-8', 'js' => 'application/javascript; charset=utf-8', 'js' => 'application/javascript', 'svg' => 'image/svg+xml', 'png' => 'image/png',
             'webmanifest' => 'application/manifest+json', 'apk' => 'application/vnd.android.package-archive'];
         if ($path === '/mom-watch.apk') { self::sendLarge($file, $types['apk']); return true; }
+        // Service Worker der Web-App: immer frisch holen, sonst hängt ein iPhone tagelang an einer alten Fassung
+        if ($path === '/sw.js') header('Cache-Control: no-cache');
         header('Content-Type: ' . ($types[pathinfo($file, PATHINFO_EXTENSION)] ?? 'application/octet-stream'));
         header('Content-Length: ' . filesize($file));
         readfile($file);

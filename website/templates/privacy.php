@@ -12,7 +12,7 @@
   <h2><?= V::e(V::t('Anmeldung')) ?></h2>
   <p><?= V::e(V::t('Die Anmeldung läuft über ein eigenes Single-Sign-on. Dafür wird ein Anmelde-Cookie gesetzt. Es gibt keine Werbe- oder Analyse-Cookies und kein Tracking.')) ?></p>
   <h2><?= V::e(V::t('Benachrichtigungen')) ?></h2>
-  <p><?= V::e(V::t('Android-Handys bekommen Meldungen über Firebase Cloud Messaging von Google. iPhones bekommen sie über die App ntfy. Beide Dienste sehen dabei den Text der Meldung, zum Beispiel „Anna ist überfällig“.')) ?></p>
+  <p><?= V::e(V::t('Android-Handys bekommen Meldungen über Firebase Cloud Messaging von Google. iPhones bekommen sie über die App ntfy. Beide Dienste sehen dabei den Text der Meldung, zum Beispiel „Anna ist überfällig“. Die Web-App (z. B. am iPhone vom Home-Bildschirm) bekommt Meldungen über den Push-Dienst des Browsers (Apple, Google oder Mozilla). Diese Meldungen sind für das einzelne Gerät verschlüsselt, der Push-Dienst sieht den Text nicht.')) ?></p>
   <h2><?= V::e(V::t('Löschen')) ?></h2>
   <p><?= V::e(V::t('Wenn du ein Netzwerk verlässt oder entfernt wirst, sehen die anderen deine neuen Meldungen nicht mehr. Für eine vollständige Löschung deiner Daten wende dich an den Betreiber')) ?><?php if ($s['contact'] !== ''): ?>: <a href="mailto:<?= V::e($s['contact']) ?>"><?= V::e($s['contact']) ?></a><?php endif; ?>.</p>
   <?php $extra = V::lang() === 'en' && trim($s['privacy_en']) !== '' ? $s['privacy_en'] : $s['privacy']; if ($extra !== ''): ?><h2><?= V::e(V::t('Weitere Angaben')) ?></h2><?= V::paras($extra) ?><?php endif; ?>

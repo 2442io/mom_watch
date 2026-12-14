@@ -66,7 +66,7 @@ const helpFaq = <(String, String)>[
   ('Das Update lädt nicht fertig – was tun?',
       'Die App versucht einen abgebrochenen Download dreimal selbst. Klappt es nicht, tippe „Im Browser laden“ oder öffne die Webseite im Browser des Handys und lade die App dort. Der Browser setzt abgebrochene Downloads fort. Deine Daten bleiben beim Installieren erhalten.'),
   ('Geht das auch auf dem iPhone?',
-      'Ja, über die kostenlose App ntfy für die Meldungen und die Webseite deines Servers für Chat und Melden. Eine eigene iPhone-App gibt es noch nicht.'),
+      'Ja, als Web-App: die Adresse deines Servers in Safari öffnen, Teilen › „Zum Home-Bildschirm“, Mom Watch von dort öffnen, anmelden und unter „Handy“ „Mitteilungen einschalten“ tippen (ab iOS 16.4). Dann kommen Erinnerungen, Alarme und Nachrichten als Push, Einchecken, Unterwegs melden und Chat gehen dort auch. Für laute Alarme trotz „Nicht stören“ zusätzlich die kostenlose App ntfy.'),
 ];
 
 /// Fragezeichen oben rechts auf jeder Seite: öffnet die Hilfe.

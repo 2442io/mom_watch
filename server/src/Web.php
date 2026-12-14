@@ -45,6 +45,11 @@ final class Web
             View::json(E2e::keysFor(E2e::networkMembers($me, $ids)));
             return;
         }
+        // Web-App (PWA): Push für diesen Browser ein- und ausschalten, Test schicken (assets/pwa.js)
+        if ($method === 'POST' && preg_match('#^/push/(abo|aus|test)$#', $path, $m)) {
+            self::push($m[1], $me);
+            return;
+        }
         // Neu über das SSO, aber noch in keinem Netzwerk: offene Einladungen oder Hinweis (und das eigene Handy)
         $nets = Networks::of($me['id']);
         $pending = Networks::pendingFor($me);
@@ -210,6 +215,38 @@ final class Web
         self::notFound($me);
     }
 
+    private static function push(string $what, array $me): void
+    {
+        if ($what === 'abo') {
+            $err = WebPush::subscribe($me, (string) ($_POST['endpoint'] ?? ''), (string) ($_POST['p256dh'] ?? ''), (string) ($_POST['auth'] ?? ''),
+                self::deviceLabel((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), !empty($_POST['standalone'])));
+            View::json($err === null ? ['ok' => true] : ['error' => $err], $err === null ? 200 : 400);
+            return;
+        }
+        if ($what === 'aus') {
+            WebPush::unsubscribe($me, (string) ($_POST['endpoint'] ?? ''));
+            View::json(['ok' => true]);
+            return;
+        }
+        $ok = WebPush::sendTo($me, ['type' => 'test', 'title' => '🔔 Test von Mom Watch', 'body' => 'Wenn du das liest, kommen die Meldungen auf diesem Gerät an.', 'url' => 'handy', 'tag' => 'test']);
+        if ($ok) Kv::set('notify_ok_' . $me['id'], (string) time());
+        View::json($ok ? ['ok' => true] : ['error' => 'Der Push-Dienst hat die Meldung nicht angenommen.'], $ok ? 200 : 502);
+    }
+
+    /** „iPhone (Web-App)“, „Chrome auf Android“ … – damit man die Geräte in der Liste auseinanderhält. */
+    public static function deviceLabel(string $ua, bool $standalone): string
+    {
+        $dev = match (true) {
+            str_contains($ua, 'iPhone') => 'iPhone', str_contains($ua, 'iPad') => 'iPad', str_contains($ua, 'Android') => 'Android',
+            str_contains($ua, 'Macintosh') => 'Mac', str_contains($ua, 'Windows') => 'Windows', default => 'Computer',
+        };
+        $br = match (true) {
+            str_contains($ua, 'Edg/') => 'Edge', str_contains($ua, 'Firefox/') => 'Firefox', str_contains($ua, 'Chrome/') => 'Chrome',
+            str_contains($ua, 'Safari/') || str_contains($ua, 'AppleWebKit') => 'Safari', default => 'Browser',
+        };
+        return $standalone ? "$dev (Web-App)" : "$br auf $dev";
+    }
+
     private static function notFound(array $me): void
     {
         View::page('message', ['title' => 'Nicht gefunden', 'text' => 'Diese Seite gibt es nicht (mehr).', 'me' => $me, 'link' => Config::appUrl() . '/'], 404);
@@ -305,7 +342,7 @@ final class Web
 
     private static function withDevices(array $members): array
     {
-        foreach ($members as &$m) $m['devices'] = Db::all('SELECT * FROM {devices} WHERE member_id = ? ORDER BY created_at', [$m['id']]);
+        foreach ($members as &$m) { $m['devices'] = Db::all('SELECT * FROM {devices} WHERE member_id = ? ORDER BY created_at', [$m['id']]); $m['webpush'] = WebPush::has($m['id']); }
         return $members;
     }
 
@@ -321,6 +358,7 @@ final class Web
             case '/handy':
                 View::page('phone', $common + ['tab' => 'phone', 'title' => 'Mein Handy',
                     'devices' => Db::all('SELECT * FROM {devices} WHERE member_id = ? ORDER BY created_at', [$me['id']]),
+                    'webpush' => WebPush::of($me['id']),
                     'notifyOk' => Kv::get('notify_ok_' . $me['id']) !== null,
                     'testSent' => isset($_GET['test']),
                     'pairCode' => isset($_GET['pair'], $_GET['self']) ? (string) $_GET['pair'] : null]);
@@ -341,7 +379,7 @@ final class Web
      */
     public static function journey(array $me): array
     {
-        $myPush = (int) Db::value('SELECT COUNT(*) FROM {devices} WHERE member_id = ? AND fcm_token IS NOT NULL', [$me['id']]) > 0;
+        $myPush = (int) Db::value('SELECT COUNT(*) FROM {devices} WHERE member_id = ? AND fcm_token IS NOT NULL', [$me['id']]) > 0 || WebPush::has($me['id']);
         $notifyOk = $myPush || Kv::get('notify_ok_' . $me['id']) !== null;
         $managed = array_values(array_filter(Networks::of($me['id']), static fn($n) => in_array($n['role'], ['founder', 'moderator'], true)));
         $first = $managed[0]['id'] ?? null;
@@ -416,6 +454,9 @@ final class Web
                 $owner = Db::value('SELECT member_id FROM {devices} WHERE id = ?', [$id]);
                 if ($owner !== null && ($me['is_admin'] || $owner === $me['id'])) Db::run('DELETE FROM {devices} WHERE id = ?', [$id]);
                 return 'Handy entkoppelt.';
+            case 'unpair_web':
+                WebPush::unsubscribe($me, (string) ($_POST['id'] ?? ''));
+                return 'Gerät entfernt. Es bekommt keine Meldungen mehr.';
             case 'fcm':
                 if (!$me['is_admin']) return null;
                 $err = Fcm::saveAccount((string) ($_POST['json'] ?? ''));

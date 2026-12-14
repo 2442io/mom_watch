@@ -4,6 +4,16 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.34.0
+- Neu: **Mom Watch als Web-App fürs iPhone** (PWA), ohne App Store und ohne Apple-Konto. In Safari die Adresse des Servers öffnen, Teilen › **„Zum Home-Bildschirm“**, Mom Watch vom Home-Bildschirm öffnen, einmal anmelden und unter „Handy“ **„Mitteilungen einschalten“** tippen (ab iOS 16.4). Geht genauso in Chrome, Edge und Firefox am Computer.
+  - **Push direkt in die Web-App:** Erinnerungen, Alarme, Check-in und Chat kommen als Mitteilung mit Mom-Watch-Symbol. Tippen öffnet die passende Seite in der Web-App (Tour, Check-in, Chat).
+  - Normale Meldungen gehen nur über die Web-App. **Alarme** (überfällig, Notruf, roter oder verpasster Check-in, „Nochmal erinnern“) gehen zusätzlich über ntfy, wer es eingerichtet hat, denn nur ntfy darf am iPhone durch „Nicht stören“ klingeln. Klappt der Web-Push nicht, übernimmt ntfy wie bisher.
+  - **Nichts einzurichten:** Der Server erzeugt seine VAPID-Schlüssel selbst und speichert sie verschlüsselt. Die Mitteilungen sind für jedes Gerät einzeln verschlüsselt (RFC 8291), Apple, Google und Mozilla sehen den Text nicht.
+  - Übersicht: Hinweis „Mom Watch aufs iPhone holen“ bzw. „Mitteilungen einschalten“, nur am iPhone und solange Push fehlt. „Handy“: neue Karte mit dem Stand auf diesem Gerät (Einschalten, Test, Ausschalten), Anleitung für iPhone mit Web-App zuerst und ntfy als Zusatz für laute Alarme, Web-App-Geräte in „Verbundene Geräte“ (entfernbar). Unter Netzwerke steht bei der Person „Web-App“.
+  - Was die Web-App am iPhone nicht kann: lauter Alarm trotz Lautlos/„Nicht stören“ und Standort im Hintergrund während einer Tour.
+- Hilfe (Web und App): neue bzw. angepasste Fragen zum iPhone, die Suche findet sie auch mit „Safari“, „Web-App“, „PWA“ und „Home-Bildschirm“. Webseite: „Das ist neu“ zeigt „Web-App fürs iPhone“, iPhone-Texte und Datenschutz angepasst.
+- Server-Upload (Datenbankänderung `017_webpush`, läuft von selbst), Webseiten-Upload und neue App (nur Hilfetext) nötig.
+
 ## 0.33.2
 - Hilfe: der Link **„Nicht das Richtige? Frage an die Verwalter senden“** unter den Suchtreffern ist weg, ebenso „Nichts gefunden? Frage an die Verwalter senden“ unter der Liste der häufigen Fragen (App und Web). Eine Frage an die Verwalter gibt es nur noch, wenn die Suche gar nichts findet.
 - Server-Upload und neue App nötig, keine Datenbankänderung.

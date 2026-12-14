@@ -4,7 +4,8 @@ declare(strict_types=1);
 namespace MomWatch;
 
 /**
- * Benachrichtigungen: Android-App über Firebase Cloud Messaging, iPhones über ntfy (https://ntfy.sh, kostenlos).
+ * Benachrichtigungen: Android-App über Firebase Cloud Messaging, Web-App (PWA, z. B. iPhone vom Home-Bildschirm) über
+ * Web-Push, und ntfy (https://ntfy.sh, kostenlos) als Rückfall und bei Alarmen zusätzlich.
  * Jedes Kind hat ein eigenes, zufälliges ntfy-Thema.
  * Die Knöpfe „Gesehen“ und „Ich kümmere mich“ sind signierte Links, die ohne Anmeldung funktionieren.
  */
@@ -38,7 +39,36 @@ final class Notify
             self::log($member, $checkin, $msg['type'], $r['ok'], 'fcm: ' . $r['detail']);
         }
         if ($sent || $msg['type'] === 'stop' || $msg['type'] === 'daily_stop' || $member['role'] === 'mama') return $sent;
-        return self::ntfy($member, $msg, $checkin);
+        // Web-App (PWA): bei normalen Meldungen reicht das, bei Alarmen zur Sicherheit zusätzlich ntfy
+        $web = WebPush::has($member['id']) && WebPush::sendTo($member, self::webNote($msg, $checkin) + ['type' => $msg['type'], 'checkin' => $checkin]);
+        if ($web && !self::critical($msg)) return true;
+        return self::ntfy($member, $msg, $checkin) || $web;
+    }
+
+    /** Alarm-artige Meldungen gehen über alle Wege, die jemand eingerichtet hat. */
+    public static function critical(array $msg): bool
+    {
+        return !empty($msg['alarm']) || (int) ($msg['priority'] ?? 3) >= 5
+            || in_array($msg['type'], ['escalated', 'sos', 'daily_alarm', 'daily_missed', 'nudge'], true);
+    }
+
+    /**
+     * Inhalt für Web-Push: Titel, Text und wohin ein Tippen führt (relativ zur Web-App, damit es in der installierten
+     * App aufgeht und nicht im Browser).
+     */
+    public static function webNote(array $msg, ?array $checkin): array
+    {
+        $type = $msg['type'];
+        $url = str_starts_with($type, 'daily_') ? 'taeglich'
+            : (!empty($msg['chat']) ? 'nachrichten/' . $msg['chat'] : ($checkin ? 'm/' . $checkin['id'] : ''));
+        $tag = !empty($msg['chat']) ? 'chat-' . $msg['chat'] : ($checkin ? 'trip-' . $checkin['id'] : (!empty($msg['slot']) ? 'daily-' . $msg['slot'] : $type));
+        return ['title' => (string) $msg['title'], 'body' => (string) $msg['body'], 'url' => $url,
+            'tag' => substr((string) preg_replace('/[^A-Za-z0-9_-]/', '', $tag), 0, 32), 'alarm' => self::critical($msg)];
+    }
+
+    public static function logPublic(array $member, ?array $checkin, string $type, bool $ok, string $detail): void
+    {
+        self::log($member, $checkin, $type, $ok, $detail);
     }
 
     private static function log(array $member, ?array $checkin, string $type, bool $ok, string $detail): void

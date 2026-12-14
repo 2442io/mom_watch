@@ -241,7 +241,7 @@ const faqStopwords = {
 /// Synonyme: gleiche Liste wie server/src/faq_synonyms.json (Test prüft das).
 const faqSynonyms = <List<String>>[
   ['handy', 'telefon', 'smartphone', 'mobiltelefon', 'phone', 'mobile', 'geraet', 'device', 'samsung', 'android'],
-  ['iphone', 'ios', 'apple', 'ntfy'],
+  ['iphone', 'ios', 'apple', 'ntfy', 'safari', 'webapp', 'pwa', 'homebildschirm', 'homescreen'],
   ['lautlos', 'stumm', 'leise', 'silent', 'mute', 'vibration', 'vibriert', 'klingelt', 'ton', 'laut', 'sound', 'loud', 'wecker'],
   ['alarm', 'notruf', 'notfall', 'sos', 'emergency', 'hilfe', 'help', 'rot', 'red'],
   ['standort', 'gps', 'ort', 'position', 'location', 'karte', 'map', 'route'],

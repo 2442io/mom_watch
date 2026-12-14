@@ -9,6 +9,24 @@ $calm = array_values(array_filter($others, static fn($c) => !in_array($c['status
 
 <?php if (!empty($pending)) require __DIR__ . '/_invites.php'; ?>
 
+<?php // iPhone: Mom Watch als Web-App mit Push (assets/pwa.js zeigt den passenden Teil oder nichts) ?>
+<section class="card pwa-hint" data-pwa-hint hidden>
+  <div class="hero">
+    <div class="badge-ic"><?= V::icon('bell', 26) ?></div>
+    <div class="grow">
+      <h2 data-when="install">Mom Watch aufs iPhone holen</h2>
+      <h2 data-when="off">Mitteilungen einschalten</h2>
+      <h2 data-when="denied">Mitteilungen sind blockiert</h2>
+      <p class="muted small" data-when="install">Teilen <?= V::icon('ios-share', 14) ?> › „Zum Home-Bildschirm“. Dann bekommst du Alarme und Nachrichten als Push.</p>
+      <p class="muted small" data-when="off">Damit dich Alarme, Erinnerungen und Nachrichten erreichen, auch wenn Mom Watch zu ist.</p>
+      <p class="muted small" data-when="denied">Einstellungen › Mitteilungen › Mom Watch erlauben.</p>
+    </div>
+  </div>
+  <div class="btn-row" data-when="off" style="grid-template-columns:1fr"><button class="btn block" type="button" data-pwa-do="on"><?= V::icon('bell', 18) ?> Einschalten</button></div>
+  <p data-when="install denied" style="margin:10px 0 0"><a class="btn quiet sm" href="<?= V::url('/handy#webapp') ?>">So geht's</a></p>
+  <p class="small pwa-msg" data-pwa-msg hidden></p>
+</section>
+
 <?php foreach ($alarm as $c): ?><?php require __DIR__ . '/_trip.php'; ?><?php endforeach; ?>
 
 <?php // Was als Nächstes etwas braucht, steht oben: fälliger Check-in vor der eigenen Tour, sonst die Tour zuerst

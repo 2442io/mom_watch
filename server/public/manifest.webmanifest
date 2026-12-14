@@ -1,14 +1,19 @@
 {
+  "id": "./",
   "name": "Mom Watch",
   "short_name": "Mom Watch",
-  "start_url": "./",
+  "description": "Familien-Check-in: unterwegs melden, täglicher Check-in, Chat und Alarm.",
+  "start_url": "./anmelden",
+  "scope": "./",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#f6f4ef",
   "theme_color": "#1e6b52",
   "lang": "de",
   "icons": [
     {"src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png"},
     {"src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
     {"src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml"}
   ]
 }
