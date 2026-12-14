@@ -4,6 +4,13 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.34.3
+- Web-App in **Chrome, Edge und Firefox** (Computer und Android): Die Karte „Mitteilungen auf diesem Gerät“ unter „Handy“ erscheint jetzt in jedem Browser, der Push kann. Bisher kam sie nur am iPhone oder in der schon installierten Web-App.
+- Neu in Chrome und Edge: Knopf **„Als App installieren“** auf dieser Karte, sobald der Browser die Installation anbietet. Bisher ging das nur über das kleine Symbol in der Adresszeile bzw. das Menü.
+- Hinweis bei blockierten Mitteilungen auch für Chrome/Edge (Symbol links neben der Adresse › Benachrichtigungen › Zulassen).
+- `sw.js` und andere Skripte werden mit `charset=utf-8` ausgeliefert.
+- Nur Server-Upload nötig, keine Datenbankänderung.
+
 ## 0.34.2
 - Webseite, Abschnitt „iPhone“: statt des Bildschirmfotos der Web-App jetzt ein **iPhone mit Dynamic Island und Sperrbildschirm**, auf dem Mitteilungen von Mom Watch liegen (Alarm „Anna ist überfällig“, Chat, täglicher Check-in von Mama). Deutsch und Englisch, passt zu hell und dunkel.
 - Nur Webseiten-Upload nötig.

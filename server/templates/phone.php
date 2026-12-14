@@ -53,7 +53,7 @@ $android = $hasApp || $devices || (!$notifyOk && !$hasWeb && !$iphone);
       <p class="muted small" data-when="install">Am iPhone kommen Meldungen nur in der installierten Web-App an: Teilen <?= V::icon('ios-share', 14) ?> › „Zum Home-Bildschirm“, dann Mom Watch von dort öffnen.</p>
       <p class="muted small" data-when="off">Ein Tipp, dann fragt das Handy einmal nach Erlaubnis.</p>
       <p class="muted small" data-when="on">Meldungen, Erinnerungen und Alarme kommen hier an, auch wenn Mom Watch zu ist.</p>
-      <p class="muted small" data-when="denied">Einstellungen › Mitteilungen › Mom Watch › „Mitteilungen erlauben“ einschalten, dann hier neu laden.</p>
+      <p class="muted small" data-when="denied">iPhone: Einstellungen › Mitteilungen › Mom Watch › „Mitteilungen erlauben“. Chrome/Edge: auf das Symbol links neben der Adresse tippen › Benachrichtigungen › Zulassen. Dann hier neu laden.</p>
       <p class="muted small" data-when="unsupported">Am iPhone ab iOS 16.4 in Safari, sonst Chrome, Edge oder Firefox verwenden.</p>
     </div>
   </div>
@@ -62,6 +62,7 @@ $android = $hasApp || $devices || (!$notifyOk && !$hasWeb && !$iphone);
     <button class="btn quiet block" type="button" data-pwa-do="test"><?= V::icon('send', 18) ?> Test</button>
     <button class="btn quiet block" type="button" data-pwa-do="off">Ausschalten</button>
   </div>
+  <div class="btn-row" data-pwa-install hidden style="grid-template-columns:1fr"><button class="btn quiet block" type="button"><?= V::icon('download', 18) ?> Als App installieren</button></div>
   <p class="small pwa-msg" data-pwa-msg hidden></p>
 </section>
 

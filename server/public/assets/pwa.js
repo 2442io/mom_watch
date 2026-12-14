@@ -53,8 +53,8 @@
   }
   function show(st) {
     document.querySelectorAll('[data-pwa]').forEach(function (card) {
-      // Am Computer und Android-Handy (dort gibt es die Mom-Watch-App) nur zeigen, wenn Push hier schon an ist
-      card.hidden = !(ios || standalone || st === 'on' || card.hasAttribute('data-pwa-always'));
+      // Überall zeigen, wo Web-Push geht (iPhone, Chrome, Edge, Firefox) – nur nicht in Browsern ohne Push
+      card.hidden = st === 'unsupported' && !ios;
       card.dataset.state = st;
       card.querySelectorAll('[data-when]').forEach(function (el) { el.hidden = el.dataset.when.split(' ').indexOf(st) < 0; });
     });
@@ -122,6 +122,21 @@
     ev.preventDefault();
     var what = b.dataset.pwaDo;
     if (what === 'on') enable(b); else if (what === 'off') disable(b); else if (what === 'test') test(b);
+  });
+
+  // Chrome/Edge: eigener Knopf „Als App installieren“ (statt nur des kleinen Symbols in der Adresszeile)
+  var installEvt = null;
+  function showInstall() {
+    document.querySelectorAll('[data-pwa-install]').forEach(function (el) { el.hidden = !installEvt || standalone; });
+  }
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvt = e; showInstall(); });
+  window.addEventListener('appinstalled', function () { installEvt = null; showInstall(); });
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('[data-pwa-install] button');
+    if (!b || !installEvt) return;
+    ev.preventDefault();
+    installEvt.prompt();
+    installEvt.userChoice.then(function () { installEvt = null; showInstall(); });
   });
 
   if (!supported) { refresh(); return; }
