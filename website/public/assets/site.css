@@ -466,3 +466,21 @@ body.lb-on{overflow:hidden}
 .float{pointer-events:none}
 @media (max-width:560px){.f2{display:none}.f3{top:auto;bottom:22%}}
 .ways .link-arrow{margin-right:18px}
+/* iPhone: Web-App vom Home-Bildschirm (ab 0.34) */
+.ios-sec{padding-top:72px;padding-bottom:40px;display:grid;gap:40px;align-items:center}
+.ios-steps{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:12px;counter-reset:s}
+.ios-steps li{display:flex;gap:16px;align-items:flex-start;padding:18px 20px;background:var(--surface);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow-sm)}
+.ios-steps .n{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--brand-soft);color:var(--brand);font-family:var(--serif);font-weight:600;font-size:19px}
+.ios-steps b{display:block;font-size:17px;margin-top:6px}
+.ios-steps p{margin:4px 0 0;color:var(--ink-2);font-size:15px;line-height:1.5}
+.ios-can{display:grid;gap:12px;margin-top:18px}
+.ios-can > div{padding:16px 20px;border-radius:18px;background:var(--brand-soft)}
+.ios-can > div + div{background:var(--warn-soft,#fff3e0)}
+.ios-can b{display:inline-flex;align-items:center;gap:8px;font-size:15px}
+.ios-can b svg{color:var(--brand)}
+.ios-can > div + div b svg{color:var(--warn,#b86500)}
+.ios-can p{margin:6px 0 0;font-size:15px;line-height:1.5;color:var(--ink-2)}
+.ios-note{margin:16px 0 0;font-size:14px;color:var(--ink-2)}
+.ios-shot{display:flex;justify-content:center}
+.ios-shot img{width:min(320px,80vw);height:auto}
+@media (min-width:900px){.ios-sec{grid-template-columns:1.25fr .75fr;gap:64px}.ios-can{grid-template-columns:1fr 1fr}}

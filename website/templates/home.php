@@ -19,7 +19,7 @@ $faq = [
   <div class="topo" aria-hidden="true"></div>
   <div class="wrap hero-in">
     <div class="hero-copy">
-      <a class="news-pill" href="#neu"><b><?= V::e(V::t('Neu')) ?></b> <?= V::e(V::t('Karte mit Route, lauter Alarm trotz Lautlos')) ?> <?= V::icon('arrow-right', 16) ?></a>
+      <a class="news-pill" href="#neu"><b><?= V::e(V::t('Neu')) ?></b> <?= V::e(V::t('Web-App fürs iPhone, Weg nachgehen')) ?> <?= V::icon('arrow-right', 16) ?></a>
       <p class="kicker"><?= V::icon('heart', 16) ?> <?= V::e(V::setting($s, 'badge')) ?></p>
       <h1><?= V::e(V::setting($s, 'title1')) ?> <em><?= V::e(V::setting($s, 'title2')) ?></em></h1>
       <p class="lead"><?= V::e(V::setting($s, 'lead')) ?></p>
@@ -175,6 +175,29 @@ $faq = [
     <li><span class="ti"><?= V::icon('apple', 22) ?></span><b>iPhone</b><p><?= V::e(V::t('Mom Watch als Web-App vom Home-Bildschirm, mit Push. Für laute Alarme zusätzlich die kostenlose App ntfy.')) ?></p></li>
     <li><span class="ti"><?= V::icon('globe', 22) ?></span><b><?= V::e(V::t('Im Browser')) ?></b><p><?= V::e(V::t('Unterwegs melden, „Gesehen“ tippen, Check-in, Chat, Netzwerke und die Karte einer Tour. Auf jedem Computer.')) ?></p><a class="link-arrow dark" href="<?= V::e($d['backend'] . '/anmelden') ?>"><?= V::e(V::t('Im Browser anmelden')) ?> <?= V::icon('arrow-right', 16) ?></a><a class="link-arrow dark" href="<?= V::e($d['backend'] . '/einfach') ?>"><?= V::e(V::t('Große, einfache Ansicht')) ?> <?= V::icon('arrow-right', 16) ?></a></li>
   </ul>
+</section>
+
+<section class="wrap ios-sec" id="iphone">
+  <div class="ios-copy">
+    <div class="sec-head">
+      <p class="eyebrow"><?= V::e(V::t('iPhone')) ?></p>
+      <h2><?= V::e(V::t('Mom Watch aufs iPhone, ohne App Store.')) ?></h2>
+      <p class="sec-lead"><?= V::e(V::t('Auf dem iPhone kommt Mom Watch als Web-App auf den Home-Bildschirm. Sie startet wie eine App und bekommt Mitteilungen, auch wenn sie zu ist.')) ?></p>
+    </div>
+    <ol class="ios-steps">
+      <li><span class="n">1</span><div><b><?= V::e(V::t('In Safari öffnen')) ?></b><p><?= V::e(V::t('Die Adresse deines Mom-Watch-Servers in Safari aufrufen.')) ?></p></div></li>
+      <li><span class="n">2</span><div><b><?= V::e(V::t('Zum Home-Bildschirm')) ?></b><p><?= V::e(V::t('Unten auf Teilen tippen, dann „Zum Home-Bildschirm“ und „Hinzufügen“.')) ?></p></div></li>
+      <li><span class="n">3</span><div><b><?= V::e(V::t('Öffnen und anmelden')) ?></b><p><?= V::e(V::t('Mom Watch vom Home-Bildschirm starten und einmal anmelden.')) ?></p></div></li>
+      <li><span class="n">4</span><div><b><?= V::e(V::t('Mitteilungen einschalten')) ?></b><p><?= V::e(V::t('Unter „Handy“ antippen und erlauben. Gleich danach kommt eine Test-Meldung.')) ?></p></div></li>
+    </ol>
+    <div class="ios-can">
+      <div><b><?= V::icon('check-circle', 18) ?> <?= V::e(V::t('Geht')) ?></b><p><?= V::e(V::t('Push für Erinnerungen, Alarme und Chat, Einchecken, unterwegs melden, „Gesehen“ tippen, Chat und die Karte einer Tour.')) ?></p></div>
+      <div><b><?= V::icon('alert', 18) ?> <?= V::e(V::t('Geht nicht')) ?></b><p><?= V::e(V::t('Lauter Alarm trotz Lautlos oder „Nicht stören“ und Standort im Hintergrund. Für laute Alarme zusätzlich die kostenlose App ntfy einrichten.')) ?></p></div>
+    </div>
+    <p class="ios-note"><?= V::e(V::t('Ab iOS 16.4. Die Mitteilungen sind für jedes Gerät einzeln verschlüsselt.')) ?></p>
+    <a class="link-arrow dark" href="<?= V::e($d['backend'] . '/anmelden') ?>"><?= V::e(V::t('Jetzt in Safari öffnen')) ?> <?= V::icon('arrow-right', 16) ?></a>
+  </div>
+  <div class="ios-shot"><img class="phone-img" data-lb="iphone" src="<?= V::asset('/shot-webapp-push-' . $gl . '.webp') ?>" alt="<?= V::e(V::t('Mitteilungen einschalten')) ?>" width="420" height="909" loading="lazy"></div>
 </section>
 
 <section class="wrap bento-sec" id="funktionen">
