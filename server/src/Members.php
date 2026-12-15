@@ -14,6 +14,7 @@ final class Members
             'name' => mb_substr(trim((string) $data['name']), 0, 80) ?: '?',
             'role' => ($data['role'] ?? 'kind') === 'mama' ? 'mama' : 'kind',
             'is_admin' => (int) ($data['is_admin'] ?? 0),
+            'admin_by' => (int) ($data['is_admin'] ?? 0) ? (string) ($data['admin_by'] ?? 'manual') : '',
             'phone' => self::cleanPhone((string) ($data['phone'] ?? '')),
             'ntfy_topic' => 'mw-' . self::random(24),
             'created_at' => time(),
@@ -54,7 +55,32 @@ final class Members
     /** Hat die Verwaltung über die SSO-Rolle „admin“ (dann nur im SSO zu entziehen). */
     public static function adminViaSso(string $id): bool
     {
-        return Kv::get('sso_admin_' . $id) !== null;
+        return (string) Db::value('SELECT admin_by FROM {members} WHERE id = ? AND is_admin = 1', [$id]) === 'sso';
+    }
+
+    /**
+     * Beim Anmelden über das SSO abgleichen: Rolle „admin“ im SSO → Verwalter. Ohne die Rolle bleibt nur, wer die erste Person
+     * war oder in System › Verwalter ernannt wurde. Der letzte Verwalter bleibt immer.
+     */
+    public static function syncSsoAdmin(array $m, bool $ssoAdmin): array
+    {
+        if ($m['role'] !== 'kind') return $m;
+        $by = (string) ($m['admin_by'] ?? '');
+        if ($ssoAdmin) {
+            if (!(int) $m['is_admin'] || $by === '') {
+                $by = in_array($by, ['setup', 'manual'], true) ? $by : 'sso';
+                Db::update('members', ['is_admin' => 1, 'admin_by' => $by], 'id = ?', [$m['id']]);
+                $m['is_admin'] = 1;
+                $m['admin_by'] = $by;
+            }
+            return $m;
+        }
+        if ((int) $m['is_admin'] && !in_array($by, ['setup', 'manual'], true) && count(self::admins()) > 1) {
+            Db::update('members', ['is_admin' => 0, 'admin_by' => ''], 'id = ?', [$m['id']]);
+            $m['is_admin'] = 0;
+            $m['admin_by'] = '';
+        }
+        return $m;
     }
 
     /** Für System › Verwalter: alle Personen mit Konto, Verwalter zuerst. */
@@ -72,13 +98,13 @@ final class Members
         $m = self::get($id);
         if (!$m || $m['role'] !== 'kind') return 'Diese Person gibt es nicht (oder sie hat kein eigenes Konto).';
         if ($on) {
-            Db::update('members', ['is_admin' => 1], 'id = ?', [$id]);
+            Db::update('members', ['is_admin' => 1, 'admin_by' => 'manual'], 'id = ?', [$id]);
             return null;
         }
         if (!(int) $m['is_admin']) return null;
         if (self::adminViaSso($id)) return $m['name'] . ' ist im SSO als „admin“ eingetragen. Bitte dort die Rolle entfernen.';
         if (count(self::admins()) <= 1) return 'Es muss mindestens ein Verwalter bleiben.';
-        Db::update('members', ['is_admin' => 0], 'id = ?', [$id]);
+        Db::update('members', ['is_admin' => 0, 'admin_by' => ''], 'id = ?', [$id]);
         return null;
     }
 
