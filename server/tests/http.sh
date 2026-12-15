@@ -225,6 +225,17 @@ h=$(curl -s $B/handy)
 t "Web-App: Push-Karte und VAPID-Schlüssel" '[[ "$h" == *"data-pwa"* && "$h" == *"mw-push"* && "$h" == *"pwa.js"* ]]'
 t "Web-App: fremde Push-Adresse abgelehnt" '[[ $(curl -s -o /dev/null -w "%{http_code}" -X POST -d "csrf=$csrf&endpoint=https://evil.example/x&p256dh=a&auth=b" $B/push/abo) == 400 ]]'
 t "Web-App: ohne CSRF abgelehnt" '[[ $(curl -s -o /dev/null -w "%{http_code}" -X POST -d "endpoint=x" $B/push/abo) == 400 ]]'
+# System-Bereich nur für Verwalter: Christoph vorübergehend ohne Rechte
+setadm() { MW_DATA_DIR=$TMP MW_ENV_FILE=$TMP/.env php -r 'require "src/bootstrap.php"; MomWatch\Db::run("UPDATE {members} SET is_admin = ? WHERE sub = ?", [(int) $argv[1], "sub-chris"]);' "$1"; }
+setadm 0
+t "Kein Verwalter: kein Reiter „System“" '[[ "$(curl -s $B/handy)" != *"/system\""* ]]'
+t "Kein Verwalter: /system gibt es nicht (404)" '[[ $(curl -s -o /dev/null -w "%{http_code}" $B/system) == 404 ]]'
+t "Kein Verwalter: POST auf /system wirkt nicht" '[[ $(curl -s -o /dev/null -w "%{http_code}" -X POST -d "csrf=$csrf&do=site&badge=Hack" $B/system) == 404 && "$(curl -s $B/api/site)" != *"Hack"* ]]'
+t "Kein Verwalter: App-API /admin gesperrt (403)" '[[ $(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $ktok" $B/api/admin) == 403 && $(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $ktok" -H "Content-Type: application/json" -X POST -d "{\"id\":\"x\",\"on\":true}" $B/api/admin/admins) == 403 ]]'
+t "Kein Verwalter: App zeigt System nicht" '[[ "$(curl "${A[@]}" $B/api/state)" == *"\"is_admin\":false"* ]]'
+setadm 1
+t "Verwalter: Liste in System (Web und App)" '[[ "$(curl -s $B/system)" == *">Verwalter</h3>"* && "$(curl "${A[@]}" $B/api/admin)" == *"\"admins\":[{"* ]]'
+t "Verwalter: letzter bleibt" '[[ "$(curl "${A[@]}" -X POST -d "{\"id\":\"$(curl "${A[@]}" $B/api/admin | php -r "echo json_decode(stream_get_contents(STDIN),true)[\"me\"];")\",\"on\":false}" $B/api/admin/admins)" == *"mindestens ein Verwalter"* ]]'
 t "Assets" '[[ $(curl -s -o /dev/null -w "%{http_code}" $B/assets/app.css) == 200 ]]'
 if grep -qiE "fatal|warning|deprecated" "$TMP/server.log"; then echo "  ✗ PHP-Fehler im Log:"; grep -iE "fatal|warning|deprecated" "$TMP/server.log" | head; fail=1; else echo "  ✓ keine PHP-Fehler im Log"; fi
 exit $fail

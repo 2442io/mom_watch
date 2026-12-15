@@ -2,7 +2,7 @@
 $tabs = [];
 if (!empty($me) && ($me['role'] ?? '') === 'kind') {
     $tabs = [['home', '/', 'Übersicht', 'home'], ['daily', '/taeglich', 'Check-in', 'check-circle'], ['chat', '/nachrichten', 'Chat', 'message'], ['nets', '/netzwerke', 'Netzwerke', 'users'], ['phone', '/handy', 'Handy', 'bell']];
-    if (!empty($me['is_admin'])) $tabs[] = ['system', '/system', 'System', 'sliders'];
+    if (\MomWatch\Members::isAdmin($me)) $tabs[] = ['system', '/system', 'System', 'sliders'];
 }
 $tab ??= '';
 ?>

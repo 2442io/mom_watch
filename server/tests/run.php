@@ -686,6 +686,22 @@ check('Gerätename', \MomWatch\Web::deviceLabel('Mozilla/5.0 (iPhone; CPU iPhone
     && \MomWatch\Web::deviceLabel('Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/120 Safari/537.36', false) === 'Chrome auf Windows');
 WebPush::$transport = null;
 
+// Verwalter: nur sie sehen „System“; Mama nie; der letzte Verwalter bleibt
+check('Verwalter: Christoph ja, Bruder nein, Mama nie', Members::isAdmin(Members::get($chris['id'])) && !Members::isAdmin(Members::get($bro['id']))
+    && !Members::isAdmin(['role' => 'mama', 'is_admin' => 1]));
+check('Verwalter: Nicht-Verwalter darf niemanden ernennen', Members::setAdmin(Members::get($bro['id']), $bro['id'], true) !== null && !Members::isAdmin(Members::get($bro['id'])));
+check('Verwalter: Mama kann nicht Verwalter werden', Members::setAdmin(Members::get($chris['id']), $mama['id'], true) !== null);
+check('Verwalter: letzter kann nicht entfernt werden', Members::setAdmin(Members::get($chris['id']), $chris['id'], false) !== null && Members::isAdmin(Members::get($chris['id'])));
+check('Verwalter: Bruder ernennen und wieder entziehen', Members::setAdmin(Members::get($chris['id']), $bro['id'], true) === null && Members::isAdmin(Members::get($bro['id']))
+    && Members::setAdmin(Members::get($chris['id']), $bro['id'], false) === null && !Members::isAdmin(Members::get($bro['id'])));
+$al = Members::adminList();
+check('Verwalter: Liste nur mit Konten, Verwalter zuerst', $al[0]['id'] === $chris['id'] && !in_array($mama['id'], array_column($al, 'id'), true));
+\MomWatch\Kv::set('sso_admin_' . $bro['id'], '1');
+Members::setAdmin(Members::get($chris['id']), $bro['id'], true);
+check('Verwalter über SSO-Rolle: nur im SSO zu entziehen', str_contains((string) Members::setAdmin(Members::get($chris['id']), $bro['id'], false), 'SSO') && Members::isAdmin(Members::get($bro['id'])));
+Db::run('DELETE FROM {kv} WHERE k = ?', ['sso_admin_' . $bro['id']]);
+Members::setAdmin(Members::get($chris['id']), $bro['id'], false);
+
 echo "\n$count Tests, $failures fehlgeschlagen\n";
 exec('rm -rf ' . escapeshellarg($tmp));
 exit($failures ? 1 : 0);

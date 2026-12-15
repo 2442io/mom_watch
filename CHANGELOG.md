@@ -4,6 +4,12 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.35.0
+- **System nur für Verwalter**, im Web und in der App. Wer kein Verwalter ist, sieht den Reiter bzw. den Eintrag „System“ nicht, und der Server sperrt ihn auch, wenn jemand die Adresse direkt aufruft: `/system` antwortet mit „Nicht gefunden“ (auch Formulare per POST wirken nicht), die App-Schnittstelle `/api/admin…` mit 403. Ein Mama-Handy ist nie Verwalter. Bekommt die App ein 403, schließt sie den System-Bildschirm.
+- Neu in System: Karte **„Verwalter“** (Web und App) mit allen Personen, die ein eigenes Konto haben. Dort lässt sich jemand „Zum Verwalter machen“ oder die Rechte entziehen. Der letzte Verwalter bleibt immer.
+- SSO-Rolle „admin“ gilt jetzt nur noch, solange sie im SSO besteht: Wird sie dort entfernt, verliert die Person beim nächsten Anmelden die Verwaltung (außer sie ist der letzte Verwalter). Wer über das SSO Verwalter ist, kann nur dort entzogen werden, das steht dann auch bei der Person.
+- Server-Upload und neue App nötig, keine Datenbankänderung.
+
 ## 0.34.3
 - Web-App in **Chrome, Edge und Firefox** (Computer und Android): Die Karte „Mitteilungen auf diesem Gerät“ unter „Handy“ erscheint jetzt in jedem Browser, der Push kann. Bisher kam sie nur am iPhone oder in der schon installierten Web-App.
 - Neu in Chrome und Edge: Knopf **„Als App installieren“** auf dieser Karte, sobald der Browser die Installation anbietet. Bisher ging das nur über das kleine Symbol in der Adresszeile bzw. das Menü.

@@ -44,7 +44,7 @@ final class Help
         if (mb_strlen($q) > self::MAX) return 'Die Frage ist zu lang.';
         if (!RateLimit::hit('help:' . $me['id'], 5, 3600)) return 'Bitte warte etwas, bevor du die nächste Frage stellst.';
         Db::insert('help_questions', ['id' => Db::id(), 'member_id' => $me['id'], 'question' => Vault::seal($q), 'created_at' => time()]);
-        foreach (Db::all('SELECT * FROM {members} WHERE is_admin = 1') as $a) {
+        foreach (Db::all('SELECT * FROM {members} WHERE is_admin = 1 AND role = \'kind\'') as $a) {
             if ($a['id'] === $me['id']) continue;
             try {
                 Notify::send($a, ['type' => 'help', 'priority' => 3, 'title' => '❓ Frage von ' . $me['name'], 'body' => 'In der App unter Einstellungen › Hilfe beantworten.']);
@@ -55,7 +55,7 @@ final class Help
 
     public static function answer(array $admin, string $id, string $a): ?string
     {
-        if (!$admin['is_admin']) return 'Nur für Verwalter.';
+        if (!Members::isAdmin($admin)) return 'Nur für Verwalter.';
         $a = trim(str_replace("\r\n", "\n", $a));
         if ($a === '') return 'Bitte schreib eine Antwort.';
         if (mb_strlen($a) > self::MAX) return 'Die Antwort ist zu lang.';

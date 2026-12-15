@@ -38,6 +38,11 @@ class _AdminScreenState extends State<AdminScreen> {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
       }
     } catch (e) {
+      // Keine Verwaltungsrechte (mehr): System-Bereich gar nicht erst zeigen
+      if (e is ApiException && e.status == 403 && mounted) {
+        Navigator.of(context).maybePop();
+        return;
+      }
       if (mounted) setState(() => _error = '$e');
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -142,6 +147,40 @@ class _AdminScreenState extends State<AdminScreen> {
                     ),
                 ]),
               ),
+              _section(tr('Verwalter')),
+              Builder(builder: (context) {
+                final admins = ((d['admins'] as List?) ?? const []).cast<Map>();
+                final n = admins.where((a) => a['admin'] == true).length;
+                return Card(
+                  child: Column(children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                      child: Text(tr('Nur Verwalter sehen „System“, im Web und in der App. Alle anderen sehen den Bereich nicht und der Server lässt sie auch nicht hinein.'),
+                          style: const TextStyle(fontSize: 14)),
+                    ),
+                    for (final a in admins)
+                      ListTile(
+                        leading: Icon(a['admin'] == true ? Icons.admin_panel_settings_rounded : Icons.person_outline_rounded,
+                            color: a['admin'] == true ? Colors.green : null),
+                        title: Text('${a['name']}${a['id'] == d['me'] ? ' (${tr('du')})' : ''}'),
+                        subtitle: Text([
+                          if (a['admin'] == true) tr('Verwalter'),
+                          if ('${a['email']}'.isNotEmpty) '${a['email']}',
+                          if (a['sso'] == true) tr('Rolle „admin“ im SSO'),
+                        ].join(' · ')),
+                        trailing: a['admin'] != true
+                            ? TextButton(
+                                onPressed: _busy ? null : () => _run('admins', {'id': a['id'], 'on': true}),
+                                child: Text(tr('Zum Verwalter machen')))
+                            : (a['sso'] != true && n > 1)
+                                ? TextButton(
+                                    onPressed: _busy ? null : () => _run('admins', {'id': a['id'], 'on': false}),
+                                    child: Text(tr('Rechte entziehen')))
+                                : null,
+                      ),
+                  ]),
+                );
+              }),
               _section(tr('Push an die Android-App')),
               Card(
                 child: Padding(

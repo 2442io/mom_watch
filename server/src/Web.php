@@ -53,11 +53,17 @@ final class Web
         // Neu über das SSO, aber noch in keinem Netzwerk: offene Einladungen oder Hinweis (und das eigene Handy)
         $nets = Networks::of($me['id']);
         $pending = Networks::pendingFor($me);
-        if (!$nets && !$me['is_admin'] && $pending && $method === 'GET' && $path === '/') {
+        $admin = Members::isAdmin($me);
+        // System-Bereich gibt es nur für Verwalter. Für alle anderen existiert er nicht (auch nicht per POST).
+        if (($path === '/system' || str_starts_with($path, '/system/')) && !$admin) {
+            self::notFound($me);
+            return;
+        }
+        if (!$nets && !$admin && $pending && $method === 'GET' && $path === '/') {
             View::page('pending', ['me' => $me, 'ok' => $ok, 'title' => 'Einladung', 'pending' => $pending]);
             return;
         }
-        if (!$nets && !$me['is_admin'] && !in_array($path, ['/handy'], true)) {
+        if (!$nets && !$admin && !in_array($path, ['/handy'], true)) {
             View::page('message', ['title' => 'Du brauchst eine Einladung', 'me' => $me,
                 'text' => 'Mom Watch funktioniert in Netzwerken – Familie, Freunde, Wandergruppe. Bitte jemanden aus einem Netzwerk um den Einladungs-Link.'], 403);
             return;
@@ -208,7 +214,6 @@ final class Web
                 self::back($page . ($flash ? '?ok=' . rawurlencode($flash) : ''));
             }
             if ($path === '/settings') self::back('/handy');
-            if ($path === '/system' && !$me['is_admin']) self::back('/');
             self::render($path, $me, $ok);
             return;
         }
@@ -368,6 +373,7 @@ final class Web
                     'fcm' => Fcm::account()['project_id'] ?? null,
                     'outbound' => isset($_GET['probe']) ? Notify::probe() : null,
                     'site' => Site::settings(),
+                    'admins' => Members::adminList(),
                     'log' => Db::all('SELECT l.*, m.name FROM {notify_log} l LEFT JOIN {members} m ON m.id = l.member_id ORDER BY l.at DESC LIMIT 20')]);
                 return;
         }
@@ -452,30 +458,34 @@ final class Web
             case 'unpair':
                 $id = (string) ($_POST['id'] ?? '');
                 $owner = Db::value('SELECT member_id FROM {devices} WHERE id = ?', [$id]);
-                if ($owner !== null && ($me['is_admin'] || $owner === $me['id'])) Db::run('DELETE FROM {devices} WHERE id = ?', [$id]);
+                if ($owner !== null && (Members::isAdmin($me) || $owner === $me['id'])) Db::run('DELETE FROM {devices} WHERE id = ?', [$id]);
                 return 'Handy entkoppelt.';
             case 'unpair_web':
                 WebPush::unsubscribe($me, (string) ($_POST['id'] ?? ''));
                 return 'Gerät entfernt. Es bekommt keine Meldungen mehr.';
+            case 'admin_on':
+            case 'admin_off':
+                if ($page !== '/system') return null;
+                return Members::setAdmin($me, (string) ($_POST['id'] ?? ''), $do === 'admin_on') ?? ($do === 'admin_on' ? 'Ist jetzt Verwalter.' : 'Verwaltungsrechte entzogen.');
             case 'fcm':
-                if (!$me['is_admin']) return null;
+                if (!Members::isAdmin($me)) return null;
                 $err = Fcm::saveAccount((string) ($_POST['json'] ?? ''));
                 return $err ?? 'Firebase-Schlüssel gespeichert. Push an die Android-App ist aktiv.';
             case 'fcm_client':
-                if (!$me['is_admin']) return null;
+                if (!Members::isAdmin($me)) return null;
                 return Fcm::saveClientJson((string) ($_POST['json'] ?? '')) ?? 'App-Werte gespeichert.';
             case 'site':
-                if (!$me['is_admin']) return null;
+                if (!Members::isAdmin($me)) return null;
                 return Site::save($_POST) ?? 'Webseite gespeichert.';
             case 'fcm_discover':
-                if (!$me['is_admin']) return null;
+                if (!Members::isAdmin($me)) return null;
                 return Fcm::discoverClient(true) ? 'App-Werte aus Firebase geholt.' : (Kv::get('fcm_client_error') ?: 'Hat nicht geklappt.');
             case 'github':
-                if (!$me['is_admin']) return null;
+                if (!Members::isAdmin($me)) return null;
                 $t = (string) ($_POST['token'] ?? '');
                 return AppRelease::saveToken($t) ?? (trim($t) === '' ? 'GitHub-Token entfernt.' : 'GitHub-Token gespeichert und geprüft.');
             case 'app_check':
-                if (!$me['is_admin']) return null;
+                if (!Members::isAdmin($me)) return null;
                 return AppRelease::check();
         }
         return null;

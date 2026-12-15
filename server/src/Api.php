@@ -121,8 +121,8 @@ final class Api
         }
         // Verwaltung (nur Admins): alles aus „System“ im Web
         if (str_starts_with($path, '/admin')) {
-            if (!$me['is_admin']) { View::json(['error' => 'Nur für Verwalter'], 403); return; }
-            self::admin($method, $path, $in);
+            if (!Members::isAdmin($me)) { View::json(['error' => 'Nur für Verwalter'], 403); return; }
+            self::admin($method, $path, $in, $me);
             return;
         }
         // Ende-zu-Ende: eigenen öffentlichen Schlüssel melden; Schlüssel der Empfänger einer Meldung holen
@@ -150,7 +150,7 @@ final class Api
             elseif ($method === 'POST' && isset($hm[1])) $err = Help::answer($me, $hm[1], (string) ($in['answer'] ?? ''));
             elseif ($method !== 'GET') { View::json(['error' => 'Nicht gefunden'], 404); return; }
             if ($err !== null) { View::json(['error' => $err], 400); return; }
-            View::json(['mine' => Help::mine($me), 'inbox' => $me['is_admin'] ? Help::inbox() : null, 'admin' => (bool) $me['is_admin']]);
+            View::json(['mine' => Help::mine($me), 'inbox' => Members::isAdmin($me) ? Help::inbox() : null, 'admin' => Members::isAdmin($me)]);
             return;
         }
         // Täglicher Check-in: melden (Grün/Gelb/Rot), kümmern, einrichten
@@ -317,7 +317,7 @@ final class Api
         View::json(['error' => 'Nicht gefunden'], 404);
     }
 
-    private static function admin(string $method, string $path, array $in): void
+    private static function admin(string $method, string $path, array $in, array $me): void
     {
         $msg = null;
         if ($method === 'POST') {
@@ -329,6 +329,8 @@ final class Api
                 '/admin/site' => Site::save($in) ?? 'Webseite gespeichert.',
                 '/admin/github' => AppRelease::saveToken((string) ($in['token'] ?? '')) ?? (trim((string) ($in['token'] ?? '')) === '' ? 'GitHub-Token entfernt.' : 'GitHub-Token gespeichert und geprüft. Tippe „Jetzt prüfen“ oder warte bis zur nächsten vollen Stunde.'),
                 '/admin/app-check' => AppRelease::check(),
+                '/admin/admins' => (static fn($e) => $e === null ? (!empty($in['on']) ? 'Ist jetzt Verwalter.' : 'Verwaltungsrechte entzogen.') : $e)
+                    (Members::setAdmin($me, (string) ($in['id'] ?? ''), !empty($in['on']))),
                 '/admin/probe' => (static fn($p) => $p['ok'] ? 'Verbindung zu ntfy ok.' : 'ntfy nicht erreichbar: ' . $p['detail'])(Notify::probe()),
                 default => null,
             };
@@ -346,6 +348,8 @@ final class Api
             'version' => MW_RELEASE . ' (' . MW_VERSION . ')',
             'github' => AppRelease::info() + ['app' => App::apkInfo()],
             'site' => Site::settings(),
+            'admins' => Members::adminList(),
+            'me' => $me['id'],
             'site_fields' => array_map(static fn($k, $f) => ['key' => $k, 'label' => $f[0], 'type' => $f[1]], array_keys(Site::FIELDS), Site::FIELDS),
             'log' => array_map(static fn($l) => ['ok' => (bool) $l['ok'], 'type' => $l['type'], 'name' => $l['name'] ?? '?', 'at' => (int) $l['at'], 'detail' => $l['detail']],
                 Db::all('SELECT l.*, m.name FROM {notify_log} l LEFT JOIN {members} m ON m.id = l.member_id ORDER BY l.at DESC LIMIT 30')),
@@ -377,7 +381,7 @@ final class Api
         $mine = Checkins::openFor($me['id']);
         $out = [
             'now' => time(),
-            'me' => ['id' => $me['id'], 'name' => $me['name'], 'role' => $me['role'], 'phone' => $me['phone'], 'is_admin' => (bool) $me['is_admin']],
+            'me' => ['id' => $me['id'], 'name' => $me['name'], 'role' => $me['role'], 'phone' => $me['phone'], 'is_admin' => Members::isAdmin($me)],
             'firebase' => Fcm::clientConfig(),
             'family' => $family,
             'push' => Fcm::enabled(),
