@@ -4,6 +4,12 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.35.1
+- Fehler behoben: Wer **früher einmal Verwalter** geworden war (z. B. über eine alte SSO-Rolle), blieb es auch ohne die Rolle „admin“ im SSO und sah weiter „System“. 0.35.0 hat das nur für Rollen erkannt, die ab 0.35.0 vergeben wurden.
+- Jetzt merkt sich Mom Watch, woher die Rechte kommen: **erste Person** (richtet ein), **in System › Verwalter ernannt** oder **SSO-Rolle „admin“**. Rechte aus dem SSO gelten nur, solange die Rolle besteht, und werden bei jedem Aufruf im Browser abgeglichen. Der letzte Verwalter bleibt immer.
+- Aufräumen beim Update (Datenbankänderung `018_admin_by`, läuft von selbst): Die zuerst angelegte Person bleibt Verwalter, alle anderen alten Verwalter verlieren die Rechte. Wer im SSO die Rolle „admin“ hat, bekommt sie beim nächsten Öffnen im Browser zurück. Wer Verwalter sein soll, ohne die SSO-Rolle zu haben, wird unter System › Verwalter ernannt.
+- Nur Server-Upload nötig, die App bleibt.
+
 ## 0.35.0
 - **System nur für Verwalter**, im Web und in der App. Wer kein Verwalter ist, sieht den Reiter bzw. den Eintrag „System“ nicht, und der Server sperrt ihn auch, wenn jemand die Adresse direkt aufruft: `/system` antwortet mit „Nicht gefunden“ (auch Formulare per POST wirken nicht), die App-Schnittstelle `/api/admin…` mit 403. Ein Mama-Handy ist nie Verwalter. Bekommt die App ein 403, schließt sie den System-Bildschirm.
 - Neu in System: Karte **„Verwalter“** (Web und App) mit allen Personen, die ein eigenes Konto haben. Dort lässt sich jemand „Zum Verwalter machen“ oder die Rechte entziehen. Der letzte Verwalter bleibt immer.

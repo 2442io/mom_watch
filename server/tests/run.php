@@ -696,11 +696,20 @@ check('Verwalter: Bruder ernennen und wieder entziehen', Members::setAdmin(Membe
     && Members::setAdmin(Members::get($chris['id']), $bro['id'], false) === null && !Members::isAdmin(Members::get($bro['id'])));
 $al = Members::adminList();
 check('Verwalter: Liste nur mit Konten, Verwalter zuerst', $al[0]['id'] === $chris['id'] && !in_array($mama['id'], array_column($al, 'id'), true));
-\MomWatch\Kv::set('sso_admin_' . $bro['id'], '1');
-Members::setAdmin(Members::get($chris['id']), $bro['id'], true);
-check('Verwalter über SSO-Rolle: nur im SSO zu entziehen', str_contains((string) Members::setAdmin(Members::get($chris['id']), $bro['id'], false), 'SSO') && Members::isAdmin(Members::get($bro['id'])));
-Db::run('DELETE FROM {kv} WHERE k = ?', ['sso_admin_' . $bro['id']]);
+// SSO-Rolle „admin“: gilt nur, solange sie besteht
+$b = Members::syncSsoAdmin(Members::get($bro['id']), true);
+check('SSO-Rolle admin macht zum Verwalter', Members::isAdmin($b) && Members::adminViaSso($bro['id']));
+check('Über SSO-Rolle: nur im SSO zu entziehen', str_contains((string) Members::setAdmin(Members::get($chris['id']), $bro['id'], false), 'SSO') && Members::isAdmin(Members::get($bro['id'])));
+$b = Members::syncSsoAdmin(Members::get($bro['id']), false);
+check('SSO-Rolle weg: keine Verwaltung mehr', !Members::isAdmin($b) && !Members::isAdmin(Members::get($bro['id'])));
+check('Ernannter Verwalter bleibt ohne SSO-Rolle', Members::setAdmin(Members::get($chris['id']), $bro['id'], true) === null
+    && Members::isAdmin(Members::syncSsoAdmin(Members::get($bro['id']), false)));
 Members::setAdmin(Members::get($chris['id']), $bro['id'], false);
+Db::update('members', ['is_admin' => 1, 'admin_by' => ''], 'id = ?', [$bro['id']]);   // Altlast aus der Zeit vor 0.35.1
+check('Alte Verwaltungsrechte ohne SSO-Rolle fallen weg', !Members::isAdmin(Members::syncSsoAdmin(Members::get($bro['id']), false)));
+check('Der letzte Verwalter bleibt auch ohne SSO-Rolle', Db::update('members', ['admin_by' => 'sso'], 'id = ?', [$chris['id']]) >= 0
+    && Members::isAdmin(Members::syncSsoAdmin(Members::get($chris['id']), false)));
+Db::update('members', ['admin_by' => 'setup'], 'id = ?', [$chris['id']]);
 
 echo "\n$count Tests, $failures fehlgeschlagen\n";
 exec('rm -rf ' . escapeshellarg($tmp));
