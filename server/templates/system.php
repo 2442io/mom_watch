@@ -14,6 +14,26 @@ $missing = count(array_filter($status, static fn($s) => !$s[1]));
   </ul>
 </section>
 
+<h3>Verwalter</h3>
+<section class="card tight">
+  <p class="small muted" style="margin:14px 20px 4px">Nur Verwalter sehen „System“ (im Web und in der App). Alle anderen sehen den Bereich nicht und der Server lässt sie auch nicht hinein.</p>
+  <?php $nAdmins = count(array_filter($admins, static fn($a) => $a['admin'])); ?>
+  <ul class="list">
+    <?php foreach ($admins as $a): ?>
+      <li>
+        <span class="dot <?= $a['admin'] ? 'ok' : '' ?>"></span>
+        <div class="grow"><div class="t"><?= V::e($a['name']) ?><?= $a['id'] === $me['id'] ? ' <span class="tag">du</span>' : '' ?><?= $a['admin'] ? ' <span class="tag ok">Verwalter</span>' : '' ?></div>
+          <div class="s"><?= V::e($a['email'] !== '' ? $a['email'] : 'ohne E-Mail') ?><?= $a['sso'] ? ' · Rolle „admin“ im SSO' : '' ?></div></div>
+        <?php if (!$a['admin']): ?>
+          <?= V::form('/system', $me) ?><input type="hidden" name="do" value="admin_on"><input type="hidden" name="id" value="<?= V::e($a['id']) ?>"><button class="btn quiet sm">Zum Verwalter machen</button></form>
+        <?php elseif (!$a['sso'] && $nAdmins > 1): ?>
+          <?= V::form('/system', $me) ?><input type="hidden" name="do" value="admin_off"><input type="hidden" name="id" value="<?= V::e($a['id']) ?>"><button class="btn quiet sm">Rechte entziehen</button></form>
+        <?php endif; ?>
+      </li>
+    <?php endforeach; ?>
+  </ul>
+</section>
+
 <h3>Push an die Android-App</h3>
 <section class="card">
   <?php if ($fcm): ?>

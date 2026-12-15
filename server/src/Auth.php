@@ -67,9 +67,19 @@ final class Auth
                     Networks::create('Familie', $m);
                 }
             }
-        } elseif (in_array('admin', $roles, true) && !(int) $m['is_admin']) {
-            Db::update('members', ['is_admin' => 1], 'id = ?', [$m['id']]);
+        }
+        // SSO-Rolle „admin“ macht zum Verwalter – und nur solange sie besteht. Wer sonst Verwalter ist (die erste Person,
+        // oder in System › Verwalter ernannt), bleibt es, bis ein anderer Verwalter das ändert.
+        if (in_array('admin', $roles, true)) {
+            if (!(int) $m['is_admin']) Db::update('members', ['is_admin' => 1], 'id = ?', [$m['id']]);
+            if (!Members::adminViaSso($m['id'])) Kv::set('sso_admin_' . $m['id'], '1');
             $m['is_admin'] = 1;
+        } elseif (Members::adminViaSso($m['id'])) {
+            Db::run('DELETE FROM {kv} WHERE k = ?', ['sso_admin_' . $m['id']]);
+            if ((int) $m['is_admin'] && count(Members::admins()) > 1) {
+                Db::update('members', ['is_admin' => 0], 'id = ?', [$m['id']]);
+                $m['is_admin'] = 0;
+            }
         }
         $email = (string) ($u['email'] ?? '');
         if ($email !== '' && $email !== (string) $m['email']) {   // E-Mail im SSO geändert: für persönliche Einladungen aktuell halten

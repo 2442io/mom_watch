@@ -117,7 +117,7 @@ final class Stats
             'hours' => $hours,
             'weeks' => array_values($weeks),
         ];
-        if (!empty($me['is_admin'])) $out['system'] = self::system($since);
+        if (Members::isAdmin($me)) $out['system'] = self::system($since);
         return $out;
     }
 

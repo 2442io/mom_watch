@@ -831,4 +831,9 @@ const en = <String, String>{
   'Tour: {url}': 'Route: {url}',
   'Letzter Standort ({t}): {url}': 'Last location ({t}): {url}',
   'Letzter Standort: {url}': 'Last location: {url}',
+  'Verwalter': 'Admins',
+  'Nur Verwalter sehen „System“, im Web und in der App. Alle anderen sehen den Bereich nicht und der Server lässt sie auch nicht hinein.': 'Only admins see “System”, on the web and in the app. Everyone else does not see it, and the server does not let them in either.',
+  'Rolle „admin“ im SSO': 'Role “admin” in the SSO',
+  'Zum Verwalter machen': 'Make admin',
+  'Rechte entziehen': 'Remove admin rights',
 };
