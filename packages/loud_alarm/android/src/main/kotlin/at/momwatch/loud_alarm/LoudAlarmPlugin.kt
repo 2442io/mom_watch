@@ -8,7 +8,12 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import android.Manifest
+import android.app.Activity
 import io.flutter.embedding.engine.plugins.FlutterPlugin
+import io.flutter.embedding.engine.plugins.activity.ActivityAware
+import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
+import io.flutter.plugin.common.PluginRegistry
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 
@@ -17,9 +22,50 @@ import io.flutter.plugin.common.MethodChannel
  * Android-Einstellungen und stellt die Wecker-Lautstärke hoch.
  * Läuft auch im Hintergrund-Empfang von Firebase (wird dort automatisch registriert).
  */
-class LoudAlarmPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
+class LoudAlarmPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware,
+    PluginRegistry.RequestPermissionsResultListener {
     private lateinit var channel: MethodChannel
     private lateinit var ctx: Context
+    private var activity: Activity? = null
+    private var binding: ActivityPluginBinding? = null
+    private var pendingSteps: MethodChannel.Result? = null
+
+    override fun onAttachedToActivity(b: ActivityPluginBinding) {
+        activity = b.activity
+        binding = b
+        b.addRequestPermissionsResultListener(this)
+    }
+
+    override fun onDetachedFromActivity() {
+        binding?.removeRequestPermissionsResultListener(this)
+        binding = null
+        activity = null
+    }
+
+    override fun onDetachedFromActivityForConfigChanges() = onDetachedFromActivity()
+    override fun onReattachedToActivityForConfigChanges(b: ActivityPluginBinding) = onAttachedToActivity(b)
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray): Boolean {
+        if (requestCode != STEPS_REQUEST) return false
+        pendingSteps?.success(StepCounter.granted(ctx))
+        pendingSteps = null
+        return true
+    }
+
+    /** Berechtigung „Körperliche Aktivität“ (Schrittzähler) erfragen. Liefert true, wenn sie da ist. */
+    private fun requestSteps(result: MethodChannel.Result) {
+        val a = activity
+        if (StepCounter.granted(ctx) || Build.VERSION.SDK_INT < 29 || a == null || pendingSteps != null) {
+            result.success(StepCounter.granted(ctx))
+            return
+        }
+        pendingSteps = result
+        a.requestPermissions(arrayOf(Manifest.permission.ACTIVITY_RECOGNITION), STEPS_REQUEST)
+    }
+
+    companion object {
+        private const val STEPS_REQUEST = 4711
+    }
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         ctx = binding.applicationContext
@@ -44,6 +90,10 @@ class LoudAlarmPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 "scheduleSound" -> result.success(AlarmSound.schedule(ctx, call.argument<Int>("id") ?: 0,
                     (call.argument<Number>("at") ?: 0).toLong()))
                 "cancelSound" -> { AlarmSound.cancel(ctx, call.argument<Int>("id") ?: 0); result.success(null) }
+                "stepsStatus" -> result.success(StepCounter.status(ctx))
+                "stepsRead" -> StepCounter.read(ctx, result)
+                "stepsRequest" -> requestSteps(result)
+                "stepsKeep" -> result.success(StepCounter.keep(ctx, call.argument<Boolean>("on") ?: false))
                 else -> result.notImplemented()
             }
         } catch (e: Exception) {

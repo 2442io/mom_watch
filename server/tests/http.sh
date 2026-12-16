@@ -236,6 +236,16 @@ t "Kein Verwalter: App zeigt System nicht" '[[ "$(curl "${A[@]}" $B/api/state)" 
 setadm 1
 t "Verwalter: Liste in System (Web und App)" '[[ "$(curl -s $B/system)" == *">Verwalter</h3>"* && "$(curl "${A[@]}" $B/api/admin)" == *"\"admins\":[{"* ]]'
 t "Verwalter: letzter bleibt" '[[ "$(curl "${A[@]}" -X POST -d "{\"id\":\"$(curl "${A[@]}" $B/api/admin | php -r "echo json_decode(stream_get_contents(STDIN),true)[\"me\"];")\",\"on\":false}" $B/api/admin/admins)" == *"mindestens ein Verwalter"* ]]'
+# Akku und Schritte (0.36.0): App meldet, Tour zeigt es, Statistik in App und Web
+TODAY=$(TZ=Europe/Vienna date +%F)
+st=$(curl "${A[@]}" -X POST -d '{"activity":"wandern","minutes":120,"meter":{"battery":88,"charging":false,"steps":5000}}' $B/api/checkins)
+t "Tour mit Akku und Schritten gestartet" '[[ "$st" == *"\"battery_start\":88"* && "$st" == *"\"steps\":0"* ]]'
+t "App meldet Akku und Schritte" '[[ "$(curl "${A[@]}" -X POST -d "{\"level\":80,\"charging\":false,\"steps_life\":7300,\"steps_days\":{\"$TODAY\":7300}}" $B/api/battery)" == *"\"ok\":true"* ]]'
+st=$(curl "${A[@]}" $B/api/state)
+t "Laufende Tour zeigt Akku und Schritte" '[[ "$st" == *"\"battery_end\":80"* && "$st" == *"\"steps\":2300"* ]]'
+t "Schritte-Statistik (App)" '[[ "$(curl "${A[@]}" "$B/api/steps?period=week")" == *"\"total\":7300"* && "$(curl "${A[@]}" "$B/api/steps?period=year")" == *"\"buckets\":["* ]]'
+for z in day week month year; do t "Schritte-Seite im Web ($z)" '[[ "$(curl -s "$B/schritte?zeit='$z'")" == *"<h1>Schritte"* ]]'; done
+t "Schritte-Seite: zurückblättern" '[[ "$(curl -s "$B/schritte?zeit=week&zurueck=1")" == *"Letzte Woche"* ]]'
 t "Assets" '[[ $(curl -s -o /dev/null -w "%{http_code}" $B/assets/app.css) == 200 ]]'
 if grep -qiE "fatal|warning|deprecated" "$TMP/server.log"; then echo "  ✗ PHP-Fehler im Log:"; grep -iE "fatal|warning|deprecated" "$TMP/server.log" | head; fail=1; else echo "  ✓ keine PHP-Fehler im Log"; fi
 exit $fail

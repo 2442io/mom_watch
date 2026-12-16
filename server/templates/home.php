@@ -72,7 +72,7 @@ $dailyFirst = !empty($dailyMine['open']); ?>
 <?php endif; ?>
 
 <?php if ($recent): ?>
-  <h3>Verlauf</h3>
+  <h3>Verlauf <a class="h-link" href="<?= V::url('/schritte') ?>">👣 Schritte</a> <a class="h-link" href="<?= V::url('/statistik') ?>">Statistik</a></h3>
   <section class="card tight">
     <ul class="list timeline">
       <?php foreach ($recent as $c): $a = L::actOf($c); ?>
@@ -81,7 +81,8 @@ $dailyFirst = !empty($dailyMine['open']); ?>
           <div class="grow">
             <div class="t"><?= V::e(($c['member_id'] === $me['id'] ? 'Du' : $c['traveler_name']) . ' · ' . L::label($c)) ?></div>
             <div class="s"><?= V::time((int) $c['started_at']) ?><?= $c['ended_at'] ? '–' . V::time((int) $c['ended_at']) : '' ?>
-              <?php if ($c['sos_at']): ?> · <span class="flag">Notruf</span><?php elseif ($c['escalated_at']): ?> · <span class="flag">Alarm</span><?php elseif (($c['end_kind'] ?? '') === 'cancel'): ?> · abgebrochen<?php endif; ?></div>
+              <?php if ($c['sos_at']): ?> · <span class="flag">Notruf</span><?php elseif ($c['escalated_at']): ?> · <span class="flag">Alarm</span><?php elseif (($c['end_kind'] ?? '') === 'cancel'): ?> · abgebrochen<?php endif; ?>
+              <?php if (($ml = \MomWatch\Steps::tripLine($c)) !== ''): ?><br><span class="meters-line"><?= V::e($ml) ?></span><?php endif; ?></div>
           </div>
           <span class="when"><?= V::e(substr(V::day((int) $c['started_at']), 0, -6)) ?></span>
         </a></li>

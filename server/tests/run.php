@@ -445,6 +445,77 @@ check('…Christoph sieht den Akku in der Übersicht', ($lb = Battery::lowPeers(
 check('beim Laden keine Warnung und wieder scharf', Battery::report($friend, 10, true) === false && Battery::lowPeers($chris) === [] && Battery::report($friend, 14, false) === true);
 Battery::report($friend, 80, false);
 
+echo "Akku und Schritte pro Tour\n";
+use MomWatch\Steps;
+$tr = Checkins::start($friend, 'wandern', 120, null, ['meter' => ['battery' => 90, 'charging' => false, 'steps' => 10000]]);
+check('Tour merkt Akku und Schritte zum Start', (int) $tr['battery_start'] === 90 && (int) $tr['steps_start'] === 10000 && (int) $tr['steps'] === 0);
+Battery::report($friend, 84, false, 12500, []);
+$tr = Checkins::load($tr['id']);
+check('…Meldungen unterwegs zählen in die Tour', (int) $tr['battery_end'] === 84 && (int) $tr['steps'] === 2500 && (int) $tr['battery_charged'] === 0);
+Checkins::finish($tr, null, null, Steps::meterIn(['battery' => 81, 'charging' => false, 'steps' => 14210]));
+$tr = Checkins::load($tr['id']);
+check('…beim Ende: Verbrauch und Schritte im Verlauf', (int) $tr['battery_end'] === 81 && (int) $tr['steps'] === 4210
+    && Steps::tripLine($tr) === '🔋 −9 % (90 → 81 %) · 👣 4.210 Schritte', Steps::tripLine($tr));
+$j = \MomWatch\Api::checkin($tr);
+check('…und in der App-Schnittstelle', $j['battery_start'] === 90 && $j['battery_end'] === 81 && $j['steps'] === 4210 && $j['battery_charged'] === false);
+Battery::report($friend, 50, false, 20000, []);
+check('…nach dem Ende ändert sich nichts mehr', (int) Checkins::load($tr['id'])['steps'] === 4210);
+$tr = Checkins::start($friend, 'rad', 60); // ohne Werte aus der Anfrage: frisch gemeldete der Person
+check('Tour ohne Werte nimmt die zuletzt gemeldeten', (int) $tr['battery_start'] === 50 && (int) $tr['steps_start'] === 20000);
+Battery::report($friend, 70, true, 20100, []);
+Checkins::cancel(Checkins::load($tr['id']), 'Regen');
+$tr = Checkins::load($tr['id']);
+check('…zwischendurch geladen wird erkannt', (int) $tr['battery_charged'] === 1 && str_contains(Steps::tripLine($tr), 'geladen') && (int) $tr['steps'] === 100);
+$tr = Checkins::start($friend, 'spazieren', 60, null, ['starts_at' => time() + 3600]);
+check('Geplante Tour: noch keine Startwerte', $tr['battery_start'] === null && $tr['steps_start'] === null);
+Db::update('checkins', ['started_at' => time() - 60], 'id = ?', [$tr['id']]);
+Battery::report($friend, 66, false, 30000, []);
+$tr = Checkins::load($tr['id']);
+check('…erste Meldung nach dem Start wird zum Startwert', (int) $tr['battery_start'] === 66 && (int) $tr['steps_start'] === 30000 && (int) $tr['steps'] === 0);
+Battery::report($friend, 65, false, 29000, []); // App neu installiert: Summe kleiner
+check('…kleinere Summe (neu installiert) zählt ab dort weiter', (int) Checkins::load($tr['id'])['steps_start'] === 29000);
+Checkins::finish(Checkins::load($tr['id']));
+check('Tour ohne Android-Werte: keine Zeile im Verlauf', Steps::tripLine(['battery_start' => null, 'battery_end' => null, 'steps' => null]) === '');
+
+echo "Schritte pro Tag und Statistik\n";
+$today = (new DateTimeImmutable('today', new DateTimeZone('Europe/Vienna')));
+$d = static fn(int $back) => $today->modify("-$back days")->format('Y-m-d');
+check('Tage: nur plausible werden gespeichert', Steps::saveDays($friend['id'], [$d(0) => 4000, $d(1) => 9000, $d(10) => 5, 'x' => 3, $today->modify('+5 days')->format('Y-m-d') => 1]) === 2);
+Steps::saveDays($friend['id'], [$d(0) => 3500]);
+check('…höherer Wert gewinnt', (int) Db::value('SELECT steps FROM {steps_daily} WHERE member_id = ? AND day = ?', [$friend['id'], $d(0)]) === 4000);
+Steps::saveDays($friend['id'], [$d(0) => 999999]);
+check('…Messfehler gedeckelt', (int) Db::value('SELECT steps FROM {steps_daily} WHERE member_id = ? AND day = ?', [$friend['id'], $d(0)]) === Steps::MAX_DAY);
+Db::update('steps_daily', ['steps' => 6000], 'member_id = ? AND day = ?', [$friend['id'], $d(0)]);
+Steps::saveDays($chris['id'], [$d(0) => 8000]);
+Db::insert('steps_daily', ['member_id' => $chris['id'], 'day' => $d(2), 'steps' => 2000, 'updated_at' => time()]);
+Db::insert('steps_daily', ['member_id' => $chris['id'], 'day' => $today->modify('-400 days')->format('Y-m-d'), 'steps' => 100, 'updated_at' => time()]);
+$sw = Steps::stats($chris, 'week');
+$pc = array_values(array_filter($sw['people'], fn($p) => $p['me']))[0];
+check('Woche: 7 Tage ab Montag', count($sw['buckets']) === 7 && (new DateTimeImmutable($sw['buckets'][0]))->format('N') === '1' && $sw['label'] === 'Diese Woche');
+check('Woche: eigene Schritte heute im richtigen Balken', $pc['series'][array_search($d(0), $sw['buckets'], true)] === 8000);
+check('Woche: Christoph sieht Anna (gemeinsames Netzwerk)', in_array('Anna', array_column($sw['people'], 'name'), true));
+$sf = Steps::stats($friend, 'week');
+check('…Anna sieht Mama nicht (kein gemeinsames Netzwerk)', !in_array('Mama', array_column($sf['people'], 'name'), true));
+$sd = Steps::stats($chris, 'day');
+$pc = array_values(array_filter($sd['people'], fn($p) => $p['me']))[0];
+check('Tag: heute mit Schnitt der 7 Tage davor', $sd['label'] === 'Heute' && $pc['total'] === 8000 && $pc['avg7'] === 2000 && count($sd['buckets']) === 1);
+check('Tag: wer zählt, steht vor wem nicht', $sd['people'][0]['counts'] === true && end($sd['people'])['counts'] === false || count(array_filter($sd['people'], fn($p) => !$p['counts'])) === 0);
+$sm = Steps::stats($chris, 'month');
+check('Monat: alle Tage des Monats', count($sm['buckets']) === (int) $today->format('t') && $sm['buckets'][0] === $today->format('Y-m-01'));
+$sy = Steps::stats($chris, 'year');
+$pc = array_values(array_filter($sy['people'], fn($p) => $p['me']))[0];
+check('Jahr: 12 Monate, Summe und bester Tag', count($sy['buckets']) === 12 && $pc['best'] === 8000 && $pc['best_day'] === $d(0)
+    && array_sum($pc['series']) === $pc['total'] && $pc['total'] === 8000 + ($d(2) >= $today->format('Y-01-01') ? 2000 : 0));
+check('Jahr: ältere Zeiträume vorhanden → mehr', $sy['more'] === true);
+$sy1 = Steps::stats($chris, 'year', 1);
+check('Vorjahr per offset', $sy1['from'] === ((int) $today->format('Y') - 1) . '-01-01' && $sy1['label'] === (string) ((int) $today->format('Y') - 1));
+$nets = \MomWatch\Networks::of($chris['id']);
+$sn = Steps::stats($chris, 'week', 0, $nets[0]['id']);
+check('Netzwerk: nur dessen Mitglieder', $sn['network'] === $nets[0]['id'] && count($sn['people']) === count(\MomWatch\Networks::members($nets[0]['id'])));
+check('Fremdes Netzwerk wird ignoriert', Steps::stats($friend, 'week', 0, 'gibtsnicht12345')['network'] === null);
+check('Label Woche/Monat', Steps::label('week', new DateTimeImmutable('2026-12-07'), 2) === 'KW 50 · 7.12.–13.12.' && Steps::label('month', new DateTimeImmutable('2026-03-01'), 1) === 'März 2026'
+    && Steps::label('month', new DateTimeImmutable('2026-01-01'), 1) === 'Jänner 2026');
+
 echo "Hilfe\n";
 use MomWatch\Help;
 $sent = [];

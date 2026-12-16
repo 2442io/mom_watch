@@ -168,7 +168,7 @@ final class Checkins
             'title' => self::text($opt['title'] ?? null, 80), 'link' => self::url($opt['link'] ?? null), 'note' => self::text($opt['note'] ?? null, 300),
             'activity_label' => $custom['label'] ?? null, 'emoji' => $custom['emoji'] ?? null,
             'loc_every' => self::locEvery($opt['loc_every'] ?? 0),
-        ] + (self::locEvery($opt['loc_every'] ?? 0) < 0 ? [] : self::locFields($loc));
+        ] + Steps::startFields($member, Steps::meterIn($opt['meter'] ?? null), $start <= $now) + (self::locEvery($opt['loc_every'] ?? 0) < 0 ? [] : self::locFields($loc));
         if ($custom) Activities::remember($member['id'], $custom);
         // Ende-zu-Ende ersetzt Klartext-Link und -Standort
         $row = array_merge($row, self::secretFields($opt['secret'] ?? null, !empty($opt['secret_loc'])));
@@ -195,8 +195,9 @@ final class Checkins
     }
 
     /** Beenden. [$at]: ohne Netz gedrückt und später gesendet → echte Zeit (höchstens 12 Std. zurück, nicht vor dem Start). */
-    public static function finish(array $c, ?string $closedBy = null, ?int $at = null): array
+    public static function finish(array $c, ?string $closedBy = null, ?int $at = null, ?array $meter = null): array
     {
+        if ($meter) Steps::applyToTrip($c, $meter['battery'], $meter['charging'], $meter['steps']);
         $now = time();
         $end = $at !== null && $at < $now && $at > max($now - 12 * 3600, (int) $c['started_at']) ? $at : $now;
         self::event($c['id'], null, 'finish', null, $closedBy);
@@ -226,8 +227,9 @@ final class Checkins
     }
 
     /** Abbrechen (mit Grund) – z. B. Wanderung wegen Wetter abgesagt. */
-    public static function cancel(array $c, string $reason, ?array $by = null): array
+    public static function cancel(array $c, string $reason, ?array $by = null, ?array $meter = null): array
     {
+        if ($meter) Steps::applyToTrip($c, $meter['battery'], $meter['charging'], $meter['steps']);
         $reason = (string) self::text($reason, 200);
         self::event($c['id'], $by['id'] ?? $c['member_id'], 'cancel', null, $reason);
         return self::change($c, ['status' => 'done', 'ended_at' => time(), 'end_kind' => 'cancel', 'end_reason' => $reason], null, $reason);

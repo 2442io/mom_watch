@@ -15,9 +15,11 @@ final class Battery
     /** So lange gilt ein gemeldeter Wert als aktuell. */
     public const FRESH = 3 * 3600;
 
-    public static function report(array $me, int $level, bool $charging): bool
+    public static function report(array $me, int $level, bool $charging, ?int $stepsLife = null, array $stepDays = []): bool
     {
         $level = max(0, min(100, $level));
+        // Akku und Schritte in die laufende eigene Tour, Schritte pro Tag für die Statistik
+        Steps::report($me, $level, $charging, $stepsLife, $stepDays);
         $warned = (int) (Db::value('SELECT battery_warned FROM {members} WHERE id = ?', [$me['id']]) ?? 0);
         $warn = $level <= self::LOW && !$charging && !$warned;
         if ($charging || $level >= self::REARM) $warned = 0;

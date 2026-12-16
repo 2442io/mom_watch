@@ -101,6 +101,11 @@ final class Api
             View::json($h);
             return;
         }
+        if ($method === 'GET' && $path === '/steps') {
+            View::json(Steps::stats($me, (string) ($_GET['period'] ?? 'week'), (int) ($_GET['offset'] ?? 0),
+                isset($_GET['network']) && $_GET['network'] !== '' ? (string) $_GET['network'] : null));
+            return;
+        }
         if ($method === 'GET' && $path === '/stats') {
             View::json(Stats::compute($me, (int) ($_GET['days'] ?? 30), isset($_GET['network']) && $_GET['network'] !== '' ? (string) $_GET['network'] : null));
             return;
@@ -160,7 +165,9 @@ final class Api
         }
         if ($method === 'POST' && $path === '/battery') {
             if (!isset($in['level']) || !is_numeric($in['level'])) { View::json(['error' => 'level fehlt'], 400); return; }
-            View::json(['ok' => true, 'warned' => Battery::report($me, (int) $in['level'], !empty($in['charging']))]);
+            View::json(['ok' => true, 'warned' => Battery::report($me, (int) $in['level'], !empty($in['charging']),
+                isset($in['steps_life']) && is_numeric($in['steps_life']) ? (int) $in['steps_life'] : null,
+                is_array($in['steps_days'] ?? null) ? $in['steps_days'] : [])]);
             return;
         }
         if ($method === 'POST' && $path === '/push-token') {
@@ -203,6 +210,7 @@ final class Api
                 'activity_label' => $in['activity_label'] ?? null, 'emoji' => $in['emoji'] ?? null,
                 'loc_every' => $in['loc_every'] ?? 0,
                 'with' => $in['with'] ?? null,
+                'meter' => $in['meter'] ?? null,
             ]);
             self::state($me);
             return;
@@ -235,9 +243,9 @@ final class Api
             }
             match ($m[2]) {
                 'extend' => Checkins::extend($c, (int) ($in['minutes'] ?? 15), (string) ($in['reason'] ?? ''), $me),
-                'finish' => Checkins::finish($c, $own ? null : $me['name'], isset($in['at']) ? (int) $in['at'] : null),
+                'finish' => Checkins::finish($c, $own ? null : $me['name'], isset($in['at']) ? (int) $in['at'] : null, $own ? Steps::meterIn($in['meter'] ?? null) : null),
                 'locmode' => Checkins::setLocEvery($c, $in['every'] ?? 0, array_key_exists('secret', $in) ? (string) ($in['secret'] ?? '') : null),
-                'cancel' => Checkins::cancel($c, (string) ($in['reason'] ?? ''), $me),
+                'cancel' => Checkins::cancel($c, (string) ($in['reason'] ?? ''), $me, $own ? Steps::meterIn($in['meter'] ?? null) : null),
                 'location' => isset($in['secret'])
                     ? Checkins::location($c, [], (string) $in['secret'], is_numeric($in['loc_ts'] ?? null) ? (int) $in['loc_ts'] : null)
                     : ($loc ? Checkins::location($c, $loc, null, is_numeric($in['loc_ts'] ?? null) ? (int) $in['loc_ts'] : null) : $c),
@@ -441,6 +449,11 @@ final class Api
             'end_kind' => $c['end_kind'] ?? null,
             'end_reason' => $c['end_reason'] ?? null,
             'escalate_at' => (int) $c['deadline'] + Logic::ESCALATE_AFTER_MIN * 60,
+            // Akku und Schritte der Tour (nur Android-App; Web/iPhone: null)
+            'battery_start' => isset($c['battery_start']) ? (int) $c['battery_start'] : null,
+            'battery_end' => isset($c['battery_end']) ? (int) $c['battery_end'] : null,
+            'battery_charged' => !empty($c['battery_charged']),
+            'steps' => isset($c['steps']) ? (int) $c['steps'] : null,
         ];
     }
 }

@@ -10,6 +10,7 @@ import 'admin_screen.dart';
 import 'help_screen.dart';
 import 'daily_settings_screen.dart';
 import 'stats_screen.dart';
+import 'steps_screen.dart';
 import 'safe_zones_screen.dart';
 import 'loud_alarm_screen.dart';
 import '../services/loud_alarm.dart';
@@ -111,6 +112,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StatsScreen())),
               ),
             ),
+          if (!mama)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.directions_walk_rounded),
+                title: Text(tr('Schritte')),
+                subtitle: Text(tr('Pro Tag, Woche, Monat, Jahr – du und dein Netzwerk')),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StepsScreen())),
+              ),
+            ),
+          const StepsSettingsTile(),
           if (!mama)
             Card(
               child: ListTile(

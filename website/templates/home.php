@@ -19,7 +19,7 @@ $faq = [
   <div class="topo" aria-hidden="true"></div>
   <div class="wrap hero-in">
     <div class="hero-copy">
-      <a class="news-pill" href="#neu"><b><?= V::e(V::t('Neu')) ?></b> <?= V::e(V::t('Web-App fürs iPhone, Weg nachgehen')) ?> <?= V::icon('arrow-right', 16) ?></a>
+      <a class="news-pill" href="#neu"><b><?= V::e(V::t('Neu')) ?></b> <?= V::e(V::t('Schritte und Akku pro Tour, Web-App fürs iPhone')) ?> <?= V::icon('arrow-right', 16) ?></a>
       <p class="kicker"><?= V::icon('heart', 16) ?> <?= V::e(V::setting($s, 'badge')) ?></p>
       <h1><?= V::e(V::setting($s, 'title1')) ?> <em><?= V::e(V::setting($s, 'title2')) ?></em></h1>
       <p class="lead"><?= V::e(V::setting($s, 'lead')) ?></p>
@@ -61,10 +61,10 @@ $faq = [
   </div>
   <div class="news-grid">
     <?php foreach ([
+        ['schritte', '0.36', V::t('Schritte und Akku'), V::t('Jede Tour zeigt, wie viele Schritte es waren und wie viel Akku sie gekostet hat. Dazu Schritte pro Tag, Woche, Monat und Jahr, für dich und dein Netzwerk, mit Rangliste. Mit der Android-App.')],
         ['webapp', '0.34', V::t('Web-App fürs iPhone'), V::t('Kein Android? Mom Watch kommt als Web-App auf den Home-Bildschirm des iPhones, mit Push für Erinnerungen, Alarme und Chat. Einchecken, unterwegs melden und die Karte gibt es dort auch. Ohne App Store.')],
         ['weg', '0.33', V::t('Weg nachgehen'), V::t('Im Verlauf zeigt die Karte den ganzen Weg einer Tour, 90 Tage lang. Mit dem eigenen Standort geht man ihn direkt in der App nach, oder schickt ihn an Google Maps oder als GPX-Datei an Komoot.')],
         ['einfach', '0.30', V::t('Fokus Mode im Browser'), V::t('Kein Android-Handy? Die großen Knöpfe gibt es jetzt auch im Browser, am Tablet, Computer oder iPhone. Einmal den Code eingeben, fertig.')],
-        ['map', '0.26', V::t('Karte mit Route'), V::t('Wo ist jemand gerade, und welchen Weg ist er gegangen? Die Karte zeigt es direkt in der App, mit OpenStreetMap statt Google. Nur während der Tour, verschlüsselt.')],
     ] as $i => [$k, $ver, $title, $text]): ?>
       <article class="news-card n<?= $i ?>">
         <div class="news-copy">

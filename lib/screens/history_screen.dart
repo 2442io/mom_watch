@@ -5,6 +5,7 @@ import '../services/api.dart';
 import '../services/i18n.dart';
 import '../services/models.dart';
 import 'help_screen.dart';
+import 'steps_screen.dart' show TripMeters;
 import 'palette.dart';
 import 'trip_map.dart' show openTripMap;
 import 'ui.dart';
@@ -234,10 +235,14 @@ class HistoryTile extends StatelessWidget {
       ),
       title: Text('${c.traveler} · ${c.title.isNotEmpty ? c.title : a.label}', maxLines: 1, overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontWeight: FontWeight.w600)),
-      subtitle: Text('${d.format(c.startedAt)}, ${t.format(c.startedAt)}'
-          '${c.endedAt != null ? '–${t.format(c.endedAt!)}' : ''}'
-          '${bad ? ' · SOS' : ''}'
-          '${c.endKind == 'cancel' ? tr(' · abgebrochen') : ''}', style: TextStyle(color: p.muted, fontSize: 13.5)),
+      subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('${d.format(c.startedAt)}, ${t.format(c.startedAt)}'
+            '${c.endedAt != null ? '–${t.format(c.endedAt!)}' : ''}'
+            '${bad ? ' · SOS' : ''}'
+            '${c.endKind == 'cancel' ? tr(' · abgebrochen') : ''}', style: TextStyle(color: p.muted, fontSize: 13.5)),
+        // Akku-Verbrauch und Schritte der Tour (nur mit der Android-App)
+        if (TripMeters.has(c)) Padding(padding: const EdgeInsets.only(top: 4), child: TripMeters(checkin: c)),
+      ]),
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         if (c.hasTrack)
           Container(
