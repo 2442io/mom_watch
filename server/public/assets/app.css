@@ -412,3 +412,15 @@ body.simple .toast{font-size:19px}
 .pwa-msg.bad{color:var(--danger)}
 .ios-share{display:inline-flex;vertical-align:-3px;color:var(--brand)}
 .card [data-when][hidden]{display:none!important}
+
+/* ───────── Schritte (0.36.0) ───────── */
+.h-link{font-size:14px;font-weight:600;margin-left:10px;text-decoration:none;color:var(--brand);white-space:nowrap}
+.meters-line{font-size:13px;color:var(--ink-2)}
+.period-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px}
+.period-nav b{font-size:17px;text-align:center;flex:1}
+.period-nav a,.period-nav span.off{min-width:40px;min-height:40px;display:inline-grid;place-items:center;border-radius:99px;background:var(--surface-2);text-decoration:none;color:var(--ink);font-size:20px;font-weight:700}
+.period-nav span.off{opacity:.35}
+.cols.dense .col > i{width:min(14px,80%);border-radius:2px 2px 0 0}
+.col.today > i{background:var(--brand-2,var(--brand));filter:brightness(1.1)}
+.col.today .x{color:var(--brand);font-weight:800}
+.steps-note{font-size:14px;color:var(--ink-2);margin:10px 0 0}

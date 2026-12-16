@@ -14,6 +14,7 @@ import 'models.dart';
 import 'i18n.dart';
 import 'outbox.dart';
 import 'fall_detector.dart';
+import 'steps.dart';
 
 /// Server-Adresse, mit der die App gebaut wurde (beim Koppeln änderbar).
 const String kDefaultServer =
@@ -178,6 +179,10 @@ class Api {
     if (mock == null) {
       LiveLocation.follow(live ? mine.id : null, (id, pos) => sendLocation(id, pos), every: mine?.locEvery ?? 0).catchError((_) {});
       FallDetector.follow(mine != null && !mine.startedAt.isAfter(DateTime.now()));
+      // Akku und Schritte der Tour: während der eigenen Tour öfter melden, Schrittzähler angemeldet halten
+      final going = mine != null && !mine.startedAt.isAfter(DateTime.now());
+      SharedPreferences.getInstance().then((p) => p.setBool(ownTripKey, going)).catchError((_) => false);
+      Steps.keep(going);
     }
     dailyState.value = st.daily;
     appState.value = st;
@@ -297,7 +302,13 @@ class Api {
           : _call('GET', '/help');
 
   /// Akkustand melden (für die Warnung bei 15 %). Höchstens alle 10 Minuten, außer der Wert ist neu niedrig.
-  Future<void> battery(int level, bool charging) async => _call('POST', '/battery', {'level': level, 'charging': charging});
+  /// Akku (und Schritte: [stepsLife] = Gesamtsumme, [stepDays] = Schritte pro Tag) melden.
+  Future<void> battery(int level, bool charging, {int? stepsLife, Map<String, int>? stepDays}) async => _call('POST', '/battery', {
+        'level': level,
+        'charging': charging,
+        if (stepsLife != null) 'steps_life': stepsLife,
+        if (stepDays != null && stepDays.isNotEmpty) 'steps_days': stepDays,
+      });
 
   Future<Map<String, dynamic>> _loc() async {
     final pos = await LocationService.current();
@@ -309,7 +320,9 @@ class Api {
   Future<AppState> start(String activity, int minutes) async {
     final loc = await _loc();
     final sec = await _secret('', loc: loc);
-    return _state(await _call('POST', '/checkins', {'activity': activity, 'minutes': minutes, ...(sec ?? loc)}));
+    await Steps.request(once: true);
+    final meter = await meterNow();
+    return _state(await _call('POST', '/checkins', {'activity': activity, 'minutes': minutes, ...(sec ?? loc), if (meter.isNotEmpty) 'meter': meter}));
   }
 
   Future<AppState> extend(String id, int minutes, [String reason = '']) async {
@@ -333,8 +346,10 @@ class Api {
   /// Was der Postausgang später sendet (einmal beim Start eingetragen).
   void registerOutbox() {
     Outbox.runners.addAll({
-      'finish': (it) async => _state(await _call('POST', '/checkins/${it.args['id']}/finish', {'at': it.at.millisecondsSinceEpoch ~/ 1000})),
-      'cancel': (it) async => _state(await _call('POST', '/checkins/${it.args['id']}/cancel', {'reason': it.args['reason'] ?? ''})),
+      'finish': (it) async => _state(await _call('POST', '/checkins/${it.args['id']}/finish',
+          {'at': it.at.millisecondsSinceEpoch ~/ 1000, if (it.args['meter'] is Map) 'meter': it.args['meter']})),
+      'cancel': (it) async => _state(await _call('POST', '/checkins/${it.args['id']}/cancel',
+          {'reason': it.args['reason'] ?? '', if (it.args['meter'] is Map) 'meter': it.args['meter']})),
       'extend': (it) async => _state(await _call('POST', '/checkins/${it.args['id']}/extend', {'minutes': it.args['minutes'], 'reason': it.args['reason'] ?? ''})),
       'daily': (it) async {
         final loc = (it.args['loc'] as Map?)?.cast<String, dynamic>() ?? {};
@@ -380,7 +395,11 @@ class Api {
   }) async {
     final loc = locEvery < 0 ? <String, dynamic>{} : await _loc();
     final sec = await _secret(networks != null ? 'networks=${networks.join(',')}' : '', link: link.trim(), loc: loc);
+    // Akku und Schritte zum Start (Verbrauch und Schritte der Tour stehen danach im Verlauf)
+    await Steps.request(once: true);
+    final meter = startsAt == null ? await meterNow() : <String, dynamic>{};
     return _state(await _call('POST', '/checkins', {
+      if (meter.isNotEmpty) 'meter': meter,
       'activity': activity,
       'until': until.millisecondsSinceEpoch ~/ 1000,
       if (startsAt != null) 'starts_at': startsAt.millisecondsSinceEpoch ~/ 1000,
@@ -409,14 +428,20 @@ class Api {
     return s;
   }
 
-  Future<AppState> cancel(String id, String reason) async => _offline(
-      () async => _state(await _call('POST', '/checkins/$id/cancel', {'reason': reason})),
-      'cancel', {'id': id, 'reason': reason}, tr('Abgebrochen'));
+  Future<AppState> cancel(String id, String reason) async {
+    final meter = await meterNow();
+    return _offline(
+        () async => _state(await _call('POST', '/checkins/$id/cancel', {'reason': reason, if (meter.isNotEmpty) 'meter': meter})),
+        'cancel', {'id': id, 'reason': reason, if (meter.isNotEmpty) 'meter': meter}, tr('Abgebrochen'));
+  }
 
   /// [label]: „Bin zurück“ / „Bin angekommen“ (für die Anzeige im Postausgang).
-  Future<AppState> finish(String id, {String? label}) async => _offline(
-      () async => _state(await _call('POST', '/checkins/$id/finish')),
-      'finish', {'id': id}, label ?? tr('Bin zurück'));
+  Future<AppState> finish(String id, {String? label}) async {
+    final meter = await meterNow();
+    return _offline(
+        () async => _state(await _call('POST', '/checkins/$id/finish', {if (meter.isNotEmpty) 'meter': meter})),
+        'finish', {'id': id, if (meter.isNotEmpty) 'meter': meter}, label ?? tr('Bin zurück'));
+  }
 
   /// Standort zur laufenden Meldung schicken. [pos] aus dem Live-Standort, sonst wird neu gemessen.
   /// loc_ts = Messzeit, damit ein älterer Fix nicht als „jetzt“ angezeigt wird.
@@ -426,6 +451,7 @@ class Api {
     final l = {'lat': pos.latitude, 'lng': pos.longitude, 'acc': pos.accuracy};
     final sec = await _secret('checkin=$id', loc: l);
     await _call('POST', '/checkins/$id/location', {...(sec ?? l), 'loc_ts': pos.timestamp.millisecondsSinceEpoch ~/ 1000});
+    reportBattery(); // Akku und Schritte der Tour nebenbei (höchstens alle 5 Minuten)
   }
 
   /// Notruf: Standort verschlüsselt; klappt das nicht (kein Netz zum Schlüsselholen), lieber unverschlüsselt als gar nicht.
@@ -634,6 +660,10 @@ class Api {
 
   Future<HistoryPage> history({String group = 'week', int page = 0}) async =>
       HistoryPage.fromJson(await _call('GET', '/history?group=$group&page=$page'));
+
+  /// Schritte: [period] day|week|month|year, [offset] 0 = jetzt, 1 = davor …; [scope] '' = ich und alle aus meinen Netzwerken, sonst Netzwerk-ID.
+  Future<StepStats> stepStats({String period = 'week', int offset = 0, String scope = ''}) async =>
+      StepStats.fromJson(await _call('GET', '/steps?period=$period&offset=$offset&network=${Uri.encodeQueryComponent(scope)}'));
 
   Future<Map<String, dynamic>> stats({int days = 30, String? network}) async =>
       _call('GET', '/stats?days=$days${network != null ? '&network=$network' : ''}');

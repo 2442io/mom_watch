@@ -9,7 +9,7 @@ $maxD = max(1, ...array_column($s['weekdays'], 1));
 $maxP = max(1, ...array_column($s['people'] ?: [['trips' => 1]], 'trips'));
 $maxA = max(1, ...array_column($s['activities'] ?: [['trips' => 1]], 'trips'));
 ?>
-<h1>Statistik</h1>
+<h1>Statistik <a class="h-link" href="<?= V::url('/schritte') ?>">👣 Schritte</a></h1>
 <p class="lead"><?= V::e($s['period']) ?><?= $s['network'] ? ' · ' . V::e(current(array_filter($s['networks'], fn($n) => $n['id'] === $s['network']))['name'] ?? '') : ' · alle deine Netzwerke' ?></p>
 
 <div class="filters" role="group" aria-label="Zeitraum und Netzwerk">

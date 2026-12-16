@@ -4,6 +4,19 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.36.0
+- Neu: **Akku und Schritte pro Tour.** Die Android-App merkt sich beim Start einer Unterwegs-Meldung den Akkustand und den Schrittzähler des Handys und meldet beides während der Tour etwa alle 5 Minuten (mit dem Standort bzw. im Hintergrund).
+  - **Verlauf** (App und Web): bei jeder Tour „Akku −9 %“ und „4.210 Schritte“. Wurde unterwegs geladen, steht „Akku 41 → 88 % (geladen)“ dabei.
+  - **Laufende Tour**: Das Netzwerk sieht den aktuellen Akkustand (unter 20 % in Orange) und die Schritte bisher.
+  - Beim Beenden ohne Netz wird der Stand beim Drücken mitgeschickt. Beenden Mitreisende die Tour, zählen die zuletzt gemeldeten Werte.
+- Neu: **Schritte pro Person und Netzwerk** für **Tag, Woche, Monat und Jahr** (App: Übersicht › „Schritte“, Statistik › 👣, Einstellungen › Schritte; Web: `/schritte`, verlinkt bei Verlauf und Statistik).
+  - Große Zahl mit ungefährer Strecke, Ø pro Tag und bester Tag; Balken pro Tag (Woche, Monat) bzw. pro Monat (Jahr), heute hervorgehoben; Rangliste aller im Netzwerk. Beim Tag Vergleich mit dem Schnitt der 7 Tage davor.
+  - Mit den Pfeilen zurückblättern (Vorwoche, Vormonat, Vorjahr), bei mehreren Netzwerken eines auswählen.
+  - Es sieht nur, wer in einem gemeinsamen Netzwerk ist. Mama-Handys zählen mit.
+- **Schritte gibt es nur mit der Android-App** (Schrittzähler des Handys, wie bei Samsung Health; ab Android 10 mit der Freigabe „Körperliche Aktivität“, die App fragt beim ersten Unterwegs einmal). Am iPhone (Web-App) und im Browser gibt es weder Schritte noch Akku, dort steht „Ohne Schritte“. Abschalten: Einstellungen › Schritte zählen.
+- Hilfe (App und Web): zwei neue Fragen zu Schritten und Akku. Webseite: „Das ist neu“ zeigt „Schritte und Akku“.
+- Server-Upload (Datenbankänderung `019_meters`, läuft von selbst), Webseiten-Upload und neue App nötig.
+
 ## 0.35.1
 - Fehler behoben: Wer **früher einmal Verwalter** geworden war (z. B. über eine alte SSO-Rolle), blieb es auch ohne die Rolle „admin“ im SSO und sah weiter „System“. 0.35.0 hat das nur für Rollen erkannt, die ab 0.35.0 vergeben wurden.
 - Jetzt merkt sich Mom Watch, woher die Rechte kommen: **erste Person** (richtet ein), **in System › Verwalter ernannt** oder **SSO-Rolle „admin“**. Rechte aus dem SSO gelten nur, solange die Rolle besteht, und werden bei jedem Aufruf im Browser abgeglichen. Der letzte Verwalter bleibt immer.

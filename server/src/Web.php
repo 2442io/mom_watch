@@ -180,6 +180,12 @@ final class Web
                 'messages' => Chat::messages($chat, $me)]);
             return;
         }
+        if ($path === '/schritte') {
+            $net = isset($_GET['netz']) && $_GET['netz'] !== '' ? (string) $_GET['netz'] : null;
+            View::page('steps', ['me' => $me, 'tab' => 'stats', 'title' => 'Schritte',
+                's' => Steps::stats($me, (string) ($_GET['zeit'] ?? 'week'), (int) ($_GET['zurueck'] ?? 0), $net)]);
+            return;
+        }
         if ($path === '/statistik') {
             $days = (int) ($_GET['tage'] ?? 30);
             $net = isset($_GET['netz']) && $_GET['netz'] !== '' ? (string) $_GET['netz'] : null;

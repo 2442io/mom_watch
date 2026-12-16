@@ -122,6 +122,10 @@ $share = '<a class="btn ' . ($isAlarm ? 'outline' : 'quiet') . '" href="https://
     <?php $le = (int) ($c['loc_every'] ?? 0); ?>
     <span class="chip"><?= V::icon('map', 14) ?> <?= $le < 0 ? 'Standort nicht geteilt' : ($le === 0 ? 'Standort live' : "Standort alle $le Min.") ?></span>
     <?php foreach ($c['networks'] as $n): ?><span class="chip"><?= V::icon('users', 14) ?> <?= V::e($n['name']) ?></span><?php endforeach; ?>
+    <?php if (isset($c['battery_end'])): $used = !empty($c['battery_charged']) || !isset($c['battery_start']) ? 0 : max(0, (int) $c['battery_start'] - (int) $c['battery_end']); ?>
+      <span class="chip"<?= (int) $c['battery_end'] <= 20 ? ' style="color:var(--warn)"' : '' ?>>🔋 Akku <?= (int) $c['battery_end'] ?> %<?= $used ? ' (−' . $used . ')' : '' ?></span>
+    <?php endif; ?>
+    <?php if (!empty($c['steps'])): ?><span class="chip">👣 <?= number_format((int) $c['steps'], 0, ',', '.') ?> Schritte</span><?php endif; ?>
   </div>
 
   <?php if ($isAlarm && !$own): ?>

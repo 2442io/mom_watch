@@ -26,6 +26,7 @@ import 'help_screen.dart';
 import 'trip_map.dart';
 import 'stats_screen.dart';
 import 'history_screen.dart';
+import 'steps_screen.dart';
 import 'season.dart';
 import 'weather_card.dart';
 import '../services/weather.dart';
@@ -345,6 +346,7 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
                     if (b.title != null) SectionTitle(b.title!),
                     FadeSlideIn(index: i++, child: b.child),
                   ],
+                  const StepsTodayCard(),
                   if (s.recent.isNotEmpty) ...[
                     SectionTitle(tr('Verlauf'),
                         trailing: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -689,6 +691,12 @@ class _OpenCard extends StatelessWidget {
           if (c.extensions > 0) _Meta(icon: Icons.more_time_rounded, text: tr('{n}× verlängert', {'n': c.extensions})),
           if (c.locAt != null) _Meta(icon: Icons.my_location_rounded, text: tr('Standort von {t}', {'t': t.format(c.locAt!)})),
           if (c.locEvery != 0) _Meta(icon: c.locEvery < 0 ? Icons.location_off_rounded : Icons.timer_outlined, text: c.locLabel),
+          // Akku und Schritte unterwegs (nur Android-App der Person)
+          if (c.batteryEnd != null)
+            _Meta(
+                icon: (c.batteryEnd ?? 100) <= 20 ? Icons.battery_alert_rounded : Icons.battery_5_bar_rounded,
+                text: tr('Akku {n} %', {'n': c.batteryEnd}) + ((c.batteryUsed ?? 0) > 0 ? ' (−${c.batteryUsed})' : '')),
+          if (c.steps != null && c.steps! > 0) _Meta(icon: Icons.directions_walk_rounded, text: tr('{n} Schritte', {'n': stepsFmt(c.steps!)})),
         ]),
         // Karte mit Route direkt in der App (OpenStreetMap), antippen = große Karte
         if (c.locAt != null && c.locEvery >= 0) ...[

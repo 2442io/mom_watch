@@ -198,6 +198,13 @@ class Checkin {
   final DateTime escalateAt;
   final String? activityLabel; // eigene Aktivität
   final String? emoji;
+  /// Akku in % zu Beginn und zuletzt (Ende), ob zwischendurch geladen wurde; Schritte der Tour (nur Android-App).
+  final int? batteryStart, batteryEnd;
+  final bool batteryCharged;
+  final int? steps;
+
+  /// Verbrauchter Akku in Prozentpunkten (null, wenn unbekannt oder geladen).
+  int? get batteryUsed => batteryStart == null || batteryEnd == null || batteryCharged ? null : (batteryStart! - batteryEnd!).clamp(0, 100);
 
   /// Aktivität der Meldung – auch eine eigene („Auszeit“ 🧘).
   Activity get act {
@@ -248,6 +255,10 @@ class Checkin {
     required this.escalateAt,
     this.activityLabel,
     this.emoji,
+    this.batteryStart,
+    this.batteryEnd,
+    this.batteryCharged = false,
+    this.steps,
   });
 
   /// Geplant: beginnt erst in der Zukunft.
@@ -317,6 +328,10 @@ class Checkin {
             : _ts(j['escalate_at']),
         activityLabel: j['activity_label'] as String?,
         emoji: j['emoji'] as String?,
+        batteryStart: (j['battery_start'] as num?)?.toInt(),
+        batteryEnd: (j['battery_end'] as num?)?.toInt(),
+        batteryCharged: j['battery_charged'] == true,
+        steps: (j['steps'] as num?)?.toInt(),
       );
 }
 
@@ -692,5 +707,106 @@ class HistoryPage {
         (j['page'] as num?)?.toInt() ?? 0,
         [for (final p in (j['periods'] as List? ?? [])) HistoryPeriod.fromJson(Map<String, dynamic>.from(p as Map))],
         j['more'] == true,
+      );
+}
+
+
+/// Schritt-Statistik (GET /api/steps) für Tag, Woche, Monat oder Jahr, pro Person und gesamt.
+class StepStats {
+  final String period; // day | week | month | year
+  final int offset;
+  final String label; // „Diese Woche“, „Dezember 2026“ … (vom Server, deutsch; die App baut ihr eigenes)
+  final DateTime from, to; // to = erster Tag danach
+  final String scope; // '' = alle, sonst Netzwerk-ID
+  final List<(String id, String name)> networks;
+  /// Balken: bei Woche/Monat ein Tag pro Balken, beim Jahr ein Monat.
+  final List<DateTime> buckets;
+  final List<StepPerson> people;
+  final bool more; // gibt es ältere Zeiträume mit Daten?
+
+  StepStats({
+    required this.period,
+    required this.offset,
+    this.label = '',
+    required this.from,
+    required this.to,
+    this.scope = '',
+    this.networks = const [],
+    this.buckets = const [],
+    this.people = const [],
+    this.more = false,
+  });
+
+  /// Summe aller Personen pro Balken.
+  List<int> get sum => [for (var i = 0; i < buckets.length; i++) people.fold(0, (a, p) => a + (i < p.series.length ? p.series[i] : 0))];
+  int get total => people.fold(0, (a, p) => a + p.total);
+  bool get empty => people.every((p) => p.total == 0);
+
+  static DateTime _day(dynamic s) {
+    final p = '$s'.split('-').map(int.parse).toList();
+    return DateTime(p[0], p.length > 1 ? p[1] : 1, p.length > 2 ? p[2] : 1);
+  }
+
+  factory StepStats.fromJson(Map<String, dynamic> j) => StepStats(
+        period: '${j['period'] ?? 'week'}',
+        offset: (j['offset'] as num?)?.toInt() ?? 0,
+        label: '${j['label'] ?? ''}',
+        from: _day(j['from']),
+        to: _day(j['to']),
+        scope: '${j['network'] ?? ''}',
+        networks: [
+          for (final n in (j['networks'] as List? ?? []))
+            if (n is Map) ('${n['id']}', '${n['name']}'),
+        ],
+        buckets: [for (final b in (j['buckets'] as List? ?? [])) _day(b)],
+        people: [
+          for (final p in (j['people'] as List? ?? []))
+            if (p is Map) StepPerson.fromJson(p.cast<String, dynamic>()),
+        ],
+        more: j['more'] == true,
+      );
+}
+
+class StepPerson {
+  final String id, name;
+  final bool me;
+  final List<int> series;
+  final int total;
+  /// Durchschnitt pro Tag mit Daten; [days] = Tage mit Daten im Zeitraum.
+  final int avg, days;
+  /// Bester Tag im Zeitraum (beim Jahr: bester Tag im ganzen Jahr).
+  final DateTime? bestDay;
+  final int best;
+  /// Beim Tag: Durchschnitt der 7 Tage davor (zum Vergleich).
+  final int? avg7;
+  /// Zählt die Person überhaupt Schritte (Android-App mit Schrittzähler)? Sonst „keine Daten“.
+  final bool counts;
+
+  StepPerson({
+    required this.id,
+    required this.name,
+    this.me = false,
+    this.series = const [],
+    this.total = 0,
+    this.avg = 0,
+    this.days = 0,
+    this.bestDay,
+    this.best = 0,
+    this.avg7,
+    this.counts = true,
+  });
+
+  factory StepPerson.fromJson(Map<String, dynamic> j) => StepPerson(
+        id: '${j['id']}',
+        name: '${j['name']}',
+        me: j['me'] == true,
+        series: [for (final v in (j['series'] as List? ?? [])) (v as num).toInt()],
+        total: (j['total'] as num?)?.toInt() ?? 0,
+        avg: (j['avg'] as num?)?.toInt() ?? 0,
+        days: (j['days'] as num?)?.toInt() ?? 0,
+        bestDay: j['best_day'] == null ? null : StepStats._day(j['best_day']),
+        best: (j['best'] as num?)?.toInt() ?? 0,
+        avg7: (j['avg7'] as num?)?.toInt(),
+        counts: j['counts'] != false,
       );
 }

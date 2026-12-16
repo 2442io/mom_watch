@@ -4,6 +4,7 @@ import '../services/api.dart';
 import 'motion.dart';
 import '../services/i18n.dart';
 import 'help_screen.dart';
+import 'steps_screen.dart';
 
 /// Statistik: wie oft, wie lange, wie pünktlich – für die eigenen Netzwerke.
 class StatsScreen extends StatefulWidget {
@@ -47,7 +48,14 @@ class _StatsScreenState extends State<StatsScreen> {
     final nets = (s?['networks'] as List?) ?? [];
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Statistik')), actions: const [HelpButton()]),
+      appBar: AppBar(title: Text(tr('Statistik')), actions: [
+        IconButton(
+          tooltip: tr('Schritte'),
+          icon: const Icon(Icons.directions_walk_rounded),
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StepsScreen())),
+        ),
+        const HelpButton(),
+      ]),
       body: RefreshIndicator(
         onRefresh: _load,
         child: ListView(
