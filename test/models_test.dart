@@ -10,6 +10,15 @@ void main() {
     expect(activityByKey('garten').emoji, '🌷');
   });
 
+  test('jede Aktivität steht in genau einer Reihe von „Ich bin unterwegs“', () {
+    final all = [for (final (_, keys) in activityGroups) ...keys];
+    expect(all.toSet().length, all.length);
+    expect(all.toSet(), activities.map((a) => a.key).toSet());
+    for (final (label, _) in activityGroups) {
+      expect(en.containsKey(label), isTrue, reason: label);
+    }
+  });
+
   test('state from server JSON', () {
     final s = AppState.fromJson({
       'me': {'id': 'a', 'name': 'Mama', 'role': 'mama'},

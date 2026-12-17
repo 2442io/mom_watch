@@ -4,6 +4,14 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.38.0
+- **„Ich bin unterwegs“ viel kürzer** – fast alles passt jetzt auf einen Bildschirm, statt etwa viermal scrollen:
+  - Die Aktivitäten stehen in **drei Reihen, die man seitlich wischt**: *Alltag*, *Sport & Natur*, *Wege & Eigene* (dort auch die eigenen Aktivitäten und „Eigenes …“). Die nächste Kachel schaut am Rand heraus, damit man sieht, dass es weitergeht. Kacheln etwas kleiner, lange Namen („Gassi gehen“) werden verkleinert statt abgeschnitten.
+  - **Zuletzt genutzt zuerst:** Die zuletzt gemeldete Aktivität ist schon ausgewählt, und zuletzt genutzte stehen in ihrer Reihe vorne. Auch die Standort-Einstellung bleibt wie beim letzten Mal (nur auf diesem Handy gespeichert).
+  - **„Wer & wie“ eingeklappt mit Zusammenfassung:** *Wer soll es wissen?* („Alle 4 Netzwerke · 7 Personen“), *Wer ist mit dabei?* („Nur ich“), *Standort teilen* („Live“) und *Details* (Titel, Link, Notiz). Antippen klappt die Auswahl auf. Fehlt ein Netzwerk, wird die Zeile rot und klappt beim Melden von selbst auf.
+  - **Wann?** kompakter: die Dauer steht direkt bei „Zurück spätestens“, die Schnellknöpfe +1/+3/+6 Std und „Dauer“ sind gleich breit (vorher wurde „Dauer“ abgeschnitten).
+- Der Fokus Mode (Mama) ist unverändert: dort gibt es weiterhin nur die großen Alltags-Kacheln.
+
 ## 0.37.0
 - **„System“ heißt jetzt „Admin“** (App und Web, Deutsch und Englisch). Im Web ist der Reiter jetzt `/admin`; alte Links auf `/system` leiten weiter. Wer kein Admin ist, sieht den Bereich weiterhin nicht (404 bzw. 403).
 - Behoben: **Admin-Bereich in der App nicht zu finden.** Er war ein unauffälliger Knopf mitten in den Einstellungen und erschien erst nach einem Reiterwechsel, wenn der Server-Stand später kam. Jetzt steht „Admin“ als eigene Karte ganz oben in den Einstellungen und erscheint sofort, sobald der Server antwortet.

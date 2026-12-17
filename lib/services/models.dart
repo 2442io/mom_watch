@@ -47,6 +47,14 @@ const activities = <Activity>[
   Activity('sonstiges', 'Unterwegs', '📍'),
 ];
 
+/// „Ich bin unterwegs“: drei wischbare Reihen statt eines langen Rasters.
+/// Jede eingebaute Aktivität steht in genau einer Reihe; eigene kommen in die letzte.
+const activityGroups = <(String, List<String>)>[
+  ('Alltag', ['garten', 'einkaufen', 'spazieren', 'gassi', 'arzt', 'apotheke', 'friseur', 'besuch', 'kirche', 'friedhof', 'post']),
+  ('Sport & Natur', ['wandern', 'rad', 'laufen', 'schwimmen', 'ski']),
+  ('Wege & Eigene', ['auto', 'arbeit', 'reise', 'sonstiges']),
+];
+
 /// Was Mama in ihrer großen Ansicht sieht: der Alltag, ohne Sport und Arbeitsweg, damit die Liste kurz bleibt.
 const seniorActivityKeys = {
   'garten', 'einkaufen', 'spazieren', 'gassi', 'arzt', 'apotheke', 'friseur', 'besuch',
