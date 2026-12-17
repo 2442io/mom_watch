@@ -4,6 +4,11 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.38.2
+- **Verlauf: Antippen springt direkt zum Weg.** In der Übersicht hatte der Verlauf keine Angabe, ob es eine gespeicherte Route gibt – deshalb tat ein Tippen auf „col · Gassi gehen“ nichts. Jetzt zeigen Einträge mit Route auch in der Übersicht das grüne **„Weg“** und öffnen beim Antippen gleich die Karte (nachgehen, Google Maps, GPX). Im Web führt der Eintrag direkt zur Karte (`/m/…#karte`).
+- **Schritte-Statistik: kein Geister-Balken mehr.** Beim Wechsel von *Woche* auf *Monat* wurden kurz noch die 7 Wochen-Balken gezeichnet – der Donnerstag (17.12.) landete so am 4. des Monats und verschwand, sobald die Monatszahlen da waren. Jetzt bleiben die alten Zahlen blass und die Balken erscheinen erst mit den richtigen Daten. Eine verspätete Antwort für einen anderen Zeitraum überschreibt die neue nicht mehr.
+- **Schritte heute gleich wie in der Übersicht.** Die Statistik meldet beim Öffnen (und beim Herunterziehen) zuerst den aktuellen Schrittzähler an den Server; vorher konnte sie bis zu 30 Minuten hinterher sein (5 567 in der Übersicht, 5 412 in der Statistik). Die Übersicht liest den Zähler ebenfalls frisch.
+
 ## 0.38.1
 - **Lauter Alarm: jede Zeile ist antippbar.** Die grünen Haken sind keine Schalter, sie zeigen nur, was Android erlaubt. Jetzt öffnet ein Tippen auf eine Zeile direkt die passende Android-Einstellung, auch wenn der Haken schon grün ist (kleiner Pfeil rechts, darunter steht, wo es in Android liegt):
   - *Benachrichtigungen* → Benachrichtigungen von Mom Watch, *Alarm-Meldungen* und *„Nicht stören“ überschreiben* → Meldungsart „Alarm“, *Vollbild-Alarm* → Vollbild-Meldungen, *Wecker-Lautstärke* → Töne & Lautstärke, *Akku* → App-Info (dort „Akku“).

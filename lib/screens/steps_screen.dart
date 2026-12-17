@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../services/api.dart';
+import '../services/battery_service.dart' show reportBattery;
 import '../services/i18n.dart';
 import '../services/models.dart';
 import '../services/steps.dart';
@@ -33,6 +34,13 @@ class _StepsScreenState extends State<StepsScreen> {
   String? _error;
   bool _busy = false;
   StepStatus? _own;
+  int _seq = 0; // nur die Antwort auf die letzte Anfrage zählt
+  String _shown = ''; // Zeitraum/Netzwerk, zu dem [_s] gehört
+
+  String get _want => '$_period|$_offset|$_scope';
+
+  /// Die angezeigten Zahlen gehören (noch) zu einem anderen Zeitraum, z. B. kurz nach „Woche“ → „Monat“.
+  bool get _stale => _s != null && widget.preview == null && _shown != _want;
 
   @override
   void initState() {
@@ -42,26 +50,37 @@ class _StepsScreenState extends State<StepsScreen> {
       _period = widget.preview!.period;
       _offset = widget.preview!.offset;
     } else {
-      _load();
+      _load(report: true);
     }
     Steps.status().then((s) {
       if (mounted) setState(() => _own = s);
     });
   }
 
-  Future<void> _load() async {
+  /// [report]: vorher die eigenen Schritte melden, damit „heute“ zur Übersicht passt (sonst bis zu 30 Min. alt).
+  Future<void> _load({bool report = false}) async {
     if (widget.preview != null) return;
+    final seq = ++_seq;
+    final want = _want;
     setState(() => _busy = true);
     try {
+      if (report) {
+        try {
+          await reportBattery(force: true).timeout(const Duration(seconds: 6));
+        } catch (_) {}
+      }
       final s = await Api.instance.stepStats(period: _period, offset: _offset, scope: _scope);
-      if (mounted) setState(() {
+      // Eine ältere Anfrage (anderer Zeitraum), die später ankommt, darf die neue nicht überschreiben.
+      if (!mounted || seq != _seq) return;
+      setState(() {
         _s = s;
+        _shown = want;
         _error = null;
       });
     } catch (e) {
-      if (mounted) setState(() => _error = '$e');
+      if (mounted && seq == _seq) setState(() => _error = '$e');
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted && seq == _seq) setState(() => _busy = false);
     }
   }
 
@@ -130,7 +149,7 @@ class _StepsScreenState extends State<StepsScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(tr('Schritte')), actions: const [HelpButton()]),
       body: RefreshIndicator(
-        onRefresh: _load,
+        onRefresh: () => _load(report: true),
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
@@ -199,14 +218,23 @@ class _StepsScreenState extends State<StepsScreen> {
             if (_error != null) SoftCard(tint: p.warnSoft, child: Text(_error!)),
             if (s == null && _error == null) const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())),
             if (s != null) ...[
-              _Hero(stats: s, me: me, label: _label(s)),
+              // Bis die Zahlen zum neuen Zeitraum da sind: alte blass, keine Balken (sonst landen z. B. die
+              // 7 Wochen-Balken kurz auf dem 1.–7. des Monats und verschwinden dann wieder).
+              AnimatedOpacity(
+                opacity: _stale ? .45 : 1,
+                duration: Motion.pop,
+                child: _Hero(stats: s, me: me, label: _label(s)),
+              ),
               if (s.period != 'day' && counting.isNotEmpty) ...[
                 SectionTitle(sel == null ? (counting.length > 1 ? tr('Alle zusammen') : tr('Verlauf')) : (sel.me ? tr('Du') : sel.name),
                     trailing: sel == null
                         ? null
                         : TextButton(onPressed: () => setState(() => _person = null), child: Text(tr('Alle zusammen')))),
                 SoftCard(
-                  child: _Bars(
+                  child: _stale
+                      ? const SizedBox(height: 150.0 + 32 + 22, child: Center(child: CircularProgressIndicator()))
+                      : _Bars(
+                    key: ValueKey('$_shown|$_person'),
                     values: series,
                     labels: [for (final (i, b) in s.buckets.indexed) _bucketLabel(s.period, b, i, s.buckets.length)],
                     longLabels: [for (final b in s.buckets) _bucketLong(s.period, b)],
@@ -385,7 +413,7 @@ class _Bars extends StatefulWidget {
   final List<String> labels, longLabels;
   final Color color;
   final int? highlight;
-  const _Bars({required this.values, required this.labels, required this.longLabels, required this.color, this.highlight});
+  const _Bars({super.key, required this.values, required this.labels, required this.longLabels, required this.color, this.highlight});
 
   @override
   State<_Bars> createState() => _BarsState();
@@ -489,7 +517,8 @@ class _StepsTodayCardState extends State<StepsTodayCard> {
     }
     final st = await Steps.status();
     if (!st.available) return; // kein Schrittzähler (oder kein Android): Schritte nur über Statistik
-    final b = st.ready ? await Steps.lastBook() : null;
+    // frisch vom Sensor lesen (das Buch allein kann bis zu 15 Min. alt sein)
+    final b = st.ready ? (await Steps.sample() ?? await Steps.lastBook()) : null;
     if (mounted) setState(() {
       _show = true;
       _today = b?.today(DateTime.now());

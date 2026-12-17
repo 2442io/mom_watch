@@ -425,3 +425,4 @@ body.simple .toast{font-size:19px}
 .col.today > i{background:var(--brand-2,var(--brand));filter:brightness(1.1)}
 .col.today .x{color:var(--brand);font-weight:800}
 .steps-note{font-size:14px;color:var(--ink-2);margin:10px 0 0}
+.timeline .chip.way{color:var(--brand);font-size:13px;margin-right:6px;flex:none}
