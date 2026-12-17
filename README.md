@@ -24,8 +24,8 @@ server/          PHP-App (läuft wie das SSO auf easyname, hinter der Weiche ode
   health.php     Gesundheits-Check für die Weiche, prüft auch die Verbindung nach außen (ntfy)
   cron.php       Timer (Cron alle 5 Minuten)
 website/         Öffentliche Webseite (eigenes Paket, ohne Datenbank, Texte kommen vom Server über /api/site)
-deploy/weiche/   Weiche 1.7.0 mit zwei Bereichen: Server (data/app.php) und Webseite (areas/web/) → momwatch-weiche.zip
-  lib/sso-client.php   SSO-Kit (unverändert aus dem SSO v48)
+deploy/weiche/   Weiche 1.7.1 mit zwei Bereichen: Server (data/app.php) und Webseite (areas/web/) → momwatch-weiche.zip
+  lib/sso-client.php   SSO-Client 1.3.1 (unverändert aus dem SSO)
 lib/             Android-App (Flutter)
 .github/workflows/build.yml   Tests, APK und Server-ZIP – nichts lokal zu installieren
 ```

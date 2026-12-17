@@ -4,6 +4,10 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.38.3
+- **Neuer SSO-Client 1.3.1** (Server und Weiche). Die Anmeldung über das SSO fragt das SSO jetzt zuerst über IPv4 an und versucht es bei einem Verbindungsfehler automatisch noch einmal. Hilft, wenn der Hoster einen Server die eigene IPv6-Adresse nicht erreichen lässt (SSO und Mom Watch auf demselben Server) – dann scheiterte der Login bisher mit „http request failed“. Im Fehlerlog steht jetzt auch der genaue Grund.
+- **Weiche 1.7.1**: enthält denselben SSO-Client (für die Anmeldung an `/control`). Eigene Anpassungen (SSO-Adresse, eigener Cookie-Name) bleiben erhalten.
+
 ## 0.38.2
 - **Verlauf: Antippen springt direkt zum Weg.** In der Übersicht hatte der Verlauf keine Angabe, ob es eine gespeicherte Route gibt – deshalb tat ein Tippen auf „col · Gassi gehen“ nichts. Jetzt zeigen Einträge mit Route auch in der Übersicht das grüne **„Weg“** und öffnen beim Antippen gleich die Karte (nachgehen, Google Maps, GPX). Im Web führt der Eintrag direkt zur Karte (`/m/…#karte`).
 - **Schritte-Statistik: kein Geister-Balken mehr.** Beim Wechsel von *Woche* auf *Monat* wurden kurz noch die 7 Wochen-Balken gezeichnet – der Donnerstag (17.12.) landete so am 4. des Monats und verschwand, sobald die Monatszahlen da waren. Jetzt bleiben die alten Zahlen blass und die Balken erscheinen erst mit den richtigen Daten. Eine verspätete Antwort für einen anderen Zeitraum überschreibt die neue nicht mehr.
