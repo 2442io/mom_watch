@@ -4,8 +4,9 @@ import 'package:intl/intl.dart';
 
 import '../services/api.dart';
 import '../services/i18n.dart';
+import 'help_screen.dart';
 
-/// Verwaltung für Admins: alles aus „System“ im Web.
+/// Admin-Bereich (früher „System“): alles, was den ganzen Server betrifft – wie /admin im Web.
 class AdminScreen extends StatefulWidget {
   const AdminScreen({super.key});
 
@@ -38,7 +39,7 @@ class _AdminScreenState extends State<AdminScreen> {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
       }
     } catch (e) {
-      // Keine Verwaltungsrechte (mehr): System-Bereich gar nicht erst zeigen
+      // Keine Admin-Rechte (mehr): Bereich gar nicht erst zeigen
       if (e is ApiException && e.status == 403 && mounted) {
         Navigator.of(context).maybePop();
         return;
@@ -122,7 +123,7 @@ class _AdminScreenState extends State<AdminScreen> {
     final missing = status.where((s) => s['ok'] != true).length;
     final day = DateFormat('E d.M. HH:mm', I18n.locale);
     return Scaffold(
-      appBar: AppBar(title: const Text('System')),
+      appBar: AppBar(title: Text(tr('Admin'))),
       body: RefreshIndicator(
         onRefresh: () => _run(''),
         child: ListView(
@@ -147,7 +148,23 @@ class _AdminScreenState extends State<AdminScreen> {
                     ),
                 ]),
               ),
-              _section(tr('Verwalter')),
+              Builder(builder: (context) {
+                final n = (d['questions_open'] as num?)?.toInt() ?? 0;
+                return Card(
+                  child: ListTile(
+                    leading: Badge(isLabelVisible: n > 0, label: Text('$n'), child: const Icon(Icons.forum_rounded)),
+                    title: Text(tr('Fragen von Nutzern')),
+                    subtitle: Text(n == 0 ? tr('Alles beantwortet.') : n == 1 ? tr('1 Frage wartet auf Antwort') : tr('{n} Fragen warten auf Antwort', {'n': n})),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpScreen(inbox: true))).then((_) => _run('')),
+                  ),
+                );
+              }),
+              if (d['ops'] is Map) ...[
+                _section(tr('Betrieb (letzte {n} Tage)', {'n': d['ops']['days'] ?? 30})),
+                _Ops(d['ops'] as Map),
+              ],
+              _section(tr('Admins')),
               Builder(builder: (context) {
                 final admins = ((d['admins'] as List?) ?? const []).cast<Map>();
                 final n = admins.where((a) => a['admin'] == true).length;
@@ -155,7 +172,7 @@ class _AdminScreenState extends State<AdminScreen> {
                   child: Column(children: [
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                      child: Text(tr('Nur Verwalter sehen „System“, im Web und in der App. Alle anderen sehen den Bereich nicht und der Server lässt sie auch nicht hinein.'),
+                      child: Text(tr('Nur Admins sehen den Bereich „Admin“, im Web und in der App. Alle anderen sehen ihn nicht und der Server lässt sie auch nicht hinein.'),
                           style: const TextStyle(fontSize: 14)),
                     ),
                     for (final a in admins)
@@ -164,18 +181,18 @@ class _AdminScreenState extends State<AdminScreen> {
                             color: a['admin'] == true ? Colors.green : null),
                         title: Text('${a['name']}${a['id'] == d['me'] ? ' (${tr('du')})' : ''}'),
                         subtitle: Text([
-                          if (a['admin'] == true) tr('Verwalter'),
+                          if (a['admin'] == true) tr('Admin'),
                           if ('${a['email']}'.isNotEmpty) '${a['email']}',
                           if (a['sso'] == true) tr('Rolle „admin“ im SSO'),
                         ].join(' · ')),
                         trailing: a['admin'] != true
                             ? TextButton(
                                 onPressed: _busy ? null : () => _run('admins', {'id': a['id'], 'on': true}),
-                                child: Text(tr('Zum Verwalter machen')))
+                                child: Text(tr('Zum Admin machen')))
                             : (a['sso'] != true && n > 1)
                                 ? TextButton(
                                     onPressed: _busy ? null : () => _run('admins', {'id': a['id'], 'on': false}),
-                                    child: Text(tr('Rechte entziehen')))
+                                    child: Text(tr('Admin-Rechte entziehen')))
                                 : null,
                       ),
                   ]),
@@ -325,7 +342,7 @@ class _AdminScreenState extends State<AdminScreen> {
               ),
               Padding(
                 padding: const EdgeInsets.all(16),
-                child: Text('Server ${d['version']}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 13)),
+                child: Text('Server ${d['version']}${d['server_url'] != null ? '\n${d['server_url']}' : ''}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 13)),
               ),
             ],
           ],
@@ -333,4 +350,47 @@ class _AdminScreenState extends State<AdminScreen> {
       ),
     );
   }
+}
+
+/// Betrieb: Zustellung, Handys, Personen des ganzen Servers (früher in der Statistik).
+class _Ops extends StatelessWidget {
+  final Map y;
+  const _Ops(this.y);
+
+  Widget _kpi(BuildContext context, String label, String value, String sub) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 2),
+        Text(value, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()])),
+        Text(sub, style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
+      ]),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(children: [
+        Row(children: [
+          Expanded(
+              child: _kpi(context, tr('Benachrichtigungen'), '${y['sent']}',
+                  y['delivered_pct'] == null ? tr('noch keine') : tr('{p} % zugestellt', {'p': y['delivered_pct']}))),
+          const SizedBox(width: 10),
+          Expanded(child: _kpi(context, tr('Über Push'), '${y['via_push']}', tr('{n} über ntfy', {'n': y['via_ntfy']}))),
+        ]),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(
+              child: _kpi(context, tr('Handys'), '${y['devices']}',
+                  tr('{a} aktiv · {p} mit Push', {'a': y['devices_active_7d'], 'p': y['devices_push']}))),
+          const SizedBox(width: 10),
+          Expanded(child: _kpi(context, tr('Personen'), '${y['members']}', tr('in {n} Netzwerken', {'n': y['networks']}))),
+        ]),
+      ]);
 }

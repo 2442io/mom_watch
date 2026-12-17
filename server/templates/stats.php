@@ -103,12 +103,6 @@ $maxA = max(1, ...array_column($s['activities'] ?: [['trips' => 1]], 'trips'));
 </details>
 <?php endif; ?>
 
-<?php if (!empty($s['system'])): $y = $s['system']; ?>
-  <h3>Betrieb <span class="tag">nur Verwaltung</span></h3>
-  <section class="kpis">
-    <div class="kpi"><span class="k-label">Benachrichtigungen</span><span class="k-value"><?= $y['sent'] ?></span><span class="k-sub"><?= $y['delivered_pct'] === null ? 'noch keine' : $y['delivered_pct'] . ' % zugestellt' ?><?= $y['failed'] ? ' · ' . $y['failed'] . ' Fehler' : '' ?></span></div>
-    <div class="kpi"><span class="k-label">Zugestellt über</span><span class="k-value"><?= $y['via_push'] ?><small> Push</small></span><span class="k-sub"><?= $y['via_ntfy'] ?> über ntfy</span></div>
-    <div class="kpi"><span class="k-label">Handys</span><span class="k-value"><?= $y['devices'] ?></span><span class="k-sub"><?= $y['devices_active_7d'] ?> aktiv in 7 Tagen · <?= $y['devices_push'] ?> mit Push</span></div>
-    <div class="kpi"><span class="k-label">Personen</span><span class="k-value"><?= $y['members'] ?></span><span class="k-sub">in <?= $y['networks'] ?> Netzwerk<?= $y['networks'] === 1 ? '' : 'en' ?></span></div>
-  </section>
+<?php if (\MomWatch\Members::isAdmin($me)): ?>
+  <p class="small muted">Zustellung, Handys und Personen des ganzen Servers stehen jetzt unter <a href="<?= V::url('/admin') ?>">Admin</a>.</p>
 <?php endif; ?>

@@ -183,7 +183,7 @@ t "Health antwortet" '[[ "$(curl -s $B/health)" == *"\"version\""* ]]'
 loc=$(curl -s -o /dev/null -w '%{redirect_url}' "$B/sso.php?sso=pair")
 t "SSO koppeln: Weiterleitung zur Kopplungsseite" '[[ "$loc" == "$B/sso.php" ]]'
 t "SSO koppeln: Prüfcode wird angezeigt" '[[ "$(curl -s $B/sso.php)" == *"Prüfcode"* ]]'
-for pg in / /einrichtung /handy /netzwerke /unterwegs /system; do
+for pg in / /einrichtung /handy /netzwerke /unterwegs /admin; do
   t "Seite $pg" '[[ $(curl -s -o /dev/null -w "%{http_code}" $B$pg) == 200 ]]'
 done
 t "Alte Seiten leiten weiter" '[[ $(curl -s -o /dev/null -w "%{http_code}" $B/settings) == 303 && $(curl -s -o /dev/null -w "%{http_code}" $B/familie) == 303 ]]'
@@ -228,14 +228,17 @@ t "Web-App: ohne CSRF abgelehnt" '[[ $(curl -s -o /dev/null -w "%{http_code}" -X
 # System-Bereich nur für Verwalter: Christoph vorübergehend ohne Rechte
 setadm() { MW_DATA_DIR=$TMP MW_ENV_FILE=$TMP/.env php -r 'require "src/bootstrap.php"; MomWatch\Db::run("UPDATE {members} SET is_admin = ? WHERE sub = ?", [(int) $argv[1], "sub-chris"]);' "$1"; }
 setadm 0
-t "Kein Verwalter: kein Reiter „System“" '[[ "$(curl -s $B/handy)" != *"/system\""* ]]'
-t "Kein Verwalter: /system gibt es nicht (404)" '[[ $(curl -s -o /dev/null -w "%{http_code}" $B/system) == 404 ]]'
+t "Kein Admin: kein Reiter „Admin“" '[[ "$(curl -s $B/handy)" != *"/admin\""* ]]'
+t "Kein Admin: /admin und /system gibt es nicht (404)" '[[ $(curl -s -o /dev/null -w "%{http_code}" $B/admin) == 404 && $(curl -s -o /dev/null -w "%{http_code}" $B/system) == 404 ]]'
 t "Kein Verwalter: POST auf /system wirkt nicht" '[[ $(curl -s -o /dev/null -w "%{http_code}" -X POST -d "csrf=$csrf&do=site&badge=Hack" $B/system) == 404 && "$(curl -s $B/api/site)" != *"Hack"* ]]'
 t "Kein Verwalter: App-API /admin gesperrt (403)" '[[ $(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $ktok" $B/api/admin) == 403 && $(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $ktok" -H "Content-Type: application/json" -X POST -d "{\"id\":\"x\",\"on\":true}" $B/api/admin/admins) == 403 ]]'
 t "Kein Verwalter: App zeigt System nicht" '[[ "$(curl "${A[@]}" $B/api/state)" == *"\"is_admin\":false"* ]]'
 setadm 1
-t "Verwalter: Liste in System (Web und App)" '[[ "$(curl -s $B/system)" == *">Verwalter</h3>"* && "$(curl "${A[@]}" $B/api/admin)" == *"\"admins\":[{"* ]]'
-t "Verwalter: letzter bleibt" '[[ "$(curl "${A[@]}" -X POST -d "{\"id\":\"$(curl "${A[@]}" $B/api/admin | php -r "echo json_decode(stream_get_contents(STDIN),true)[\"me\"];")\",\"on\":false}" $B/api/admin/admins)" == *"mindestens ein Verwalter"* ]]'
+t "Verwalter: Liste in System (Web und App)" '[[ "$(curl -s $B/admin)" == *">Admins</h3>"* && "$(curl "${A[@]}" $B/api/admin)" == *"\"admins\":[{"* ]]'
+t "Admin: /system leitet auf /admin weiter" '[[ "$(curl -s -o /dev/null -w "%{redirect_url}" $B/system)" == *"/admin" ]]'
+t "Admin: Betrieb und offene Fragen (Web und App)" '[[ "$(curl -s $B/admin)" == *"Betrieb"* && "$(curl -s $B/admin)" == *"Fragen von Nutzern"* && "$(curl "${A[@]}" $B/api/admin)" == *"\"ops\":{"* && "$(curl "${A[@]}" $B/api/admin)" == *"\"questions_open\":"* ]]'
+t "Statistik zeigt Betrieb nicht mehr" '[[ "$(curl -s $B/statistik)" != *"nur Verwaltung"* ]]'
+t "Verwalter: letzter bleibt" '[[ "$(curl "${A[@]}" -X POST -d "{\"id\":\"$(curl "${A[@]}" $B/api/admin | php -r "echo json_decode(stream_get_contents(STDIN),true)[\"me\"];")\",\"on\":false}" $B/api/admin/admins)" == *"mindestens ein Admin"* ]]'
 # Akku und Schritte (0.36.0): App meldet, Tour zeigt es, Statistik in App und Web
 TODAY=$(TZ=Europe/Vienna date +%F)
 st=$(curl "${A[@]}" -X POST -d '{"activity":"wandern","minutes":120,"meter":{"battery":88,"charging":false,"steps":5000}}' $B/api/checkins)

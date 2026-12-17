@@ -200,6 +200,7 @@ details.member[open] > summary .chev{transform:rotate(90deg)}
 .filters .chip{min-height:36px;padding:6px 14px;text-decoration:none;color:var(--ink)}
 .filters .chip.on{background:var(--brand);color:var(--brand-ink)}
 .filters .sep{width:1px;height:24px;background:var(--line);margin:0 4px}
+.qa{padding:14px 20px;border-bottom:1px solid var(--line)}.qa:last-of-type{border-bottom:0}
 .kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:12px 0}
 .kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;display:flex;flex-direction:column;gap:4px;min-width:0}
 .kpi.big{grid-column:1/-1}

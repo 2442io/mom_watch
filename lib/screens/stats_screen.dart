@@ -153,33 +153,6 @@ class _StatsScreenState extends State<StatsScreen> {
                   color: scheme.primary,
                   height: 120),
             ],
-            if (s?['system'] is Map) ...[
-              _title(tr('Betrieb (nur Verwaltung)')),
-              Builder(builder: (_) {
-                final y = s!['system'] as Map;
-                return Column(children: [
-                  Row(children: [
-                    Expanded(
-                        child: _Kpi(
-                            label: tr('Benachrichtigungen'),
-                            value: '${y['sent']}',
-                            sub: y['delivered_pct'] == null ? tr('noch keine') : '${y['delivered_pct']} % zugestellt')),
-                    const SizedBox(width: 10),
-                    Expanded(child: _Kpi(label: tr('Über Push'), value: '${y['via_push']}', sub: tr('{n} über ntfy', {'n': y['via_ntfy']}))),
-                  ]),
-                  const SizedBox(height: 10),
-                  Row(children: [
-                    Expanded(
-                        child: _Kpi(
-                            label: tr('Handys'),
-                            value: '${y['devices']}',
-                            sub: '${y['devices_active_7d']} aktiv · ${y['devices_push']} mit Push')),
-                    const SizedBox(width: 10),
-                    Expanded(child: _Kpi(label: tr('Personen'), value: '${y['members']}', sub: tr('in {n} Netzwerken', {'n': y['networks']}))),
-                  ]),
-                ]);
-              }),
-            ],
           ],
         ),
       ),

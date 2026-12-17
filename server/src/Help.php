@@ -49,7 +49,7 @@ final class Help
         foreach (Db::all('SELECT * FROM {members} WHERE is_admin = 1 AND role = \'kind\'') as $a) {
             if ($a['id'] === $me['id']) continue;
             try {
-                Notify::send($a, ['type' => 'help', 'priority' => 3, 'title' => '❓ Frage von ' . $me['name'], 'body' => 'In der App unter Einstellungen › Hilfe beantworten.']);
+                Notify::send($a, ['type' => 'help', 'priority' => 3, 'title' => '❓ Frage von ' . $me['name'], 'body' => 'In der App unter Einstellungen › Admin › Fragen beantworten.']);
             } catch (\Throwable) {}
         }
         return null;
@@ -57,7 +57,7 @@ final class Help
 
     public static function answer(array $admin, string $id, string $a): ?string
     {
-        if (!Members::isAdmin($admin)) return 'Nur für Verwalter.';
+        if (!Members::isAdmin($admin)) return 'Nur für Admins.';
         $a = trim(str_replace("\r\n", "\n", $a));
         if ($a === '') return 'Bitte schreib eine Antwort.';
         if (mb_strlen($a) > self::MAX) return 'Die Antwort ist zu lang.';
