@@ -6,7 +6,7 @@ namespace MomWatch;
 /**
  * Web-App. Alle Formulare sind POST mit CSRF-Token (geprüft in App::run).
  *
- * Reiter: /  Übersicht  ·  /netzwerke  Netzwerke  ·  /handy  Mein Handy  ·  /system  System (Verwaltung)
+ * Reiter: /  Übersicht  ·  /netzwerke  Netzwerke  ·  /handy  Mein Handy  ·  /admin  Admin (früher /system)
  * Dazu: /unterwegs (Meldung anlegen), /m/{id} (Meldung ansehen/verwalten), /netzwerke/{id}, /einladung/{token},
  * /einrichtung (geführter Weg).
  */
@@ -54,11 +54,13 @@ final class Web
         $nets = Networks::of($me['id']);
         $pending = Networks::pendingFor($me);
         $admin = Members::isAdmin($me);
-        // System-Bereich gibt es nur für Verwalter. Für alle anderen existiert er nicht (auch nicht per POST).
-        if (($path === '/system' || str_starts_with($path, '/system/')) && !$admin) {
+        // Admin-Bereich (früher „System“) gibt es nur für Admins. Für alle anderen existiert er nicht (auch nicht per POST).
+        $adminArea = $path === '/admin' || $path === '/system' || str_starts_with($path, '/admin/') || str_starts_with($path, '/system/');
+        if ($adminArea && !$admin) {
             self::notFound($me);
             return;
         }
+        if ($path === '/system' && $method === 'GET') self::back('/admin' . (isset($_GET['probe']) ? '?probe=1' : ''));
         if (!$nets && !$admin && $pending && $method === 'GET' && $path === '/') {
             View::page('pending', ['me' => $me, 'ok' => $ok, 'title' => 'Einladung', 'pending' => $pending]);
             return;
@@ -212,10 +214,10 @@ final class Web
                 'pairFor' => isset($_GET['for']) ? Members::get((string) $_GET['for']) : null]);
             return;
         }
-        if (in_array($path, ['/handy', '/system', '/einrichtung', '/settings', '/familie'], true)) {
+        if (in_array($path, ['/handy', '/admin', '/system', '/einrichtung', '/settings', '/familie'], true)) {
             if ($path === '/familie') self::back('/netzwerke');
             if ($method === 'POST') {
-                $page = $path === '/settings' ? '/handy' : $path;
+                $page = match ($path) { '/settings' => '/handy', '/system' => '/admin', default => $path };
                 $flash = self::action((string) ($_POST['do'] ?? ''), $me, $page);
                 self::back($page . ($flash ? '?ok=' . rawurlencode($flash) : ''));
             }
@@ -374,8 +376,10 @@ final class Web
                     'testSent' => isset($_GET['test']),
                     'pairCode' => isset($_GET['pair'], $_GET['self']) ? (string) $_GET['pair'] : null]);
                 return;
-            case '/system':
-                View::page('system', $common + ['tab' => 'system', 'title' => 'System', 'status' => self::status(),
+            case '/admin':
+                View::page('admin', $common + ['tab' => 'admin', 'title' => 'Admin', 'status' => self::status(),
+                    'ops' => Stats::ops(30),
+                    'questions' => Help::inbox(),
                     'fcm' => Fcm::account()['project_id'] ?? null,
                     'outbound' => isset($_GET['probe']) ? Notify::probe() : null,
                     'site' => Site::settings(),
@@ -455,7 +459,7 @@ final class Web
                     'title' => $alarm ? '🚨 Probealarm von Mom Watch' : '🔔 Test von Mom Watch',
                     'body' => $alarm ? 'So klingt ein Alarm. Alles ok, das ist nur ein Test.' : 'Wenn du das liest, kommen die Meldungen an.']);
                 if ($ok) self::back($page . '?test=' . ($alarm ? 'alarm' : 'normal') . '#test');
-                return 'Konnte nicht verschickt werden. Details unter System › Protokoll.';
+                return 'Konnte nicht verschickt werden. Details unter Admin › Protokoll.';
             case 'notify_ok':
                 Kv::set('notify_ok_' . $me['id'], (string) time());
                 return 'Super, dein Handy ist eingerichtet.';
@@ -471,8 +475,11 @@ final class Web
                 return 'Gerät entfernt. Es bekommt keine Meldungen mehr.';
             case 'admin_on':
             case 'admin_off':
-                if ($page !== '/system') return null;
-                return Members::setAdmin($me, (string) ($_POST['id'] ?? ''), $do === 'admin_on') ?? ($do === 'admin_on' ? 'Ist jetzt Verwalter.' : 'Verwaltungsrechte entzogen.');
+                if ($page !== '/admin') return null;
+                return Members::setAdmin($me, (string) ($_POST['id'] ?? ''), $do === 'admin_on') ?? ($do === 'admin_on' ? 'Ist jetzt Admin.' : 'Admin-Rechte entzogen.');
+            case 'answer':
+                if ($page !== '/admin') return null;
+                return Help::answer($me, (string) ($_POST['id'] ?? ''), (string) ($_POST['answer'] ?? '')) ?? 'Antwort verschickt.';
             case 'fcm':
                 if (!Members::isAdmin($me)) return null;
                 $err = Fcm::saveAccount((string) ($_POST['json'] ?? ''));

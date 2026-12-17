@@ -124,9 +124,9 @@ final class Api
             View::json(['ok' => $ok, 'msg' => $ok ? 'Test verschickt.' : 'Konnte nicht verschickt werden. Details im Protokoll.']);
             return;
         }
-        // Verwaltung (nur Admins): alles aus „System“ im Web
+        // Admin-Bereich (nur Admins): dasselbe wie /admin im Web
         if (str_starts_with($path, '/admin')) {
-            if (!Members::isAdmin($me)) { View::json(['error' => 'Nur für Verwalter'], 403); return; }
+            if (!Members::isAdmin($me)) { View::json(['error' => 'Nur für Admins'], 403); return; }
             self::admin($method, $path, $in, $me);
             return;
         }
@@ -337,7 +337,7 @@ final class Api
                 '/admin/site' => Site::save($in) ?? 'Webseite gespeichert.',
                 '/admin/github' => AppRelease::saveToken((string) ($in['token'] ?? '')) ?? (trim((string) ($in['token'] ?? '')) === '' ? 'GitHub-Token entfernt.' : 'GitHub-Token gespeichert und geprüft. Tippe „Jetzt prüfen“ oder warte bis zur nächsten vollen Stunde.'),
                 '/admin/app-check' => AppRelease::check(),
-                '/admin/admins' => (static fn($e) => $e === null ? (!empty($in['on']) ? 'Ist jetzt Verwalter.' : 'Verwaltungsrechte entzogen.') : $e)
+                '/admin/admins' => (static fn($e) => $e === null ? (!empty($in['on']) ? 'Ist jetzt Admin.' : 'Admin-Rechte entzogen.') : $e)
                     (Members::setAdmin($me, (string) ($in['id'] ?? ''), !empty($in['on']))),
                 '/admin/probe' => (static fn($p) => $p['ok'] ? 'Verbindung zu ntfy ok.' : 'ntfy nicht erreichbar: ' . $p['detail'])(Notify::probe()),
                 default => null,
@@ -354,6 +354,9 @@ final class Api
             'cron_cli' => defined('MW_CRON_CLI') ? (string) MW_CRON_CLI : 'php ' . MW_ROOT . '/cron.php',
             'cron_url' => Config::get('CRON_KEY') !== '' ? Config::appUrl() . '/cron/' . Config::get('CRON_KEY') : null,
             'version' => MW_RELEASE . ' (' . MW_VERSION . ')',
+            'server_url' => Config::appUrl(),
+            'ops' => Stats::ops(30),
+            'questions_open' => count(array_filter(Help::inbox(), static fn($q) => $q['answer'] === null)),
             'github' => AppRelease::info() + ['app' => App::apkInfo()],
             'site' => Site::settings(),
             'admins' => Members::adminList(),

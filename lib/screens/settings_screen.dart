@@ -15,6 +15,9 @@ import 'safe_zones_screen.dart';
 import 'loud_alarm_screen.dart';
 import '../services/loud_alarm.dart';
 import '../services/i18n.dart';
+import '../services/models.dart';
+import 'palette.dart';
+import 'ui.dart';
 
 class SettingsScreen extends StatefulWidget {
   final VoidCallback onUnpair;
@@ -67,18 +70,97 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  /// Eine Gruppe: Überschrift und Karte mit Zeilen, getrennt durch feine Linien.
+  Widget _group(BuildContext context, String title, List<Widget> rows, {List<Widget> tail = const []}) {
+    final shown = rows.whereType<Widget>().toList();
+    if (shown.isEmpty) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SectionTitle(title),
+      SoftCard(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Column(children: [
+          for (var i = 0; i < shown.length; i++) ...[
+            if (i > 0) Divider(height: 1, indent: 56, endIndent: 16, color: Pal.of(context).line),
+            shown[i],
+          ],
+          ...tail,
+        ]),
+      ),
+    ]);
+  }
+
+  Widget _link(BuildContext context, IconData icon, String title, Widget page, {String? subtitle}) => ListTile(
+        leading: Icon(icon),
+        title: Text(title),
+        subtitle: subtitle == null ? null : Text(subtitle),
+        trailing: const Icon(Icons.chevron_right_rounded),
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => page)),
+      );
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder<AppState?>(
+        // neu zeichnen, sobald der Server antwortet (z. B. Admin-Rechte, Push-Stand)
+        valueListenable: appState,
+        builder: (context, _, __) => _build(context),
+      );
+
+  Widget _build(BuildContext context) {
     final api = Api.instance;
+    final st = api.last;
     final mama = api.role == 'mama';
+    final admin = st?.isAdmin ?? false;
+    final push = !(st?.push ?? false)
+        ? tr('Kommt über ntfy (Push ist am Server nicht eingerichtet)')
+        : pushAvailable
+            ? tr('Push aktiv')
+            : tr('Push noch nicht bereit. Ein Admin muss ihn am Server fertig einrichten.');
     return Scaffold(
       appBar: AppBar(title: Text(tr('Einstellungen')), actions: const [HelpButton()]),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
         children: [
-          if (AlarmSetup.supported)
-            Card(
-              child: ValueListenableBuilder<AlarmSetup?>(
+          // Admin zuerst und gut sichtbar: alles, was den ganzen Server betrifft
+          if (admin) ...[
+            const SizedBox(height: 8),
+            SoftCard(
+              tint: Theme.of(context).colorScheme.primaryContainer,
+              padding: const EdgeInsets.fromLTRB(18, 14, 12, 14),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminScreen())),
+              child: Row(children: [
+                Icon(Icons.admin_panel_settings_rounded, size: 30, color: Theme.of(context).colorScheme.onPrimaryContainer),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(tr('Admin'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onPrimaryContainer)),
+                    const SizedBox(height: 2),
+                    Text(tr('Server, Admins, Push, App-Updates, Webseite, Fragen'),
+                        style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.onPrimaryContainer)),
+                  ]),
+                ),
+                Icon(Icons.chevron_right_rounded, color: Theme.of(context).colorScheme.onPrimaryContainer),
+              ]),
+            ),
+          ],
+          if (!mama)
+            _group(context, tr('Du'), [
+              ListTile(
+                leading: const Icon(Icons.person_rounded),
+                title: Text(st?.myName ?? ''),
+                subtitle: Text((st?.myPhone ?? '').isEmpty
+                    ? tr('Keine Telefonnummer – andere können dich im Notfall nicht anrufen')
+                    : st!.myPhone),
+                trailing: const Icon(Icons.edit_rounded),
+                onTap: () => _editProfile(context),
+              ),
+              _link(context, Icons.today_rounded, tr('Täglicher Check-in'), const DailySettingsScreen(),
+                  subtitle: tr('Zeiten für Grün/Gelb/Rot einstellen')),
+              _link(context, Icons.insights_rounded, tr('Statistik'), const StatsScreen()),
+              _link(context, Icons.directions_walk_rounded, tr('Schritte'), const StepsScreen(),
+                  subtitle: tr('Pro Tag, Woche, Monat, Jahr – du und dein Netzwerk')),
+            ]),
+          _group(context, tr('Alarme auf diesem Handy'), [
+            if (AlarmSetup.supported)
+              ValueListenableBuilder<AlarmSetup?>(
                 valueListenable: loudAlarmState,
                 builder: (context, la, _) => ListTile(
                   leading: Icon(la == null || la.ready ? Icons.volume_up_rounded : Icons.volume_off_rounded,
@@ -93,179 +175,97 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LoudAlarmScreen())),
                 ),
               ),
-            ),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.help_outline_rounded),
-              title: Text(tr('Hilfe und Fragen')),
-              subtitle: Text(tr('Häufige Fragen, eigene Frage stellen')),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpScreen())),
-            ),
-          ),
-          if (!mama)
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.insights_rounded),
-                title: Text(tr('Statistik')),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StatsScreen())),
-              ),
-            ),
-          if (!mama)
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.directions_walk_rounded),
-                title: Text(tr('Schritte')),
-                subtitle: Text(tr('Pro Tag, Woche, Monat, Jahr – du und dein Netzwerk')),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StepsScreen())),
-              ),
-            ),
-          const StepsSettingsTile(),
-          if (!mama)
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.today_rounded),
-                title: Text(tr('Täglicher Check-in')),
-                subtitle: Text(tr('Zeiten für Grün/Gelb/Rot einstellen')),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DailySettingsScreen())),
-              ),
-            ),
-          ListTile(
-            title: Text(tr('Verbunden mit')),
-            subtitle: Text(api.server),
-          ),
-          ListTile(
-            title: const Text('Push'),
-            subtitle: Text(!(api.last?.push ?? false)
-                ? tr('am Server noch nicht eingerichtet (Meldungen kommen über ntfy)')
-                : pushAvailable
-                    ? 'aktiv'
-                    : tr('Server hat den Schlüssel, aber noch keine App-Werte – siehe System')),
-          ),
-          if (!mama) ...[
             ListTile(
-              leading: const Icon(Icons.person_rounded),
-              title: Text(api.last?.myName ?? ''),
-              subtitle: Text((api.last?.myPhone ?? '').isEmpty
-                  ? tr('Keine Telefonnummer – andere können dich im Notfall nicht anrufen')
-                  : api.last!.myPhone),
-              trailing: const Icon(Icons.edit_rounded),
-              onTap: () => _editProfile(context),
+              leading: const Icon(Icons.notifications_active_rounded),
+              title: Text(tr('Benachrichtigungen')),
+              subtitle: Text(push),
             ),
-            Row(children: [
-              Expanded(
-                  child: OutlinedButton(
-                      onPressed: () => _test(context, alarm: false),
-                      child: Text(tr('Test-Meldung')))),
-              const SizedBox(width: 8),
-              Expanded(
-                  child: OutlinedButton(
-                      onPressed: () => _test(context, alarm: true),
-                      child: Text(tr('Probealarm')))),
-            ]),
             Padding(
-              padding: EdgeInsets.fromLTRB(4, 4, 4, 8),
-              child: Text(tr('Geht über den Server – so wie echte Meldungen.'), style: TextStyle(fontSize: 13)),
+              padding: const EdgeInsets.fromLTRB(56, 4, 16, 8),
+              child: Wrap(spacing: 8, runSpacing: 8, children: [
+                if (!mama) OutlinedButton(onPressed: () => _test(context, alarm: false), child: Text(tr('Test-Meldung'))),
+                if (!mama) OutlinedButton(onPressed: () => _test(context, alarm: true), child: Text(tr('Probealarm'))),
+                OutlinedButton(
+                  onPressed: () => showLocal(
+                      id: 4242,
+                      title: tr('🔔 Test-Alarm'),
+                      body: tr('So klingt ein Alarm. Antippen zum Beenden.'),
+                      alarm: true),
+                  child: Text(tr('Test-Alarm auf diesem Handy')),
+                ),
+              ]),
             ),
-          ],
-          if (api.last?.isAdmin ?? false)
-            FilledButton.tonalIcon(
-              icon: const Icon(Icons.tune_rounded),
-              label: Text(tr('System (Verwaltung)')),
-              onPressed: () => Navigator.push(
-                  context, MaterialPageRoute(builder: (_) => const AdminScreen())),
-            ),
-          ValueListenableBuilder<bool>(
-            valueListenable: FallDetector.enabled,
-            builder: (c, on, _) => SwitchListTile(
-              secondary: const Icon(Icons.personal_injury_rounded),
-              title: Text(tr('Sturzerkennung')),
-              subtitle: Text(tr('Während du unterwegs gemeldet bist: Erkennt das Handy einen Sturz oder harten Aufprall und reagierst du 45 Sekunden nicht, geht ein Notruf an dein Netzwerk.')),
-              value: on,
-              onChanged: (v) async {
-                await FallDetector.setEnabled(v);
-                FallDetector.follow(api.last?.checkin != null);
-              },
-            ),
-          ),
-          ValueListenableBuilder<bool>(
-            valueListenable: WeatherService.on,
-            builder: (c, on, _) => SwitchListTile(
-              secondary: const Icon(Icons.umbrella_rounded),
-              title: Text(tr('Wetter-Hinweise')),
-              subtitle: Text(tr('Zeigt auf der Übersicht, wenn Regen, Schnee, Glätte, Gewitter oder Hitze kommt. Dafür geht der ungefähre Ort (auf etwa 1 km gerundet) an den kostenlosen Wetterdienst Open-Meteo.')),
-              value: on,
-              onChanged: (v) => WeatherService.setEnabled(v),
-            ),
-          ),
-          ListTile(
-            leading: const Icon(Icons.home_work_rounded),
-            title: Text(tr('Sichere Orte')),
-            subtitle: Text(tr('Beim Ankommen erinnern oder Meldung beenden')),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SafeZonesScreen())),
-          ),
-          ListTile(
-            leading: const Icon(Icons.translate_rounded),
-            title: Text(tr('Sprache')),
-            trailing: DropdownButton<String>(
-              value: I18n.choice,
-              underline: const SizedBox(),
-              items: [
-                DropdownMenuItem(value: 'system', child: Text(tr('Wie das Handy'))),
-                const DropdownMenuItem(value: 'de', child: Text('Deutsch')),
-                const DropdownMenuItem(value: 'en', child: Text('English')),
-              ],
-              onChanged: (v) {
-                if (v != null) I18n.set(v);
-              },
-            ),
-          ),
-          if (api.last?.donate != null)
             ListTile(
-              leading: const Text('☕', style: TextStyle(fontSize: 24)),
-              title: Text(tr('Mom Watch unterstützen')),
-              subtitle: Text(api.last!.donate!.text),
-              trailing: const Icon(Icons.open_in_new_rounded),
-              onTap: () => launchUrl(Uri.parse(api.last!.donate!.url), mode: LaunchMode.externalApplication),
+              leading: const Icon(Icons.verified_user_rounded),
+              title: Text(tr('Berechtigungen erneut abfragen')),
+              subtitle: Text(tr('Benachrichtigungen, Alarme, Standort, Akku')),
+              onTap: () => requestAndroidPermissions(mama: mama),
             ),
-          ListTile(
-            title: Text(tr('Version')),
-            subtitle: Text('App $appVersionLabel'
-                '${(api.last?.serverVersion ?? '').isNotEmpty ? '\nServer ${api.last!.serverVersion}' : ''}'),
-          ),
-          _UpdateButton(onUnpair: onUnpair),
-          const Divider(),
-          OutlinedButton(
-            onPressed: () => showLocal(
-                id: 4242,
-                title: tr('🔔 Test-Alarm'),
-                body: tr('So klingt ein Alarm. Antippen zum Beenden.'),
-                alarm: true),
-            child: Text(tr('Test-Alarm auf diesem Handy')),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton(
-            onPressed: () => requestAndroidPermissions(mama: mama),
-            child: Text(tr('Berechtigungen erneut abfragen')),
-          ),
-          Padding(
-            padding: EdgeInsets.all(8),
-            child: Text(
-              tr('Damit Alarme auch bei Lautlos laut klingeln und bei Samsung zuverlässig ankommen: oben „Lauter Alarm“ einrichten.'),
+          ]),
+          _group(context, tr('Auf Tour'), [
+            ValueListenableBuilder<bool>(
+              valueListenable: FallDetector.enabled,
+              builder: (c, on, _) => SwitchListTile(
+                secondary: const Icon(Icons.personal_injury_rounded),
+                title: Text(tr('Sturzerkennung')),
+                subtitle: Text(tr('Während du unterwegs gemeldet bist: Erkennt das Handy einen Sturz oder harten Aufprall und reagierst du 45 Sekunden nicht, geht ein Notruf an dein Netzwerk.')),
+                value: on,
+                onChanged: (v) async {
+                  await FallDetector.setEnabled(v);
+                  FallDetector.follow(st?.checkin != null);
+                },
+              ),
             ),
-          ),
-          if (!mama)
-            TextButton(
-              onPressed: () => launchUrl(Uri.parse('${api.server}/netzwerke'),
-                  mode: LaunchMode.externalApplication),
-              child: Text(tr('Netzwerke verwalten (Webseite)')),
+            _link(context, Icons.home_work_rounded, tr('Sichere Orte'), const SafeZonesScreen(),
+                subtitle: tr('Beim Ankommen erinnern oder Meldung beenden')),
+            ValueListenableBuilder<bool>(
+              valueListenable: WeatherService.on,
+              builder: (c, on, _) => SwitchListTile(
+                secondary: const Icon(Icons.umbrella_rounded),
+                title: Text(tr('Wetter-Hinweise')),
+                subtitle: Text(tr('Zeigt auf der Übersicht, wenn Regen, Schnee, Glätte, Gewitter oder Hitze kommt. Dafür geht der ungefähre Ort (auf etwa 1 km gerundet) an den kostenlosen Wetterdienst Open-Meteo.')),
+                value: on,
+                onChanged: (v) => WeatherService.setEnabled(v),
+              ),
             ),
-          const Divider(height: 32),
-          TextButton(
+          ], tail: const [StepsSettingsTile(plain: true)]),
+          _group(context, tr('App'), [
+            ListTile(
+              leading: const Icon(Icons.translate_rounded),
+              title: Text(tr('Sprache')),
+              trailing: DropdownButton<String>(
+                value: I18n.choice,
+                underline: const SizedBox(),
+                items: [
+                  DropdownMenuItem(value: 'system', child: Text(tr('Wie das Handy'))),
+                  const DropdownMenuItem(value: 'de', child: Text('Deutsch')),
+                  const DropdownMenuItem(value: 'en', child: Text('English')),
+                ],
+                onChanged: (v) {
+                  if (v != null) I18n.set(v);
+                },
+              ),
+            ),
+            _link(context, Icons.help_outline_rounded, tr('Hilfe und Fragen'), const HelpScreen(),
+                subtitle: tr('Häufige Fragen, eigene Frage stellen')),
+            if (st?.donate != null)
+              ListTile(
+                leading: const Text('☕', style: TextStyle(fontSize: 24)),
+                title: Text(tr('Mom Watch unterstützen')),
+                subtitle: Text(st!.donate!.text),
+                trailing: const Icon(Icons.open_in_new_rounded),
+                onTap: () => launchUrl(Uri.parse(st.donate!.url), mode: LaunchMode.externalApplication),
+              ),
+            ListTile(
+              leading: const Icon(Icons.info_outline_rounded),
+              title: Text(tr('Version')),
+              subtitle: Text('App $appVersionLabel\n${tr('Verbunden mit {s}', {'s': api.server.replaceFirst(RegExp(r'^https?://'), '')})}'),
+            ),
+            Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 10), child: _UpdateButton(onUnpair: onUnpair)),
+          ]),
+          const SizedBox(height: 16),
+          TextButton.icon(
+            icon: const Icon(Icons.logout_rounded),
             onPressed: () async {
               final ok = await showDialog<bool>(
                 context: context,
@@ -287,7 +287,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onUnpair();
               }
             },
-            child: Text(tr('Entkoppeln')),
+            label: Text(tr('Entkoppeln')),
           ),
         ],
       ),

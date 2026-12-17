@@ -89,7 +89,9 @@ class HelpButton extends StatelessWidget {
 class HelpScreen extends StatefulWidget {
   /// Suche gleich mit diesem Text starten (z. B. aus einem Hinweis heraus).
   final String? query;
-  const HelpScreen({super.key, this.query});
+  /// Admin › Fragen von Nutzern: nur die Fragen an die Admins zeigen und beantworten.
+  final bool inbox;
+  const HelpScreen({super.key, this.query, this.inbox = false});
 
   @override
   State<HelpScreen> createState() => _HelpScreenState();
@@ -352,12 +354,13 @@ class _HelpScreenState extends State<HelpScreen> {
     final open = inbox.where((q) => q['answer'] == null).length;
     final query = _s.text.trim();
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Hilfe'))),
+      appBar: AppBar(title: Text(widget.inbox ? tr('Fragen von Nutzern') : tr('Hilfe'))),
       body: RefreshIndicator(
         onRefresh: () => _load(),
         child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 32), keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag, children: [
-          _searchField(),
-          if (_d?['admin'] == true && query.isEmpty) ...[
+          if (!widget.inbox) _searchField(),
+          if (widget.inbox && _d != null && _d?['admin'] != true) Padding(padding: const EdgeInsets.all(12), child: Text(tr('Nur für Admins.'))),
+          if (widget.inbox && _d?['admin'] == true) ...[
             SectionTitle(open > 0 ? tr('Fragen an dich ({n} offen)', {'n': open}) : tr('Fragen an dich')),
             if (inbox.isEmpty) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(tr('Noch keine Fragen.'))),
             if (inbox.isNotEmpty && open == 0)
@@ -372,7 +375,9 @@ class _HelpScreenState extends State<HelpScreen> {
             for (final q in inbox.where((q) => q['answer'] == null)) _qa(q, inbox: true),
             _done(inbox.where((q) => q['answer'] != null).take(20).toList(), inbox: true),
           ],
-          if (query.isNotEmpty)
+          if (widget.inbox)
+            ...[]
+          else if (query.isNotEmpty)
             ..._results(query)
           else ...[
             SectionTitle(tr('Häufige Fragen')),
@@ -392,7 +397,7 @@ class _HelpScreenState extends State<HelpScreen> {
               ]),
             ),
           ],
-          if (mine.isNotEmpty && query.isEmpty) ...[
+          if (!widget.inbox && mine.isNotEmpty && query.isEmpty) ...[
             SectionTitle(tr('Deine Fragen')),
             for (final q in mine.where((q) => q['answer'] == null)) _qa(q),
             // Beantwortete Fragen sind für dich wichtig: offen anzeigen, aber als erledigt markiert

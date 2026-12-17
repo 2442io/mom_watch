@@ -117,13 +117,13 @@ final class Stats
             'hours' => $hours,
             'weeks' => array_values($weeks),
         ];
-        if (Members::isAdmin($me)) $out['system'] = self::system($since);
         return $out;
     }
 
-    /** Zustellung und Geräte (nur Verwalter). */
-    private static function system(int $since): array
+    /** Zustellung und Geräte der letzten Tage (nur Admin, steht im Admin-Bereich). */
+    public static function ops(int $days = 30): array
     {
+        $since = time() - $days * 86400;
         $log = Db::all('SELECT type, ok, detail FROM {notify_log} WHERE at >= ?', [$since]);
         $sent = count($log);
         $ok = count(array_filter($log, static fn($l) => (int) $l['ok'] === 1));
@@ -141,6 +141,7 @@ final class Stats
             'devices_active_7d' => $active,
             'members' => (int) Db::value('SELECT COUNT(*) FROM {members}'),
             'networks' => (int) Db::value('SELECT COUNT(*) FROM {networks}'),
+            'days' => $days,
         ];
     }
 }

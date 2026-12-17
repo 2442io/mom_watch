@@ -4,6 +4,17 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.37.0
+- **„System“ heißt jetzt „Admin“** (App und Web, Deutsch und Englisch). Im Web ist der Reiter jetzt `/admin`; alte Links auf `/system` leiten weiter. Wer kein Admin ist, sieht den Bereich weiterhin nicht (404 bzw. 403).
+- Behoben: **Admin-Bereich in der App nicht zu finden.** Er war ein unauffälliger Knopf mitten in den Einstellungen und erschien erst nach einem Reiterwechsel, wenn der Server-Stand später kam. Jetzt steht „Admin“ als eigene Karte ganz oben in den Einstellungen und erscheint sofort, sobald der Server antwortet.
+- **Einstellungen neu geordnet** in Gruppen: *Du* (Profil, Täglicher Check-in, Statistik, Schritte), *Alarme auf diesem Handy* (Lauter Alarm, Benachrichtigungen, Tests, Berechtigungen), *Auf Tour* (Sturzerkennung, Sichere Orte, Wetter, Schritte zählen), *App* (Sprache, Hilfe, Version, Update), Entkoppeln.
+- Alles, was nicht den einzelnen Nutzer betrifft, ist jetzt im **Admin-Bereich**:
+  - **Fragen von Nutzern** (vorher oben in der Hilfe der Admins) – in der App mit Zähler, im Web neu mit Antwort-Formular.
+  - **Betrieb** (Zustellung, Handys, Personen; vorher in der Statistik).
+  - Server-Version und Server-Adresse, Push-Einrichtung am Server.
+  - Entfernt: „Netzwerke verwalten (Webseite)“ (gibt es als Reiter in der App) und der Server-Hinweis „siehe System“ beim Push.
+- „Verwalter“ heißt in Texten jetzt „Admin“.
+
 ## 0.36.0
 - Neu: **Akku und Schritte pro Tour.** Die Android-App merkt sich beim Start einer Unterwegs-Meldung den Akkustand und den Schrittzähler des Handys und meldet beides während der Tour etwa alle 5 Minuten (mit dem Standort bzw. im Hintergrund).
   - **Verlauf** (App und Web): bei jeder Tour „Akku −9 %“ und „4.210 Schritte“. Wurde unterwegs geladen, steht „Akku 41 → 88 % (geladen)“ dabei.

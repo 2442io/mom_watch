@@ -567,7 +567,9 @@ class TripMeters extends StatelessWidget {
 
 /// Einstellungen: Schritte zählen an/aus, Freigabe „Körperliche Aktivität“ (nur Android mit Schrittzähler).
 class StepsSettingsTile extends StatefulWidget {
-  const StepsSettingsTile({super.key});
+  /// ohne eigene Karte (in einer Gruppe der Einstellungen)
+  final bool plain;
+  const StepsSettingsTile({super.key, this.plain = false});
 
   @override
   State<StepsSettingsTile> createState() => _StepsSettingsTileState();
@@ -596,8 +598,7 @@ class _StepsSettingsTileState extends State<StepsSettingsTile> {
         : s.granted
             ? tr('Zählt mit dem Schrittzähler des Handys. Dein Netzwerk sieht Schritte pro Tour und pro Tag.')
             : tr('Braucht die Freigabe „Körperliche Aktivität“. Tippen zum Erlauben.');
-    return Card(
-      child: SwitchListTile(
+    final tile = SwitchListTile(
         secondary: const Icon(Icons.directions_walk_rounded),
         title: Text(tr('Schritte zählen')),
         subtitle: Text(sub),
@@ -607,7 +608,7 @@ class _StepsSettingsTileState extends State<StepsSettingsTile> {
           if (on) await Steps.request();
           await _read();
         },
-      ),
-    );
+      );
+    return widget.plain ? Column(children: [Divider(height: 1, indent: 56, endIndent: 16, color: Pal.of(context).line), tile]) : Card(child: tile);
   }
 }

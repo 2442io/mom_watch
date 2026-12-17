@@ -94,7 +94,7 @@ final class Members
     /** Verwaltungsrechte geben oder entziehen. Fehlertext oder null. */
     public static function setAdmin(array $by, string $id, bool $on): ?string
     {
-        if (!self::isAdmin($by)) return 'Nur für Verwalter.';
+        if (!self::isAdmin($by)) return 'Nur für Admins.';
         $m = self::get($id);
         if (!$m || $m['role'] !== 'kind') return 'Diese Person gibt es nicht (oder sie hat kein eigenes Konto).';
         if ($on) {
@@ -103,7 +103,7 @@ final class Members
         }
         if (!(int) $m['is_admin']) return null;
         if (self::adminViaSso($id)) return $m['name'] . ' ist im SSO als „admin“ eingetragen. Bitte dort die Rolle entfernen.';
-        if (count(self::admins()) <= 1) return 'Es muss mindestens ein Verwalter bleiben.';
+        if (count(self::admins()) <= 1) return 'Es muss mindestens ein Admin bleiben.';
         Db::update('members', ['is_admin' => 0, 'admin_by' => ''], 'id = ?', [$id]);
         return null;
     }
