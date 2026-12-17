@@ -1,4 +1,9 @@
-# Weiche 1.7.0 – Versionsverwaltung für blastified, snaff, das SSO und Mom Watch
+# Weiche 1.7.1 – Versionsverwaltung für blastified, snaff, das SSO und Mom Watch
+
+## Neu in 1.7.1 – SSO-Client 1.3.1
+
+- `weiche/sso-client.php` auf SSO-Client 1.3.1: Anfragen ans SSO gehen zuerst über IPv4, bei Verbindungsfehler noch einmal automatisch (auch IPv6). Hilft bei Hostern, auf denen ein Server die eigene IPv6-Adresse nicht erreicht (SSO und App auf demselben Server). Fehlermeldungen im Log nennen jetzt den cURL-Grund.
+- Eigene Anpassungen bleiben: eingetragener `SSO_ISSUER`/`SSO_NAME` und `kit_cookie` (`Sso::$cookieBase`, seit 1.4.2).
 
 ## Neu in 1.7.0 – Versionen von GitHub holen
 
