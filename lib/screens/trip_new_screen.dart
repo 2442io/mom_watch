@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart' show CupertinoTimerPicker, CupertinoTimerPickerMode;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/api.dart';
 import '../services/models.dart';
@@ -35,6 +36,14 @@ class _TripNewScreenState extends State<TripNewScreen> {
   late DateTime _until;
   late Set<String> _nets;
   bool _busy = false;
+  /// Zuletzt gemeldete Aktivitäten (neueste zuerst); sie stehen in ihrer Reihe vorne.
+  List<String> _recent = const [];
+  /// Aufgeklappte Zeilen unter „Wer & wie“
+  final _open = <String>{};
+  static const _recentKey = 'trip_recent';
+  static const _locKey = 'trip_loc_every';
+
+  void _toggle(String k) => setState(() => _open.contains(k) ? _open.remove(k) : _open.add(k));
 
   @override
   void initState() {
@@ -48,6 +57,25 @@ class _TripNewScreenState extends State<TripNewScreen> {
     _start = q.add(const Duration(hours: 1));
     _until = q.add(const Duration(hours: 2));
     _nets = widget.networks.map((n) => n.id).toSet();
+    // Zuletzt genutzte Aktivität vorauswählen, Standort-Einstellung wie beim letzten Mal
+    SharedPreferences.getInstance().then((sp) {
+      if (!mounted) return;
+      final r = sp.getStringList(_recentKey) ?? const [];
+      final known = {...activities.map((a) => a.key), ..._mine.map((a) => a.key)};
+      setState(() {
+        _recent = r.where(known.contains).toList();
+        if (_recent.isNotEmpty) _activity = _recent.first;
+        _locEvery = sp.getInt(_locKey) ?? _locEvery;
+      });
+    }, onError: (_) {});
+  }
+
+  Future<void> _remember() async {
+    try {
+      final sp = await SharedPreferences.getInstance();
+      await sp.setStringList(_recentKey, [_activity, ..._recent.where((k) => k != _activity)].take(8).toList());
+      await sp.setInt(_locKey, _locEvery);
+    } catch (_) {}
   }
 
   DateTime get _from => _later ? _start : DateTime.now();
@@ -115,6 +143,7 @@ class _TripNewScreenState extends State<TripNewScreen> {
       return;
     }
     if (_nets.isEmpty) {
+      setState(() => _open.add('nets'));
       ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(tr('Bitte mindestens ein Netzwerk wählen.'))));
       return;
@@ -134,6 +163,7 @@ class _TripNewScreenState extends State<TripNewScreen> {
         locEvery: _locEvery,
         companions: _with.where((id) => _people.any((m) => m.id == id)).toList(),
       );
+      await _remember();
       final c = s.checkin;
       if (c != null) {
         await scheduleLocalSoonReminder(c.id, c.deadline);
@@ -158,6 +188,53 @@ class _TripNewScreenState extends State<TripNewScreen> {
     ];
   }
 
+  /// Aktivitäten einer Reihe; zuletzt genutzte stehen vorne.
+  List<Activity> _row(List<String> keys, {bool own = false}) {
+    final list = [
+      for (final k in keys) activityByKey(k),
+      if (own) ..._mine,
+    ];
+    int rank(Activity a) {
+      final r = _recent.indexOf(a.key);
+      return r < 0 ? 1000 : r;
+    }
+    final order = {for (final (i, a) in list.indexed) a.key: i};
+    list.sort((a, b) {
+      final c = rank(a).compareTo(rank(b));
+      return c != 0 ? c : order[a.key]!.compareTo(order[b.key]!);
+    });
+    return list;
+  }
+
+  String get _netSummary {
+    final on = widget.networks.where((n) => _nets.contains(n.id)).toList();
+    if (on.isEmpty) return tr('Noch kein Netzwerk gewählt');
+    final seen = <String>{};
+    for (final n in _details.where((n) => _nets.contains(n.id))) {
+      for (final m in n.members) {
+        if (!m.me) seen.add(m.id);
+      }
+    }
+    final people = _details.isEmpty ? on.fold<int>(0, (s, n) => s + n.size - 1) : seen.length;
+    final who = people == 1 ? tr('1 Person') : tr('{n} Personen', {'n': people});
+    if (on.length == widget.networks.length && on.length > 1) return '${tr('Alle {n} Netzwerke', {'n': on.length})} · $who';
+    return '${on.map((n) => n.name).join(', ')} · $who';
+  }
+
+  String get _withSummary {
+    final names = _people.where((m) => _with.contains(m.id)).map((m) => m.name).toList();
+    return names.isEmpty ? tr('Nur ich') : names.join(', ');
+  }
+
+  String get _detailSummary {
+    final parts = [
+      if (_title.text.trim().isNotEmpty) _title.text.trim(),
+      if (_link.text.trim().isNotEmpty) tr('Link'),
+      if (_note.text.trim().isNotEmpty) tr('Notiz'),
+    ];
+    return parts.isEmpty ? tr('Titel, Link zur Tour, Notiz') : parts.join(' · ');
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = Pal.of(context);
@@ -170,6 +247,7 @@ class _TripNewScreenState extends State<TripNewScreen> {
             ? tr('{m} Min.', {'m': dur.inMinutes})
             : tr('{h} Std. {m} Min.', {'h': dur.inHours, 'm': dur.inMinutes % 60}).replaceAll(' 0 Min.', '');
     var i = 0;
+    final mine = _mine.map((a) => a.key).toSet();
     return Scaffold(
       appBar: AppBar(title: Text(tr('Ich bin unterwegs')), actions: const [HelpButton()]),
       bottomNavigationBar: SafeArea(
@@ -179,180 +257,250 @@ class _TripNewScreenState extends State<TripNewScreen> {
         ),
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        padding: const EdgeInsets.fromLTRB(0, 0, 0, 24),
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
             child: Text(tr('Dein Netzwerk bekommt eine Meldung. 15 Minuten vor Ende erinnern wir dich.'), style: TextStyle(color: p.muted)),
           ),
-          SectionTitle(tr('Was?')),
-          FadeSlideIn(
-            index: i++,
-            child: GridView.count(
-              crossAxisCount: 3,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              childAspectRatio: 1.15,
-              children: [
-                for (final a in activities) _ActivityTile(a: a, selected: _activity == a.key, onTap: () => setState(() => _activity = a.key)),
-                for (final a in _mine)
-                  _ActivityTile(a: a, selected: _activity == a.key, onTap: () => setState(() => _activity = a.key), onLongPress: () => _removeOwn(a)),
-                _ActivityTile(a: Activity('neu', tr('Eigenes …'), '➕', custom: true), selected: false, onTap: _addOwn),
-              ],
-            ),
-          ),
-          if (_mine.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
-              child: Text(tr('Eigene lange drücken zum Entfernen.'), style: TextStyle(color: p.muted, fontSize: 13)),
-            ),
-          SectionTitle(tr('Wann?')),
-          FadeSlideIn(
-            index: i++,
-            child: SoftCard(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                SegmentedButton<bool>(
-                  showSelectedIcon: false,
-                  segments: [
-                    ButtonSegment(value: false, icon: const Icon(Icons.bolt_rounded), label: Text(tr('Jetzt los'))),
-                    ButtonSegment(value: true, icon: const Icon(Icons.event_rounded), label: Text(tr('Später'))),
-                  ],
-                  selected: {_later},
-                  onSelectionChanged: (v) => setState(() => _later = v.first),
-                ),
-                AnimatedSize(
-                  duration: Motion.move,
-                  curve: Motion.out,
-                  child: _later
-                      ? _TimeRow(
-                          icon: Icons.play_arrow_rounded,
-                          label: tr('Start'),
-                          value: '${f.format(_start)}, ${hm.format(_start)}',
-                          onTap: () async {
-                            final d = await _pick(_start);
-                            if (d != null) setState(() => _start = d);
-                          },
-                        )
-                      : const SizedBox(width: double.infinity),
-                ),
-                _TimeRow(
-                  icon: Icons.flag_rounded,
-                  label: tr('Zurück spätestens'),
-                  value: '${f.format(_until)}, ${hm.format(_until)}',
-                  big: true,
-                  onTap: () async {
-                    final d = await _pick(_until);
-                    if (d != null) setState(() => _until = d);
-                  },
-                ),
-                const SizedBox(height: 4),
-                Row(children: [
-                  for (final h in [1, 3, 6]) ...[
-                    Expanded(
-                      child: Pressable(
-                        child: ActionChip(
-                          label: SizedBox(width: double.infinity, child: Text(tr('+{h} Std', {'h': h}), textAlign: TextAlign.center)),
-                          onPressed: () => setState(() => _until = _from.add(Duration(hours: h))),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                  ],
-                  // Dauer frei wählen (Stunden und Minuten)
-                  Expanded(
-                    child: Pressable(
-                      child: ActionChip(
-                        avatar: const Icon(Icons.tune_rounded, size: 16),
-                        label: Text(tr('Dauer'), textAlign: TextAlign.center),
-                        onPressed: () async {
-                          final d = await pickDuration(context, dur.isNegative ? const Duration(hours: 2) : dur);
-                          if (d != null && mounted) setState(() => _until = _from.add(d));
-                        },
-                      ),
-                    ),
-                  ),
-                ]),
-                const SizedBox(height: 8),
-                Row(children: [
-                  Icon(Icons.timelapse_rounded, size: 18, color: p.muted),
-                  const SizedBox(width: 6),
-                  Text(tr('Dauer: {d}', {'d': durText}), style: TextStyle(color: p.muted, fontWeight: FontWeight.w600)),
-                ]),
-              ]),
-            ),
-          ),
-          SectionTitle(tr('Wer soll es wissen?')),
-          FadeSlideIn(
-            index: i++,
-            child: SoftCard(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Column(children: [
-                for (final (k, n) in widget.networks.indexed) ...[
-                  if (k > 0) const Divider(indent: 76, endIndent: 18),
-                  _NetToggle(
-                    name: n.name,
-                    sub: '${n.size - 1} ${n.size - 1 == 1 ? tr('Person') : tr('Personen')}',
-                    on: _nets.contains(n.id),
-                    onTap: () => setState(() => _nets.contains(n.id) ? _nets.remove(n.id) : _nets.add(n.id)),
-                  ),
-                ],
-              ]),
-            ),
-          ),
-          if (_people.isNotEmpty) ...[
-            SectionTitle(tr('Wer ist mit dabei? (optional)')),
+          // Was? – drei wischbare Reihen
+          for (final (k, (label, keys)) in activityGroups.indexed)
             FadeSlideIn(
               index: i++,
-              child: SoftCard(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(tr('Z. B. die Wandergruppe. Alle, die dabei sind, können die Meldung beenden oder verlängern.'),
-                      style: TextStyle(color: p.muted, fontSize: 13.5)),
-                  const SizedBox(height: 10),
-                  Wrap(spacing: 8, runSpacing: 8, children: [
-                    for (final m in _people)
-                      FilterChip(
-                        avatar: Avatar(m.name, size: 24),
-                        label: Text(m.name),
-                        selected: _with.contains(m.id),
-                        onSelected: (v) => setState(() => v ? _with.add(m.id) : _with.remove(m.id)),
-                      ),
-                  ]),
-                ]),
+              child: _ActivityRow(
+                title: tr(label),
+                first: k == 0,
+                hint: k == activityGroups.length - 1 && _mine.isNotEmpty ? tr('Lange drücken: entfernen') : null,
+                children: [
+                  for (final a in _row(keys, own: k == activityGroups.length - 1))
+                    _ActivityTile(
+                      a: a,
+                      selected: _activity == a.key,
+                      onTap: () => setState(() => _activity = a.key),
+                      onLongPress: mine.contains(a.key) ? () => _removeOwn(a) : null,
+                    ),
+                  if (k == activityGroups.length - 1)
+                    _ActivityTile(a: Activity('neu', tr('Eigenes …'), '➕', custom: true), selected: false, onTap: _addOwn),
+                ],
               ),
             ),
-          ],
-          SectionTitle(tr('Standort teilen')),
-          FadeSlideIn(
-            index: i++,
-            child: SoftCard(child: LocModePicker(value: _locEvery, onChanged: (m) => setState(() => _locEvery = m))),
-          ),
-          SectionTitle(tr('Details (optional)')),
-          FadeSlideIn(
-            index: i++,
-            child: Column(children: [
-              TextField(
-                  controller: _title,
-                  maxLength: 80,
-                  decoration: InputDecoration(
-                      prefixIcon: const Icon(Icons.title_rounded), labelText: tr('Titel (optional)'), hintText: tr('z. B. Hochschwab über die Häuselalm'))),
-              TextField(
-                  controller: _link,
-                  keyboardType: TextInputType.url,
-                  maxLength: 500,
-                  decoration: InputDecoration(prefixIcon: const Icon(Icons.link_rounded), labelText: tr('Link zur Tour (optional)'), hintText: 'https://…')),
-              TextField(
-                  controller: _note,
-                  maxLines: 2,
-                  maxLength: 300,
-                  decoration: InputDecoration(
-                      prefixIcon: const Icon(Icons.notes_rounded), labelText: tr('Notiz (optional)'), hintText: tr('Route, Begleitung, Auto-Kennzeichen …'))),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              SectionTitle(tr('Wann?')),
+              FadeSlideIn(
+                index: i++,
+                child: SoftCard(
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    SegmentedButton<bool>(
+                      showSelectedIcon: false,
+                      segments: [
+                        ButtonSegment(value: false, icon: const Icon(Icons.bolt_rounded), label: Text(tr('Jetzt los'))),
+                        ButtonSegment(value: true, icon: const Icon(Icons.event_rounded), label: Text(tr('Später'))),
+                      ],
+                      selected: {_later},
+                      onSelectionChanged: (v) => setState(() => _later = v.first),
+                    ),
+                    AnimatedSize(
+                      duration: Motion.move,
+                      curve: Motion.out,
+                      child: _later
+                          ? _TimeRow(
+                              icon: Icons.play_arrow_rounded,
+                              label: tr('Start'),
+                              value: '${f.format(_start)}, ${hm.format(_start)}',
+                              onTap: () async {
+                                final d = await _pick(_start);
+                                if (d != null) setState(() => _start = d);
+                              },
+                            )
+                          : const SizedBox(width: double.infinity),
+                    ),
+                    _TimeRow(
+                      icon: Icons.flag_rounded,
+                      label: '${tr('Zurück spätestens')} · $durText',
+                      value: '${f.format(_until)}, ${hm.format(_until)}',
+                      big: true,
+                      onTap: () async {
+                        final d = await _pick(_until);
+                        if (d != null) setState(() => _until = d);
+                      },
+                    ),
+                    Row(children: [
+                      for (final h in [1, 3, 6]) ...[
+                        Expanded(
+                          child: _QuickChip(
+                            label: tr('+{h} Std', {'h': h}),
+                            onTap: () => setState(() => _until = _from.add(Duration(hours: h))),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      // Dauer frei wählen (Stunden und Minuten)
+                      Expanded(
+                        child: _QuickChip(
+                          icon: Icons.tune_rounded,
+                          label: tr('Dauer'),
+                          onTap: () async {
+                            final d = await pickDuration(context, dur.isNegative ? const Duration(hours: 2) : dur);
+                            if (d != null && mounted) setState(() => _until = _from.add(d));
+                          },
+                        ),
+                      ),
+                    ]),
+                  ]),
+                ),
+              ),
+              SectionTitle(tr('Wer & wie')),
+              FadeSlideIn(
+                index: i++,
+                child: SoftCard(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Column(children: [
+                    _Fold(
+                      icon: Icons.groups_rounded,
+                      title: tr('Wer soll es wissen?'),
+                      summary: _netSummary,
+                      warn: _nets.isEmpty,
+                      open: _open.contains('nets'),
+                      onToggle: () => _toggle('nets'),
+                      child: Column(children: [
+                        for (final (k, n) in widget.networks.indexed) ...[
+                          if (k > 0) const Divider(indent: 76, endIndent: 18),
+                          _NetToggle(
+                            name: n.name,
+                            sub: '${n.size - 1} ${n.size - 1 == 1 ? tr('Person') : tr('Personen')}',
+                            on: _nets.contains(n.id),
+                            onTap: () => setState(() => _nets.contains(n.id) ? _nets.remove(n.id) : _nets.add(n.id)),
+                          ),
+                        ],
+                      ]),
+                    ),
+                    if (_people.isNotEmpty) ...[
+                      const Divider(indent: 70, endIndent: 18),
+                      _Fold(
+                        icon: Icons.hiking_rounded,
+                        title: tr('Wer ist mit dabei?'),
+                        summary: _withSummary,
+                        open: _open.contains('with'),
+                        onToggle: () => _toggle('with'),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(tr('Z. B. die Wandergruppe. Alle, die dabei sind, können die Meldung beenden oder verlängern.'),
+                                style: TextStyle(color: p.muted, fontSize: 13.5)),
+                            const SizedBox(height: 10),
+                            Wrap(spacing: 8, runSpacing: 8, children: [
+                              for (final m in _people)
+                                FilterChip(
+                                  avatar: Avatar(m.name, size: 24),
+                                  label: Text(m.name),
+                                  selected: _with.contains(m.id),
+                                  onSelected: (v) => setState(() => v ? _with.add(m.id) : _with.remove(m.id)),
+                                ),
+                            ]),
+                          ]),
+                        ),
+                      ),
+                    ],
+                    const Divider(indent: 70, endIndent: 18),
+                    _Fold(
+                      icon: _locEvery < 0 ? Icons.location_off_rounded : Icons.my_location_rounded,
+                      title: tr('Standort teilen'),
+                      summary: locModeLabel(_locEvery),
+                      open: _open.contains('loc'),
+                      onToggle: () => _toggle('loc'),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+                        child: LocModePicker(value: _locEvery, onChanged: (m) => setState(() => _locEvery = m)),
+                      ),
+                    ),
+                    const Divider(indent: 70, endIndent: 18),
+                    _Fold(
+                      icon: Icons.notes_rounded,
+                      title: tr('Details (optional)'),
+                      summary: _detailSummary,
+                      open: _open.contains('details'),
+                      onToggle: () => _toggle('details'),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 4, 14, 4),
+                        child: Column(children: [
+                          TextField(
+                              controller: _title,
+                              maxLength: 80,
+                              onChanged: (_) => setState(() {}),
+                              decoration: InputDecoration(
+                                  prefixIcon: const Icon(Icons.title_rounded),
+                                  labelText: tr('Titel (optional)'),
+                                  hintText: tr('z. B. Hochschwab über die Häuselalm'))),
+                          TextField(
+                              controller: _link,
+                              keyboardType: TextInputType.url,
+                              maxLength: 500,
+                              onChanged: (_) => setState(() {}),
+                              decoration: InputDecoration(
+                                  prefixIcon: const Icon(Icons.link_rounded), labelText: tr('Link zur Tour (optional)'), hintText: 'https://…')),
+                          TextField(
+                              controller: _note,
+                              maxLines: 2,
+                              maxLength: 300,
+                              onChanged: (_) => setState(() {}),
+                              decoration: InputDecoration(
+                                  prefixIcon: const Icon(Icons.notes_rounded),
+                                  labelText: tr('Notiz (optional)'),
+                                  hintText: tr('Route, Begleitung, Auto-Kennzeichen …'))),
+                        ]),
+                      ),
+                    ),
+                  ]),
+                ),
+              ),
             ]),
           ),
         ],
       ),
     );
+  }
+}
+
+/// Eine Reihe Aktivitäten, seitlich wischbar. Die nächste Kachel schaut am Rand heraus,
+/// damit man sieht, dass es weitergeht.
+class _ActivityRow extends StatelessWidget {
+  final String title;
+  final bool first;
+  final String? hint;
+  final List<Widget> children;
+  const _ActivityRow({required this.title, required this.children, this.first = false, this.hint});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(
+        padding: EdgeInsets.fromLTRB(22, first ? 18 : 10, 22, 6),
+        child: Row(children: [
+          Text(title.toUpperCase(), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 1.1, color: p.muted)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: hint == null
+                ? const SizedBox()
+                : Text(hint!, maxLines: 1, textAlign: TextAlign.end, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.muted, fontSize: 11.5)),
+          ),
+        ]),
+      ),
+      SizedBox(
+        height: 84,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          clipBehavior: Clip.none,
+          itemCount: children.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 8),
+          itemBuilder: (_, k) => SizedBox(width: 82, child: children[k]),
+        ),
+      ),
+    ]);
   }
 }
 
@@ -372,36 +520,141 @@ class _ActivityTile extends StatelessWidget {
         curve: Motion.out,
         decoration: BoxDecoration(
           color: selected ? p.okSoft : p.card,
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(20),
           border: Border.all(color: selected ? p.brand : p.line, width: selected ? 2 : 1),
-          boxShadow: selected ? null : p.shadow(context, lift: .5),
+          boxShadow: selected ? null : p.shadow(context, lift: .4),
         ),
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(20),
             onTap: onTap,
             onLongPress: onLongPress,
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
               AnimatedScale(
-                scale: selected ? 1.18 : 1,
+                scale: selected ? 1.15 : 1,
                 duration: Motion.move,
                 curve: Curves.easeOutBack,
-                child: Text(a.emoji, style: const TextStyle(fontSize: 30)),
+                child: Text(a.emoji, style: const TextStyle(fontSize: 26)),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 5),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: Text(a.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontWeight: selected ? FontWeight.w700 : FontWeight.w600, fontSize: 14, color: selected ? p.brand : null)),
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                // lange Namen („Gassi gehen“) werden etwas kleiner statt abgeschnitten
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(a.label,
+                      maxLines: 1,
+                      style: TextStyle(fontWeight: selected ? FontWeight.w700 : FontWeight.w600, fontSize: 12.5, color: selected ? p.brand : null)),
+                ),
               ),
             ]),
           ),
         ),
       ),
     );
+  }
+}
+
+/// Schnellwahl der Dauer: gleich breite, flache Knöpfe (der Text schrumpft, statt abgeschnitten zu werden).
+class _QuickChip extends StatelessWidget {
+  final String label;
+  final IconData? icon;
+  final VoidCallback onTap;
+  const _QuickChip({required this.label, required this.onTap, this.icon});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    return Pressable(
+      child: Material(
+        color: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: p.line)),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: SizedBox(
+            height: 38,
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (icon != null) ...[Icon(icon, size: 16), const SizedBox(width: 4)],
+                    Text(label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Einklappbare Zeile: zu sieht man nur die Zusammenfassung, offen die ganze Auswahl.
+class _Fold extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String summary;
+  final bool open;
+  final bool warn;
+  final VoidCallback onToggle;
+  final Widget child;
+  const _Fold({
+    required this.icon,
+    required this.title,
+    required this.summary,
+    required this.open,
+    required this.onToggle,
+    required this.child,
+    this.warn = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    return Column(children: [
+      InkWell(
+        onTap: onToggle,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 14, 10),
+          child: Row(children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(color: warn ? p.dangerSoft : p.okSoft, borderRadius: BorderRadius.circular(13)),
+              child: Icon(icon, color: warn ? p.danger : p.brand, size: 21),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: TextStyle(color: p.muted, fontSize: 13, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 1),
+                Text(summary,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: warn ? p.danger : null)),
+              ]),
+            ),
+            AnimatedRotation(
+              turns: open ? .5 : 0,
+              duration: Motion.move,
+              curve: Motion.out,
+              child: Icon(Icons.expand_more_rounded, color: p.muted),
+            ),
+          ]),
+        ),
+      ),
+      AnimatedSize(
+        duration: Motion.move,
+        curve: Motion.out,
+        alignment: Alignment.topCenter,
+        child: open ? child : const SizedBox(width: double.infinity),
+      ),
+    ]);
   }
 }
 
