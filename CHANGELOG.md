@@ -4,6 +4,12 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.38.1
+- **Lauter Alarm: jede Zeile ist antippbar.** Die grünen Haken sind keine Schalter, sie zeigen nur, was Android erlaubt. Jetzt öffnet ein Tippen auf eine Zeile direkt die passende Android-Einstellung, auch wenn der Haken schon grün ist (kleiner Pfeil rechts, darunter steht, wo es in Android liegt):
+  - *Benachrichtigungen* → Benachrichtigungen von Mom Watch, *Alarm-Meldungen* und *„Nicht stören“ überschreiben* → Meldungsart „Alarm“, *Vollbild-Alarm* → Vollbild-Meldungen, *Wecker-Lautstärke* → Töne & Lautstärke, *Akku* → App-Info (dort „Akku“).
+  - Unter der Liste steht kurz: Ausschalten geht nur in Android, dann klingelt der Alarm bei Lautlos vielleicht nicht mehr.
+  - Bei offenen (orangen) Punkten öffnet jetzt auch ein Tippen auf die ganze Zeile dasselbe wie der Knopf.
+
 ## 0.38.0
 - **„Ich bin unterwegs“ viel kürzer** – fast alles passt jetzt auf einen Bildschirm, statt etwa viermal scrollen:
   - Die Aktivitäten stehen in **drei Reihen, die man seitlich wischt**: *Alltag*, *Sport & Natur*, *Wege & Eigene* (dort auch die eigenen Aktivitäten und „Eigenes …“). Die nächste Kachel schaut am Rand heraus, damit man sieht, dass es weitergeht. Kacheln etwas kleiner, lange Namen („Gassi gehen“) werden verkleinert statt abgeschnitten.

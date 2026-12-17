@@ -98,6 +98,8 @@ class _LoudAlarmScreenState extends State<LoudAlarmScreen> with WidgetsBindingOb
                         if (!(await AlarmSetup.check())!.notifications) await AlarmSetup.openSettings('notifications');
                         _load();
                       },
+                      onOpen: () => AlarmSetup.openSettings('notifications'),
+                      okHint: tr('Benachrichtigungen von Mom Watch in Android'),
                     ),
                     _Step(
                       ok: s.channelLoud,
@@ -106,6 +108,7 @@ class _LoudAlarmScreenState extends State<LoudAlarmScreen> with WidgetsBindingOb
                       text: tr('Die Meldungsart „Alarm“ muss eingeschaltet sein und als Pop-up erscheinen. Den Ton spielt die App selbst wie ein Wecker, er klingt auch bei Lautlos.'),
                       action: tr('Öffnen'),
                       onFix: () => AlarmSetup.openSettings('channel'),
+                      okHint: tr('Meldungsart „Alarm“ in Android'),
                     ),
                     _Step(
                       ok: s.fullScreen,
@@ -114,8 +117,9 @@ class _LoudAlarmScreenState extends State<LoudAlarmScreen> with WidgetsBindingOb
                       text: tr('Der Alarm erscheint groß über dem Sperrbildschirm, wie ein Wecker.'),
                       action: tr('Erlauben'),
                       onFix: () => AlarmSetup.openSettings('fullScreen'),
+                      okHint: tr('Vollbild-Meldungen in Android'),
                     ),
-                    _VolumeStep(s: s, onLouder: _louder),
+                    _VolumeStep(s: s, onLouder: _louder, onOpen: () => AlarmSetup.openSettings('sound')),
                     _Step(
                       ok: s.battery,
                       icon: Icons.battery_charging_full_rounded,
@@ -125,6 +129,9 @@ class _LoudAlarmScreenState extends State<LoudAlarmScreen> with WidgetsBindingOb
                           : tr('Sonst legt Android die App schlafen und der Alarm kommt zu spät oder gar nicht. Im Fenster „Zulassen“ tippen.'),
                       action: tr('Einstellen'),
                       onFix: () => AlarmSetup.openSettings('battery'),
+                      // Schon erlaubt: das Freigabe-Fenster käme nicht mehr, daher die App-Info (dort „Akku“)
+                      onOpen: () => AlarmSetup.openSettings('app'),
+                      okHint: s.samsung ? tr('App-Info › Akku in Android') : tr('App-Info in Android, dort Akku'),
                     ),
                     _Step(
                       ok: s.dndOk,
@@ -136,6 +143,20 @@ class _LoudAlarmScreenState extends State<LoudAlarmScreen> with WidgetsBindingOb
                           : tr('Freigabe ist da. Jetzt noch bei der Meldungsart „Alarm“ den Schalter „Nicht stören ignorieren“ einschalten.'),
                       action: !s.dndAccess ? tr('Erlauben') : tr('Öffnen'),
                       onFix: () => AlarmSetup.openSettings(!s.dndAccess ? 'dnd' : 'channel'),
+                      okHint: tr('Meldungsart „Alarm“ › Nicht stören ignorieren'),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(6, 4, 6, 6),
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Icon(Icons.touch_app_rounded, size: 18, color: p.muted),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            tr('Die Haken zeigen, was Android erlaubt. Tippe auf eine Zeile, um die passende Android-Einstellung zu öffnen. Schaltest du dort etwas aus, klingelt der Alarm bei Lautlos vielleicht nicht mehr.'),
+                            style: TextStyle(color: p.muted, fontSize: 13.5, height: 1.4),
+                          ),
+                        ),
+                      ]),
                     ),
                     if (s.samsung)
                       SoftCard(
@@ -221,21 +242,23 @@ class _Step extends StatelessWidget {
   final IconData icon;
   final String title, text, action;
   final VoidCallback onFix;
-  const _Step({required this.ok, this.optional = false, required this.icon, required this.title, required this.text, required this.action, required this.onFix});
+
+  /// Bei grünem Haken: öffnet die Android-Einstellung zum Nachsehen oder Ändern (sonst wie [onFix]).
+  final VoidCallback? onOpen;
+
+  /// Kurzer Hinweis bei grünem Haken, wo das in Android steht.
+  final String? okHint;
+  const _Step({required this.ok, this.optional = false, required this.icon, required this.title, required this.text, required this.action, required this.onFix, this.onOpen, this.okHint});
 
   @override
   Widget build(BuildContext context) {
     final p = Pal.of(context);
     final c = ok ? p.ok : (optional ? p.muted : p.warn);
     return SoftCard(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+      onTap: ok ? (onOpen ?? onFix) : onFix,
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(color: c.withValues(alpha: .14), shape: BoxShape.circle),
-          child: Icon(ok ? Icons.check_rounded : icon, color: c, size: 22),
-        ),
+        _Dot(ok: ok, icon: icon, color: c),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -250,6 +273,10 @@ class _Step extends StatelessWidget {
                 ),
               ],
             ]),
+            if (ok && okHint != null) ...[
+              const SizedBox(height: 2),
+              Text(okHint!, style: TextStyle(color: p.muted, fontSize: 13.5, height: 1.3)),
+            ],
             if (!ok) ...[
               const SizedBox(height: 4),
               Text(text, style: TextStyle(color: p.muted, height: 1.35)),
@@ -258,15 +285,42 @@ class _Step extends StatelessWidget {
             ],
           ]),
         ),
+        if (ok) _OpenMark(),
       ]),
     );
   }
 }
 
+/// Runder Punkt links: grüner Haken oder das Symbol des offenen Schritts.
+class _Dot extends StatelessWidget {
+  final bool ok;
+  final IconData icon;
+  final Color color;
+  const _Dot({required this.ok, required this.icon, required this.color});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(color: color.withValues(alpha: .14), shape: BoxShape.circle),
+        child: Icon(ok ? Icons.check_rounded : icon, color: color, size: 22),
+      );
+}
+
+/// Kleiner Pfeil rechts: „öffnet die Android-Einstellung“.
+class _OpenMark extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(left: 6, top: 8),
+        child: Icon(Icons.open_in_new_rounded, size: 20, color: Pal.of(context).muted),
+      );
+}
+
 class _VolumeStep extends StatelessWidget {
   final AlarmSetup s;
   final VoidCallback onLouder;
-  const _VolumeStep({required this.s, required this.onLouder});
+  final VoidCallback onOpen;
+  const _VolumeStep({required this.s, required this.onLouder, required this.onOpen});
 
   @override
   Widget build(BuildContext context) {
@@ -275,14 +329,10 @@ class _VolumeStep extends StatelessWidget {
     final c = ok ? p.ok : p.warn;
     final pct = (s.volume * 100).round();
     return SoftCard(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+      onTap: ok ? onOpen : onLouder,
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(color: c.withValues(alpha: .14), shape: BoxShape.circle),
-          child: Icon(ok ? Icons.check_rounded : Icons.alarm_rounded, color: c, size: 22),
-        ),
+        _Dot(ok: ok, icon: Icons.alarm_rounded, color: c),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -300,6 +350,7 @@ class _VolumeStep extends StatelessWidget {
             ],
           ]),
         ),
+        if (ok) _OpenMark(),
       ]),
     );
   }
