@@ -93,10 +93,7 @@ final class Api
         }
         if ($method === 'GET' && $path === '/history') {
             $h = Checkins::history($me, (string) ($_GET['group'] ?? 'week'), (int) ($_GET['page'] ?? 0));
-            $ids = [];
-            foreach ($h['periods'] as $p) foreach ($p['items'] as $c) if ((int) ($c['loc_every'] ?? 0) >= 0) $ids[] = $c['id'];
-            $tracks = Checkins::withTrack($ids);
-            foreach ($h['periods'] as &$p) $p['items'] = array_map(static fn($c) => self::checkin($c) + ['has_track' => isset($tracks[$c['id']])], $p['items']);
+            foreach ($h['periods'] as &$p) $p['items'] = self::withTrackFlag($p['items']);
             unset($p);
             View::json($h);
             return;
@@ -414,9 +411,19 @@ final class Api
         if ($me['role'] !== 'mama') {
             $out['open'] = array_values(array_map([self::class, 'checkin'],
                 array_filter(Checkins::open($me), static fn($c) => $c['member_id'] !== $me['id'])));
-            $out['recent'] = array_map([self::class, 'checkin'], Checkins::recent(15, $me));
+            // has_track: in der Übersicht führt ein Tipp auf den Eintrag direkt zum Weg
+            $out['recent'] = self::withTrackFlag(Checkins::recent(15, $me));
         }
         View::json($out);
+    }
+
+    /** Touren für die App, jeweils mit has_track (gibt es eine gespeicherte Route?) – eine Abfrage für alle. */
+    private static function withTrackFlag(array $list): array
+    {
+        $ids = [];
+        foreach ($list as $c) if ((int) ($c['loc_every'] ?? 0) >= 0) $ids[] = $c['id'];
+        $tracks = Checkins::withTrack($ids);
+        return array_map(static fn($c) => self::checkin($c) + ['has_track' => isset($tracks[$c['id']])], $list);
     }
 
     public static function checkin(array $c): array
