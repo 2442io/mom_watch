@@ -179,10 +179,10 @@ class Api {
     if (mock == null) {
       LiveLocation.follow(live ? mine.id : null, (id, pos) => sendLocation(id, pos), every: mine?.locEvery ?? 0).catchError((_) {});
       FallDetector.follow(mine != null && !mine.startedAt.isAfter(DateTime.now()));
-      // Akku und Schritte der Tour: während der eigenen Tour öfter melden, Schrittzähler angemeldet halten
+      // Akku und Schritte der Tour: während der eigenen Tour öfter melden. Schritte zählen NUR dann.
       final going = mine != null && !mine.startedAt.isAfter(DateTime.now());
       SharedPreferences.getInstance().then((p) => p.setBool(ownTripKey, going)).catchError((_) => false);
-      Steps.keep(going);
+      Steps.trip(going);
     }
     dailyState.value = st.daily;
     appState.value = st;

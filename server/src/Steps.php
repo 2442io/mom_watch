@@ -6,10 +6,12 @@ namespace MomWatch;
 /**
  * Akku und Schritte pro Tour, Schritte pro Tag und die Schritt-Statistik (Tag, Woche, Monat, Jahr).
  *
- * Die Android-App zählt die Schritte mit dem Schrittzähler des Handys und meldet zwei Dinge:
- * - steps_life: eine Gesamtsumme, die nie kleiner wird (auch nicht nach einem Neustart des Handys).
- *   Schritte einer Tour = Gesamtsumme zuletzt − Gesamtsumme beim Start.
- * - steps_days: Schritte pro Kalendertag (heute und gestern), daraus wird die Statistik.
+ * Schritte zählen NUR, solange die Person selbst unterwegs ist (eigene laufende Tour). Außerhalb einer Tour
+ * wird nichts erfasst (Christophs Wunsch, 0.39.0).
+ * Die Android-App zählt mit dem Schrittzähler des Handys und meldet steps_life: eine Gesamtsumme, die nie
+ * kleiner wird (auch nicht nach einem Neustart). Schritte einer Tour = Gesamtsumme zuletzt − Gesamtsumme beim Start.
+ * Die Tages-Statistik entsteht hier auf dem Server aus dem Zuwachs der Tour-Schritte (an dem Tag, an dem sie
+ * dazukommen). Das früher gemeldete steps_days (ganzer Tag) wird ignoriert, auch von alten App-Versionen.
  * Web-App und iPhone haben keinen Schrittzähler: Bei ihnen bleibt das leer.
  */
 final class Steps
@@ -50,6 +52,7 @@ final class Steps
     public static function applyToTrip(array $c, ?int $battery, ?bool $charging, ?int $life): void
     {
         $f = [];
+        $added = 0;
         if ($battery !== null) {
             if ($c['battery_start'] === null) $f['battery_start'] = $battery;
             $f['battery_end'] = $battery;
@@ -63,40 +66,52 @@ final class Steps
                 $f['steps'] = (int) ($c['steps'] ?? 0);
             } else {
                 $f['steps'] = max((int) ($c['steps'] ?? 0), min(self::MAX_DAY * 14, $life - (int) $c['steps_start']));
+                $added = $f['steps'] - (int) ($c['steps'] ?? 0);
             }
         }
         if ($f) Db::update('checkins', $f, 'id = ?', [$c['id']]);
+        // Tages-Statistik: nur was auf dieser Tour dazugekommen ist, am heutigen Tag
+        if ($added > 0 && !empty($c['member_id'])) self::addDay((string) $c['member_id'], null, $added);
     }
 
-    /** Laufende Touren der Person (inkl. solche, bei denen sie mitgeht, zählen nicht: dort zählt das Handy der meldenden Person). */
-    public static function report(array $me, ?int $battery, ?bool $charging, ?int $life, array $days): void
+    /**
+     * Meldung der App: Akku und Schritte in die laufende eigene Tour. Touren, bei denen die Person nur mitgeht,
+     * zählen nicht (dort zählt das Handy der meldenden Person). Ohne eigene Tour wird kein Schritt erfasst.
+     * $days (Schritte pro Tag von App-Versionen vor 0.39.0, ganzer Tag) wird bewusst nicht mehr gespeichert.
+     */
+    public static function report(array $me, ?int $battery, ?bool $charging, ?int $life, array $days = []): void
     {
+        self::tripOnly();
         $now = time();
         if ($life !== null && $life >= 0) Db::update('members', ['steps_life' => $life, 'steps_at' => $now], 'id = ?', [$me['id']]);
         foreach (Db::all("SELECT * FROM {checkins} WHERE member_id = ? AND status <> 'done' AND started_at <= ?", [$me['id'], $now]) as $c) {
             self::applyToTrip($c, $battery, $charging, $life);
         }
-        self::saveDays($me['id'], $days);
     }
 
-    /** Schritte pro Tag speichern (nur plausible Tage: höchstens 3 Tage zurück, nicht in der Zukunft). Höherer Wert gewinnt. */
-    public static function saveDays(string $memberId, array $days): int
+    /** Tour-Schritte zur Tages-Statistik addieren ($day 'Y-m-d', null = heute in Wien). Gedeckelt auf MAX_DAY pro Tag. */
+    public static function addDay(string $memberId, ?string $day, int $steps): void
     {
+        if ($steps <= 0) return;
+        $day ??= (new \DateTimeImmutable('now', new \DateTimeZone('Europe/Vienna')))->format('Y-m-d');
+        $old = Db::value('SELECT steps FROM {steps_daily} WHERE member_id = ? AND day = ?', [$memberId, $day]);
+        if ($old === null) Db::insert('steps_daily', ['member_id' => $memberId, 'day' => $day, 'steps' => min(self::MAX_DAY, $steps), 'updated_at' => time()]);
+        else Db::update('steps_daily', ['steps' => min(self::MAX_DAY, (int) $old + $steps), 'updated_at' => time()], 'member_id = ? AND day = ?', [$memberId, $day]);
+    }
+
+    /**
+     * Einmalig nach dem Update auf 0.39.0: Bis dahin standen in steps_daily die Schritte des ganzen Tages.
+     * Die werden gelöscht und aus den Tour-Schritten neu aufgebaut (Tag = Start der Tour).
+     */
+    public static function tripOnly(): void
+    {
+        if (Kv::get('steps_trip_only') !== null) return;
+        Kv::set('steps_trip_only', (string) time());
+        Db::run('DELETE FROM {steps_daily}');
         $tz = new \DateTimeZone('Europe/Vienna');
-        $today = new \DateTimeImmutable('today', $tz);
-        $min = $today->modify('-3 days')->format('Y-m-d');
-        $max = $today->modify('+1 day')->format('Y-m-d'); // Zeitzonen-Spielraum
-        $n = 0;
-        foreach (array_slice($days, 0, 8, true) as $day => $steps) {
-            $day = (string) $day;
-            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $day) || $day < $min || $day > $max || !is_numeric($steps)) continue;
-            $steps = max(0, min(self::MAX_DAY, (int) $steps));
-            $old = Db::value('SELECT steps FROM {steps_daily} WHERE member_id = ? AND day = ?', [$memberId, $day]);
-            if ($old === null) Db::insert('steps_daily', ['member_id' => $memberId, 'day' => $day, 'steps' => $steps, 'updated_at' => time()]);
-            elseif ($steps > (int) $old) Db::update('steps_daily', ['steps' => $steps, 'updated_at' => time()], 'member_id = ? AND day = ?', [$memberId, $day]);
-            $n++;
+        foreach (Db::all('SELECT member_id, started_at, steps FROM {checkins} WHERE steps > 0') as $c) {
+            self::addDay((string) $c['member_id'], (new \DateTimeImmutable('@' . (int) $c['started_at']))->setTimezone($tz)->format('Y-m-d'), (int) $c['steps']);
         }
-        return $n;
     }
 
     /**
@@ -105,6 +120,7 @@ final class Steps
      */
     public static function stats(array $me, string $period = 'week', int $offset = 0, ?string $networkId = null, ?string $today = null): array
     {
+        self::tripOnly();
         $period = in_array($period, self::PERIODS, true) ? $period : 'week';
         $offset = max(0, min(400, $offset));
         $tz = new \DateTimeZone('Europe/Vienna');

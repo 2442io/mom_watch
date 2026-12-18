@@ -64,8 +64,8 @@ Future<void> reportBattery({bool force = false}) async {
         if (!stepsDue && now - lastAt < 10 * 60 && !(level <= 20 && level < lastLevel) && charging == lastCharging) return;
       }
     }
-    final at = DateTime.now();
-    await Api.instance.battery(level, charging, stepsLife: book?.life, stepDays: book?.recent(at));
+    // Nur die Gesamtsumme: sie wächst nur während einer eigenen Tour, der Server macht daraus Tour- und Tages-Schritte.
+    await Api.instance.battery(level, charging, stepsLife: book?.life);
     await p.setInt('battery_at', now);
     await p.setInt('battery_level', level);
     await p.setBool('battery_charging', charging);

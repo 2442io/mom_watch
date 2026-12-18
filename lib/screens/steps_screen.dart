@@ -248,7 +248,7 @@ class _StepsScreenState extends State<StepsScreen> {
                 EmptyState(
                   emoji: '👣',
                   title: tr('Noch keine Schritte'),
-                  text: tr('Schritte zählt die Android-App mit dem Schrittzähler des Handys. Sobald jemand damit unterwegs ist, erscheint es hier.'),
+                  text: tr('Schritte zählt die Android-App nur auf Touren („Ich bin unterwegs“). Sobald jemand damit unterwegs ist, erscheint es hier.'),
                 )
               else
                 SoftCard(
@@ -625,7 +625,7 @@ class _StepsSettingsTileState extends State<StepsSettingsTile> {
     final sub = !s.enabled
         ? tr('Aus. Touren zeigen dann keine Schritte, die Statistik bekommt nichts von diesem Handy.')
         : s.granted
-            ? tr('Zählt mit dem Schrittzähler des Handys. Dein Netzwerk sieht Schritte pro Tour und pro Tag.')
+            ? tr('Zählt nur, während du unterwegs bist (eigene Tour), sonst nie. Dein Netzwerk sieht Schritte pro Tour und pro Tag.')
             : tr('Braucht die Freigabe „Körperliche Aktivität“. Tippen zum Erlauben.');
     final tile = SwitchListTile(
         secondary: const Icon(Icons.directions_walk_rounded),
