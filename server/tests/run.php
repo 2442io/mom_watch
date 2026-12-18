@@ -480,13 +480,20 @@ check('Tour ohne Android-Werte: keine Zeile im Verlauf', Steps::tripLine(['batte
 echo "Schritte pro Tag und Statistik\n";
 $today = (new DateTimeImmutable('today', new DateTimeZone('Europe/Vienna')));
 $d = static fn(int $back) => $today->modify("-$back days")->format('Y-m-d');
-check('Tage: nur plausible werden gespeichert', Steps::saveDays($friend['id'], [$d(0) => 4000, $d(1) => 9000, $d(10) => 5, 'x' => 3, $today->modify('+5 days')->format('Y-m-d') => 1]) === 2);
-Steps::saveDays($friend['id'], [$d(0) => 3500]);
-check('…höherer Wert gewinnt', (int) Db::value('SELECT steps FROM {steps_daily} WHERE member_id = ? AND day = ?', [$friend['id'], $d(0)]) === 4000);
-Steps::saveDays($friend['id'], [$d(0) => 999999]);
-check('…Messfehler gedeckelt', (int) Db::value('SELECT steps FROM {steps_daily} WHERE member_id = ? AND day = ?', [$friend['id'], $d(0)]) === Steps::MAX_DAY);
-Db::update('steps_daily', ['steps' => 6000], 'member_id = ? AND day = ?', [$friend['id'], $d(0)]);
-Steps::saveDays($chris['id'], [$d(0) => 8000]);
+$dayOf = static fn(string $id, string $day) => (int) Db::value('SELECT steps FROM {steps_daily} WHERE member_id = ? AND day = ?', [$id, $day]);
+check('Tages-Schritte kommen nur aus Touren (4.210 + 100)', $dayOf($friend['id'], $d(0)) === 4310, (string) $dayOf($friend['id'], $d(0)));
+Battery::report($friend, 80, false, 50000, [$d(0) => 99999, $d(1) => 12000]); // ohne Tour, alte App schickt ganzen Tag
+check('…ohne eigene Tour wird nichts gezählt (auch nicht von alten Apps)', $dayOf($friend['id'], $d(0)) === 4310 && $dayOf($friend['id'], $d(1)) === 0);
+Steps::addDay($friend['id'], $d(1), 999999);
+check('…Messfehler gedeckelt', $dayOf($friend['id'], $d(1)) === Steps::MAX_DAY);
+Db::run('DELETE FROM {kv} WHERE k = ?', ['steps_trip_only']);
+Db::run('DELETE FROM {steps_daily}');
+Db::insert('steps_daily', ['member_id' => $friend['id'], 'day' => $d(0), 'steps' => 15000, 'updated_at' => time()]); // Ganztag aus 0.36–0.38
+Steps::tripOnly();
+check('Update: alte Ganztags-Werte werden aus den Touren neu aufgebaut', $dayOf($friend['id'], $d(0)) === 4310 && (int) Db::value('SELECT COUNT(*) FROM {steps_daily}') === 1);
+Steps::tripOnly();
+check('…nur einmal', $dayOf($friend['id'], $d(0)) === 4310);
+Steps::addDay($chris['id'], $d(0), 8000);
 Db::insert('steps_daily', ['member_id' => $chris['id'], 'day' => $d(2), 'steps' => 2000, 'updated_at' => time()]);
 Db::insert('steps_daily', ['member_id' => $chris['id'], 'day' => $today->modify('-400 days')->format('Y-m-d'), 'steps' => 100, 'updated_at' => time()]);
 $sw = Steps::stats($chris, 'week');

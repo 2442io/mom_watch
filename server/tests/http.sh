@@ -246,7 +246,7 @@ t "Tour mit Akku und Schritten gestartet" '[[ "$st" == *"\"battery_start\":88"* 
 t "App meldet Akku und Schritte" '[[ "$(curl "${A[@]}" -X POST -d "{\"level\":80,\"charging\":false,\"steps_life\":7300,\"steps_days\":{\"$TODAY\":7300}}" $B/api/battery)" == *"\"ok\":true"* ]]'
 st=$(curl "${A[@]}" $B/api/state)
 t "Laufende Tour zeigt Akku und Schritte" '[[ "$st" == *"\"battery_end\":80"* && "$st" == *"\"steps\":2300"* ]]'
-t "Schritte-Statistik (App)" '[[ "$(curl "${A[@]}" "$B/api/steps?period=week")" == *"\"total\":7300"* && "$(curl "${A[@]}" "$B/api/steps?period=year")" == *"\"buckets\":["* ]]'
+t "Schritte-Statistik (App): nur Tour-Schritte, kein Ganztag" '[[ "$(curl "${A[@]}" "$B/api/steps?period=week")" == *"\"total\":2300"* && "$(curl "${A[@]}" "$B/api/steps?period=year")" == *"\"buckets\":["* ]]'
 for z in day week month year; do t "Schritte-Seite im Web ($z)" '[[ "$(curl -s "$B/schritte?zeit='$z'")" == *"<h1>Schritte"* ]]'; done
 t "Schritte-Seite: zurückblättern" '[[ "$(curl -s "$B/schritte?zeit=week&zurueck=1")" == *"Letzte Woche"* ]]'
 t "Assets" '[[ $(curl -s -o /dev/null -w "%{http_code}" $B/assets/app.css) == 200 ]]'

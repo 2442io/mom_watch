@@ -33,6 +33,19 @@ void main() {
     expect(b.today(t0), 1400);
   });
 
+  test('Ohne eigene Tour wird nichts gezählt, nur der Ausgangswert gemerkt', () {
+    final b = StepBook()..apply(10000, t0);
+    expect(b.apply(15000, t0.add(const Duration(hours: 1)), count: false), 0); // Einkaufen ohne Tour
+    expect(b.life, 0);
+    expect(b.today(t0), 0);
+    // Tour startet: Ausgangswert 15000, nur was danach kommt, zählt
+    expect(b.apply(17500, t0.add(const Duration(hours: 2))), 2500);
+    // Tour vorbei: wieder nichts
+    expect(b.apply(20000, t0.add(const Duration(hours: 3)), count: false), 0);
+    expect(b.life, 2500);
+    expect(b.today(t0), 2500);
+  });
+
   test('Messfehler (riesiger Sprung) zählt nicht', () {
     final b = StepBook()..apply(1000, t0);
     expect(b.apply(1000 + StepBook.maxDelta + 1, t0.add(const Duration(minutes: 5))), 0);

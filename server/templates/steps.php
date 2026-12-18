@@ -33,7 +33,7 @@ $long = static function (string $b) use ($s, $monLong, $wd): string {
 };
 ?>
 <h1>Schritte <a class="h-link" href="<?= V::url('/statistik') ?>">Statistik</a></h1>
-<p class="lead">Pro Person und Netzwerk. Schritte zählt die Android-App mit dem Schrittzähler des Handys, am iPhone und im Browser gibt es keine.</p>
+<p class="lead">Pro Person und Netzwerk. Schritte zählt die Android-App nur, solange jemand unterwegs ist (eigene Tour), am iPhone und im Browser gibt es keine.</p>
 
 <div class="filters" role="group" aria-label="Zeitraum">
   <?php foreach ($periods as $k => $l): ?>
@@ -83,7 +83,7 @@ $long = static function (string $b) use ($s, $monLong, $wd): string {
 
 <h3><?= $s['period'] === 'day' ? 'Wer ist wie viel gegangen' : 'Rangliste' ?></h3>
 <?php if (!$counting): ?>
-  <section class="card calm"><p style="margin:0">Noch keine Schritte. Sobald jemand mit der Android-App unterwegs ist, erscheint es hier.</p></section>
+  <section class="card calm"><p style="margin:0">Noch keine Schritte. Gezählt wird nur auf Touren: Sobald jemand mit der Android-App unterwegs ist, erscheint es hier.</p></section>
 <?php else: ?>
   <section class="card">
     <ul class="meters">

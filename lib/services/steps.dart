@@ -7,15 +7,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Schritte aus dem Schrittzähler des Handys (nur Android, wie Samsung Health oder Google Fit).
 ///
+/// Gezählt wird NUR, solange eine eigene Tour läuft („Ich bin unterwegs“). Außerhalb einer Tour merkt
+/// sich die App nur den Zählerstand als Ausgangswert, damit die Schritte davor nicht mitzählen.
+///
 /// Android liefert nur „Schritte seit dem letzten Neustart“. Daraus führt die App ein kleines Buch
-/// ([StepBook]): Schritte pro Tag (für die Statistik) und eine laufende Gesamtsumme, die nie kleiner
+/// ([StepBook]): Tour-Schritte pro Tag (für „heute“) und eine laufende Gesamtsumme, die nie kleiner
 /// wird, auch nicht nach einem Neustart. Der Server rechnet die Schritte einer Tour als
-/// Gesamtsumme am Ende minus Gesamtsumme am Start.
+/// Gesamtsumme am Ende minus Gesamtsumme am Start und baut daraus auch die Tages-Statistik.
 class Steps {
   static const _ch = MethodChannel('mom_watch/loud_alarm');
   static const _bookKey = 'step_book';
   static const _onKey = 'steps_on';
   static const _askedKey = 'steps_asked';
+  static const _tripKey = 'steps_trip';
 
   /// Für Bildschirmfotos und Tests.
   static StepStatus? debugStatus;
@@ -64,8 +68,24 @@ class Steps {
     } catch (_) {}
   }
 
+  /// Läuft eine eigene Tour? Beim Wechsel wird der Zähler noch im alten Zustand gelesen:
+  /// vor dem Start als Ausgangswert (Schritte davor zählen nicht), am Ende als letzter Stand der Tour.
+  static Future<void> trip(bool going) async {
+    if (!supported || debugStatus != null) return;
+    try {
+      final p = await SharedPreferences.getInstance();
+      final was = p.getBool(_tripKey) ?? false;
+      if (was != going) {
+        await sample(count: was);
+        await p.setBool(_tripKey, going);
+      }
+    } catch (_) {}
+    await keep(going);
+  }
+
   /// Zähler lesen und ins Buch eintragen. Zurück: das Buch (oder null ohne Sensor/Berechtigung/abgeschaltet).
-  static Future<StepBook?> sample({DateTime? now}) async {
+  /// [count]: neue Schritte mitzählen (Standard: nur während einer eigenen Tour), sonst nur Ausgangswert merken.
+  static Future<StepBook?> sample({DateTime? now, bool? count}) async {
     if (!supported || debugStatus != null) return null;
     try {
       if (!await enabled()) return null;
@@ -75,7 +95,7 @@ class Steps {
       final p = await SharedPreferences.getInstance();
       await p.reload(); // der Hintergrund schreibt auch hinein
       final book = StepBook.fromJson(p.getString(_bookKey));
-      book.apply(raw, now ?? DateTime.now());
+      book.apply(raw, now ?? DateTime.now(), count: count ?? (p.getBool(_tripKey) ?? false));
       await p.setString(_bookKey, book.toJson());
       return book;
     } catch (e) {
@@ -106,7 +126,7 @@ class StepBook {
   /// Gesamtsumme aller gezählten Schritte seit der ersten Messung. Wird nie kleiner.
   int life;
 
-  /// Schritte pro Kalendertag ('2026-12-16' → 4231), die letzten [keepDays] Tage.
+  /// Tour-Schritte pro Kalendertag ('2026-12-16' → 4231), die letzten [keepDays] Tage.
   final Map<String, int> days;
 
   static const keepDays = 8;
@@ -121,10 +141,12 @@ class StepBook {
 
   /// Neuen Zählerstand eintragen. Zurück: neu dazugekommene Schritte.
   /// Kleinerer Wert als zuletzt = das Handy wurde neu gestartet: dann zählt der neue Wert ganz.
-  int apply(int raw, DateTime now) {
+  /// [count] false (keine eigene Tour): nur den Zählerstand merken, nichts zählen.
+  int apply(int raw, DateTime now, {bool count = true}) {
     if (raw < 0) return 0;
     final prev = lastRaw;
     lastRaw = raw;
+    if (!count) return 0;
     if (prev == null) {
       days.putIfAbsent(dayKey(now), () => 0);
       return 0; // erste Messung: nur Ausgangswert merken

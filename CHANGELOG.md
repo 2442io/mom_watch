@@ -4,6 +4,12 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.39.0
+- **Schritte zählen nur noch unterwegs.** Mom Watch erfasst Schritte ausschließlich, solange du selbst eine Tour laufen hast („Ich bin unterwegs“). Vor dem Start merkt sich die App nur den Zählerstand als Ausgangswert, nach dem Ende zählt nichts mehr – auch nicht im Hintergrund.
+- **Tages-Statistik nur aus Touren.** Schritte pro Tag, Woche, Monat und Jahr entstehen jetzt auf dem Server aus den Tour-Schritten (am Tag, an dem sie gegangen wurden). Ganztags-Werte älterer App-Versionen (0.36–0.38) werden ignoriert.
+- **Einmalig beim Update:** Die bisher gespeicherten Ganztags-Schritte werden gelöscht und aus den Touren neu aufgebaut. Die Schritte im Verlauf jeder Tour bleiben unverändert.
+- Texte in Einstellungen › Schritte zählen, Schritte-Seite (App und Web), Hilfe und Webseite sagen das jetzt dazu.
+
 ## 0.38.3
 - **Neuer SSO-Client 1.3.1** (Server und Weiche). Die Anmeldung über das SSO fragt das SSO jetzt zuerst über IPv4 an und versucht es bei einem Verbindungsfehler automatisch noch einmal. Hilft, wenn der Hoster einen Server die eigene IPv6-Adresse nicht erreichen lässt (SSO und Mom Watch auf demselben Server) – dann scheiterte der Login bisher mit „http request failed“. Im Fehlerlog steht jetzt auch der genaue Grund.
 - **Weiche 1.7.1**: enthält denselben SSO-Client (für die Anmeldung an `/control`). Eigene Anpassungen (SSO-Adresse, eigener Cookie-Name) bleiben erhalten.
