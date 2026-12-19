@@ -4,6 +4,14 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.40.0
+- **„Was ist neu“ nach jedem Update.** Startet die App zum ersten Mal mit einer neuen Version, zeigt sie einmal ein Fenster mit den Neuerungen (Emoji, kurzer Titel, ein Satz). Wurden mehrere Versionen übersprungen, stehen die Neuerungen aller dazwischen drin – höchstens 4, der Rest über „Alle Neuerungen anzeigen“.
+  - Jederzeit wieder unter **Einstellungen › App › Was ist neu** (alle Versionen, neueste oben, „deine Version“ markiert).
+  - Nach einer frischen Installation kommt kein Fenster. Kommt das Fenster, wartet das „Neue Version verfügbar“-Fenster bis zum nächsten Mal.
+  - Fokus Mode (Mama): nur Punkte, die für sie gedacht sind – bei dieser Version keine, also kein Fenster.
+  - Deutsch und Englisch. Die Texte stehen in `lib/services/whats_new.dart`; ein Test verlangt für jede Nummer in `VERSION` einen Eintrag (darf leer sein, wenn nichts Sichtbares dazukam).
+- Nur neue App nötig (Server- und Webseiten-ZIP haben nur die neue Nummer).
+
 ## 0.39.0
 - **Schritte zählen nur noch unterwegs.** Mom Watch erfasst Schritte ausschließlich, solange du selbst eine Tour laufen hast („Ich bin unterwegs“). Vor dem Start merkt sich die App nur den Zählerstand als Ausgangswert, nach dem Ende zählt nichts mehr – auch nicht im Hintergrund.
 - **Tages-Statistik nur aus Touren.** Schritte pro Tag, Woche, Monat und Jahr entstehen jetzt auf dem Server aus den Tour-Schritten (am Tag, an dem sie gegangen wurden). Ganztags-Werte älterer App-Versionen (0.36–0.38) werden ignoriert.
