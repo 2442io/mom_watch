@@ -21,6 +21,7 @@ import 'services/loud_alarm.dart';
 import 'services/outbox.dart';
 import 'services/safe_zones.dart';
 import 'services/update_notice.dart';
+import 'services/whats_new.dart';
 import 'services/updater.dart';
 import 'services/fall_detector.dart';
 import 'screens/fall_screen.dart';
@@ -41,6 +42,7 @@ Future<void> main() async {
   initPush();
   initBatteryWatch();
   await Api.instance.warmStart(); // letzter Stand sofort sichtbar, auch ohne Verbindung
+  await initWhatsNew(); // „Was ist neu“: frische Installation zeigt nichts, ein Update schon
   runApp(const MomWatchApp());
 }
 
@@ -288,10 +290,15 @@ class _RootState extends State<Root> with WidgetsBindingObserver {
   }
 
   /// Neue Version am Server: einmal pro Version aktiv fragen (nicht während eine Erinnerung läutet).
+  /// Vorher: nach einem Update einmal „Was ist neu“ zeigen (auch bei Mama, dort nur ihre Punkte).
   void _update() {
     final s = appState.value;
-    if (s == null || dailyState.value?.open != null || Api.instance.role == 'mama') return;
-    Future.delayed(const Duration(seconds: 2), () => maybePromptUpdate(appNavigator, appState.value));
+    if (s == null || dailyState.value?.open != null) return;
+    Future.delayed(const Duration(seconds: 2), () async {
+      if (dailyState.value?.open != null) return;
+      if (await maybeShowWhatsNew(appNavigator)) return;
+      if (Api.instance.role != 'mama') await maybePromptUpdate(appNavigator, appState.value);
+    });
   }
 
   /// Läutet die Erinnerung (lokaler Wecker), auch ohne Netz gleich den Check-in zeigen.
