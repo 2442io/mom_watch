@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/api.dart';
 import '../services/notification_service.dart';
 import '../services/updater.dart';
+import '../services/whats_new.dart';
 import '../services/weather.dart';
 import '../services/fall_detector.dart';
 import 'admin_screen.dart';
@@ -248,6 +249,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             _link(context, Icons.help_outline_rounded, tr('Hilfe und Fragen'), const HelpScreen(),
                 subtitle: tr('Häufige Fragen, eigene Frage stellen')),
+            _link(context, Icons.auto_awesome_rounded, tr('Was ist neu'), const WhatsNewScreen(),
+                subtitle: tr('Neuerungen der letzten Versionen')),
             if (st?.donate != null)
               ListTile(
                 leading: const Text('☕', style: TextStyle(fontSize: 24)),
