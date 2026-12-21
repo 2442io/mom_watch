@@ -666,7 +666,7 @@ const en = <String, String>{
   'Was sind sichere Orte?': 'What are safe places?',
   'Einstellungen › Sichere Orte: z. B. Zuhause speichern, wenn du dort bist. Kommst du während einer Tour dort an, erinnert dich die App oder beendet die Meldung von selbst. Die Orte bleiben nur auf deinem Handy.': 'Settings › Safe places: save e.g. your home while you are there. If you arrive there during a trip, the app reminds you or ends the check-in by itself. The places stay on your phone only.',
   'Wie funktioniert die Sturzerkennung?': 'How does fall detection work?',
-  'Einstellungen › Sturzerkennung. Während du unterwegs gemeldet bist, achtet das Handy auf einen Sturz oder harten Aufprall. Dann fragt es „Bist du gestürzt?“. Tippst du 45 Sekunden nichts, geht ein Notruf mit Standort an dein Netzwerk.': 'Settings › Fall detection. While you are checked in as out, the phone watches for a fall or hard impact. Then it asks “Did you fall?”. If you don\'t tap anything for 45 seconds, an emergency alert with your location goes to your network.',
+  'Einstellungen › Sturzerkennung. Während du unterwegs gemeldet bist, achtet das Handy auf einen Sturz oder, in Fahrt, auf einen harten Aufprall. Bleibt es danach still liegen, fragt es „Bist du gestürzt?“. Einstecken oder Ablegen soll nicht auslösen. Tippst du 45 Sekunden nichts, geht ein Notruf mit Standort an dein Netzwerk.': 'Settings › Fall detection. While you are checked in as out, the phone watches for a fall or, while driving or riding, a hard impact. If it then stays still, it asks “Did you fall?”. Pocketing it or putting it down should not trigger it. If you don\'t tap anything for 45 seconds, an emergency alert with your location goes to your network.',
   'Kann ich mit anderen gemeinsam unterwegs sein?': 'Can I go out together with others?',
   'Ja, beim Melden unter „Wer ist mit dabei?“ Leute auswählen. Alle davon sehen „Du bist dabei“ und können die Meldung beenden oder verlängern.': 'Yes, pick people under “Who is coming along?” when checking in. They all see “You\'re along” and can end or extend the check-in.',
   // 0.24.0
@@ -919,6 +919,9 @@ const en = <String, String>{
   'Wer & wie': 'Who & how',
   'Wer ist mit dabei?': 'Who is coming along?',
   'Lange drücken: entfernen': 'Long press: remove',
+  // Was ist neu (0.40.1)
+  'Weniger Fehlalarme bei der Sturzerkennung': 'Fewer false fall alarms',
+  'Handy einstecken oder im Auto ablegen löst nicht mehr so leicht aus. Die App fragt erst nach einem echten Fall und wenn das Handy danach still liegt.': 'Pocketing your phone or putting it down in the car no longer triggers so easily. The app only asks after a real fall and if the phone then stays still.',
   // Was ist neu (0.40.0)
   'Was ist neu': "What's new",
   'Neuerungen der letzten Versionen': 'Changes in recent versions',

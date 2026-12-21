@@ -30,6 +30,10 @@ class Release {
 
 /// Neueste zuerst. Texte deutsch, die englische Fassung steht in i18n_en.dart.
 List<Release> get whatsNew => [
+      Release('0.40.1', '21.12.2026', [
+        NewItem('🤕', tr('Weniger Fehlalarme bei der Sturzerkennung'),
+            tr('Handy einstecken oder im Auto ablegen löst nicht mehr so leicht aus. Die App fragt erst nach einem echten Fall und wenn das Handy danach still liegt.')),
+      ]),
       Release('0.40.0', '19.12.2026', [
         NewItem('🎁', tr('Neuerungen auf einen Blick'),
             tr('Nach jedem Update zeigt dir Mom Watch kurz, was dazugekommen ist. Jederzeit wieder unter Einstellungen › Was ist neu.')),
