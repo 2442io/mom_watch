@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
+import 'fall_detector.dart';
 import 'i18n.dart';
 
 class LocationService {
@@ -100,6 +101,7 @@ class LiveLocation {
       _sub = Geolocator.getPositionStream(locationSettings: settings).listen(
         (p) {
           _last = p;
+          FallDetector.speed(p.speed);
           final id = _id;
           if (id != null) onPosition?.call(id, p);
           _maybeSend(force: false);

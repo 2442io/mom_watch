@@ -4,6 +4,13 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.40.1
+- **Sturzerkennung löst nicht mehr beim Einstecken oder Ablegen aus.** Bisher reichte ein einziger kurzer „fast schwerelos“-Messwert mit einem leichten Stoß danach, oder ein harter „Klack“ ganz ohne Fall. Jetzt gilt:
+  - *Sturz:* Das Handy muss wirklich fallen (mindestens 2 m/s, etwa 20 cm freier Fall), dann mit über 3,5 g aufschlagen (bisher 2,7 g) und danach 10 Sekunden still liegen (bisher 6).
+  - *Zusammenstoß:* Ein harter Schlag ohne Fall zählt nur, wenn das GPS in den 30 Sekunden davor mindestens 15 km/h gemeldet hat. Fährt man danach weiter, kommt keine Frage. Ist „Standort teilen“ auf „Aus“, gibt es kein GPS-Tempo und damit nur die Sturz-Erkennung.
+  - Sehr sanfte Stürze (langsam zusammensinken) erkennt das Handy so nicht.
+- Nur neue App nötig (Server- und Webseiten-ZIP haben nur die neue Nummer).
+
 ## 0.40.0
 - **„Was ist neu“ nach jedem Update.** Startet die App zum ersten Mal mit einer neuen Version, zeigt sie einmal ein Fenster mit den Neuerungen (Emoji, kurzer Titel, ein Satz). Wurden mehrere Versionen übersprungen, stehen die Neuerungen aller dazwischen drin – höchstens 4, der Rest über „Alle Neuerungen anzeigen“.
   - Jederzeit wieder unter **Einstellungen › App › Was ist neu** (alle Versionen, neueste oben, „deine Version“ markiert).

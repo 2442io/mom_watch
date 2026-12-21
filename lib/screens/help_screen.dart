@@ -44,7 +44,7 @@ const helpFaq = <(String, String)>[
   ('Was sind sichere Orte?',
       'Einstellungen › Sichere Orte: z. B. Zuhause speichern, wenn du dort bist. Kommst du während einer Tour dort an, erinnert dich die App oder beendet die Meldung von selbst. Die Orte bleiben nur auf deinem Handy.'),
   ('Wie funktioniert die Sturzerkennung?',
-      'Einstellungen › Sturzerkennung. Während du unterwegs gemeldet bist, achtet das Handy auf einen Sturz oder harten Aufprall. Dann fragt es „Bist du gestürzt?“. Tippst du 45 Sekunden nichts, geht ein Notruf mit Standort an dein Netzwerk.'),
+      'Einstellungen › Sturzerkennung. Während du unterwegs gemeldet bist, achtet das Handy auf einen Sturz oder, in Fahrt, auf einen harten Aufprall. Bleibt es danach still liegen, fragt es „Bist du gestürzt?“. Einstecken oder Ablegen soll nicht auslösen. Tippst du 45 Sekunden nichts, geht ein Notruf mit Standort an dein Netzwerk.'),
   ('Kann ich mit anderen gemeinsam unterwegs sein?',
       'Ja, beim Melden unter „Wer ist mit dabei?“ Leute auswählen. Alle davon sehen „Du bist dabei“ und können die Meldung beenden oder verlängern.'),
   ('Woher kommt der Wetter-Hinweis?',
