@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../services/api.dart';
 import '../services/i18n.dart';
+import '../services/visible_timer.dart';
 import '../services/models.dart';
 import '../services/outbox.dart';
 import 'offline_banner.dart';
@@ -30,13 +31,13 @@ class ChatListScreen extends StatefulWidget {
 class _ChatListScreenState extends State<ChatListScreen> {
   List<ChatInfo>? _chats;
   String? _error;
-  Timer? _poll;
+  VisibleTimer? _poll;
 
   @override
   void initState() {
     super.initState();
     _load();
-    _poll = Timer.periodic(const Duration(seconds: 20), (_) => _load());
+    _poll = VisibleTimer(const Duration(seconds: 20), _load);
   }
 
   @override
@@ -131,7 +132,7 @@ class _ChatScreenState extends State<ChatScreen> {
   final _msgs = <ChatMessage>[];
   final _text = TextEditingController();
   final _scroll = ScrollController();
-  Timer? _poll;
+  VisibleTimer? _poll;
   bool _sending = false;
   bool _loaded = false;
   String? _error;
@@ -140,7 +141,7 @@ class _ChatScreenState extends State<ChatScreen> {
   void initState() {
     super.initState();
     _load();
-    _poll = Timer.periodic(const Duration(seconds: 4), (_) => _load());
+    _poll = VisibleTimer(const Duration(seconds: 4), _load);
     Outbox.items.addListener(_outboxChanged);
   }
 

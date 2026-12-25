@@ -173,6 +173,28 @@ class Api {
     }
     last = st;
     role = st.role;
+    _applied++;
+    _followTrip(st);
+    dailyState.value = st.daily;
+    appState.value = st;
+    if (j['chat_unread'] is num) chatUnread.value = (j['chat_unread'] as num).toInt();
+    return st;
+  }
+
+  int _applied = 0; // zählt jeden übernommenen Stand
+  DateTime _askedAt = DateTime.fromMillisecondsSinceEpoch(0); // zuletzt beim Server nach dem Stand gefragt
+
+  /// Bei ausgeschaltetem Bildschirm (etwa jede Minute): Unterwegs kommt der Stand ohnehin mit jedem
+  /// gesendeten Standort zurück, nur sonst wird alle 5 Minuten nachgefragt. Liefert den aktuellen Stand.
+  Future<AppState?> backgroundTick() async {
+    final st = last;
+    if (st == null || DateTime.now().difference(_askedAt) >= const Duration(minutes: 5)) return state();
+    _followTrip(st); // geplante Tour beginnt jetzt
+    return st;
+  }
+
+  /// Standort, Sturzerkennung und Schritte passend zur eigenen Tour ein- oder ausschalten.
+  void _followTrip(AppState st) {
     // Live-Standort, solange die eigene Meldung läuft (geplante erst ab 5 Min. vor Start)
     final mine = st.checkin;
     final live = mine != null && mine.startedAt.isBefore(DateTime.now().add(const Duration(minutes: 5)));
@@ -184,10 +206,6 @@ class Api {
       SharedPreferences.getInstance().then((p) => p.setBool(ownTripKey, going)).catchError((_) => false);
       Steps.trip(going);
     }
-    dailyState.value = st.daily;
-    appState.value = st;
-    if (j['chat_unread'] is num) chatUnread.value = (j['chat_unread'] as num).toInt();
-    return st;
   }
 
   // ── Ende-zu-Ende ──
@@ -246,6 +264,7 @@ class Api {
 
   Future<AppState> state() async {
     e2eRegister();
+    _askedAt = DateTime.now();
     final Map<String, dynamic> j;
     try {
       j = await _call('GET', '/state');
@@ -450,7 +469,20 @@ class Api {
     if (pos == null) return;
     final l = {'lat': pos.latitude, 'lng': pos.longitude, 'acc': pos.accuracy};
     final sec = await _secret('checkin=$id', loc: l);
-    await _call('POST', '/checkins/$id/location', {...(sec ?? l), 'loc_ts': pos.timestamp.millisecondsSinceEpoch ~/ 1000});
+    final before = _applied;
+    final j = await _call('POST', '/checkins/$id/location', {...(sec ?? l), 'loc_ts': pos.timestamp.millisecondsSinceEpoch ~/ 1000});
+    // Die Antwort ist der ganze Stand: übernehmen statt extra abzufragen. Kam inzwischen ein anderer
+    // Stand (z. B. „Bin zurück“ gedrückt), ist dieser hier älter und zählt nicht.
+    if (before == _applied) {
+      try {
+        await _state(j);
+        _askedAt = DateTime.now();
+        cachedAt.value = null;
+        _saveCache(j);
+      } catch (e) {
+        debugPrint('Stand nach Standort: $e');
+      }
+    }
     reportBattery(); // Akku und Schritte der Tour nebenbei (höchstens alle 5 Minuten)
   }
 

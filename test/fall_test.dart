@@ -76,4 +76,31 @@ void main() {
       expect(run([...hold(0, 1000), (1000, 3.0), (2000, 3.0), (2020, 40.0), ...hold(2040, 30000)]), isFalse);
     });
   });
+
+  test('Sensorpakete: gleiche Auswertung wie einzelne Werte, Fall über die Paketgrenze', () {
+    final s = [...hold(0, 1000), ...hold(1000, 300, 1.5), (1300, 40.0), ...hold(1320, 15000)];
+    final l = FallLogic();
+    var hits = 0;
+    for (var i = 0; i < s.length; i += 55) {
+      final part = s.skip(i).take(55).toList();
+      if (l.addAll([for (final (ms, _) in part) ms * 1000], [for (final (_, a) in part) a])) hits++;
+    }
+    expect(hits, 1);
+  });
+
+  test('Nach einem Schlag in Fahrt wird das Tempo nachgemessen, nach einem Sturz zu Fuß nicht', () {
+    final car = FallLogic()..add(t0, g);
+    car.speed(14);
+    car.add(t0.add(const Duration(seconds: 5)), 60);
+    expect(car.checksDriving, isTrue);
+    car.add(t0.add(const Duration(seconds: 13)), g);
+    car.speed(13);
+    expect(car.checksDriving, isFalse);
+
+    final walk = FallLogic();
+    for (final (ms, a) in [...hold(0, 300, 1.0), (300, 40.0)]) {
+      walk.add(t0.add(Duration(milliseconds: ms)), a);
+    }
+    expect(walk.checksDriving, isFalse);
+  });
 }

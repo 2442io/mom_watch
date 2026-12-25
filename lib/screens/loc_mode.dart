@@ -11,7 +11,7 @@ String locModeLabel(int m) => m < 0 ? tr('Aus') : (m == 0 ? tr('Live') : tr('all
 String locModeHint(int m) => m < 0
     ? tr('Dein Netzwerk sieht keinen Standort (auch nicht beim Alarm, außer beim Notruf).')
     : m == 0
-        ? tr('Beim Bewegen etwa alle 30 Sekunden. Am genauesten, braucht etwas mehr Akku.')
+        ? tr('Zu Fuß etwa jede Minute, schneller unterwegs öfter. Am genauesten, braucht am meisten Akku.')
         : tr('Spart Akku. Dein Netzwerk sieht, wo du vor höchstens {n} Minuten warst.', {'n': m});
 
 /// Auswahl als wischbare Zeile mit Erklärung darunter.

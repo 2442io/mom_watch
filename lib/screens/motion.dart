@@ -1,4 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
+import '../services/visible_timer.dart';
 
 /// Bewegung an einer Stelle: dieselben Kurven und Zeiten wie im Web (app.css).
 class Motion {
@@ -85,5 +88,41 @@ class RollingText extends StatelessWidget {
           ),
       ]),
     );
+  }
+}
+
+/// Endlos laufende Hintergrund-Bewegung (Schnee, Szenen, pulsierender Punkt) von 0 bis 1.
+///
+/// Ein AnimationController zeichnet so oft, wie der Bildschirm kann (bis 120-mal pro Sekunde), und hält
+/// damit Grafik und Bildschirm dauernd auf vollem Takt. Für ruhige Bewegung reichen 20 Bilder.
+class CalmLoop extends ChangeNotifier implements ValueListenable<double> {
+  final Duration duration;
+  CalmLoop(this.duration);
+
+  static const _frame = Duration(milliseconds: 50);
+  VisibleTimer? _t;
+  double _v = 0;
+
+  @override
+  double get value => _v;
+
+  /// [run]: laufen lassen; sonst stehen bleiben, bei [rest] an dieser Stelle.
+  void follow({required bool run, double? rest}) {
+    if (run) {
+      _t ??= VisibleTimer(_frame, () {
+        _v = (_v + _frame.inMicroseconds / duration.inMicroseconds) % 1;
+        notifyListeners();
+      });
+    } else {
+      _t?.cancel();
+      _t = null;
+      if (rest != null) _v = rest;
+    }
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
   }
 }

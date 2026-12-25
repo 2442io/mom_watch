@@ -49,6 +49,7 @@ class SafeZones {
     }
     auto.value = p.getBool(_autoKey) ?? false;
     LiveLocation.onPosition = check;
+    LiveLocation.watchesPlaces = () => zones.value.isNotEmpty;
   }
 
   static Future<void> _save() async {

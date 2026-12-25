@@ -30,6 +30,10 @@ class Release {
 
 /// Neueste zuerst. Texte deutsch, die englische Fassung steht in i18n_en.dart.
 List<Release> get whatsNew => [
+      Release('0.40.2', '25.12.2026', [
+        NewItem('🔋', tr('Mom Watch braucht unterwegs weniger Akku'),
+            tr('Bei ausgeschaltetem Bildschirm arbeitet die App nur noch, wenn es nötig ist. Noch sparsamer: beim Losgehen den Standort auf „alle 15 Min.“ stellen.')),
+      ]),
       Release('0.40.1', '21.12.2026', [
         NewItem('🤕', tr('Weniger Fehlalarme bei der Sturzerkennung'),
             tr('Handy einstecken oder im Auto ablegen löst nicht mehr so leicht aus. Die App fragt erst nach einem echten Fall und wenn das Handy danach still liegt.')),

@@ -65,6 +65,7 @@ object StepCounter {
      * kostet praktisch keinen Akku.
      */
     fun keep(ctx: Context, on: Boolean): Boolean {
+        if (on && keeper != null) return true // schon angemeldet, nicht jedes Mal neu
         val manager = sm(ctx)
         keeper?.let { manager.unregisterListener(it) }
         keeper = null

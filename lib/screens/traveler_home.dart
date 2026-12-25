@@ -22,6 +22,7 @@ import 'settings_screen.dart';
 import '../services/i18n.dart';
 import '../services/outbox.dart';
 import 'offline_banner.dart';
+import '../services/visible_timer.dart';
 import 'loud_alarm_screen.dart';
 import 'child_home.dart' show NudgeBox;
 
@@ -38,7 +39,7 @@ class _TravelerHomeState extends State<TravelerHome> with WidgetsBindingObserver
   final api = Api.instance;
   AppState? _s;
   String? _error;
-  Timer? _poll;
+  VisibleTimer? _poll;
 
   @override
   void initState() {
@@ -46,7 +47,7 @@ class _TravelerHomeState extends State<TravelerHome> with WidgetsBindingObserver
     WidgetsBinding.instance.addObserver(this);
     _s = api.last;
     _refresh();
-    _poll = Timer.periodic(const Duration(seconds: 20), (_) => _refresh());
+    _poll = VisibleTimer(const Duration(seconds: 20), _refresh, catchUp: false, onHidden: () => _refresh(hidden: true));
     // Standort während der Meldung: LiveLocation (über Api._state)
   }
 
@@ -65,10 +66,12 @@ class _TravelerHomeState extends State<TravelerHome> with WidgetsBindingObserver
     }
   }
 
-  Future<void> _refresh() async {
-    WeatherService.refresh();
+  /// [hidden]: Bildschirm aus, nur das Nötigste (siehe Api.backgroundTick).
+  Future<void> _refresh({bool hidden = false}) async {
+    if (!hidden) WeatherService.refresh();
     try {
-      _apply(await api.state());
+      final s = hidden ? await api.backgroundTick() : await api.state();
+      if (s != null) _apply(s);
       initPush();
     } on ApiException catch (e) {
       if (e.status == 401) {

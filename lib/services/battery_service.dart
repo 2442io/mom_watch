@@ -36,28 +36,28 @@ Future<Map<String, dynamic>> meterNow() async {
 Future<void> reportBattery({bool force = false}) async {
   if (kIsWeb || !Platform.isAndroid || !Api.instance.paired || Api.mock != null) return;
   try {
+    final p = await SharedPreferences.getInstance();
+    await p.reload();
+    final lastAt = p.getInt('battery_at') ?? 0;
+    final trip = p.getBool(ownTripKey) ?? false;
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    // Unterwegs höchstens alle 5 Minuten: dann auch Akku und Schrittzähler gar nicht erst lesen
+    if (!force && trip && now - lastAt < 5 * 60) return;
     final b = Battery();
     final level = await b.batteryLevel;
     final st = await b.batteryState;
     final charging = st == BatteryState.charging || st == BatteryState.full;
     final book = await Steps.sample();
-    final p = await SharedPreferences.getInstance();
-    await p.reload();
-    final lastAt = p.getInt('battery_at') ?? 0;
     final lastLevel = p.getInt('battery_level') ?? -1;
     final lastCharging = p.getBool('battery_charging') ?? false;
     final lastLife = p.getInt('steps_life_sent') ?? -1;
-    final trip = p.getBool(ownTripKey) ?? false;
-    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final stepsChanged = book != null && book.life != lastLife;
     final changed = level != lastLevel || charging != lastCharging;
     // Nur melden, wenn sich etwas geändert hat oder es länger her ist – spart Akku und Datenvolumen.
     // Während einer eigenen Tour alle 5 Minuten (Akku und Schritte der Tour), sonst wie bisher.
     if (!force) {
       if (trip) {
-        if (now - lastAt < 5 * 60 || !(changed || stepsChanged)) {
-          if (now - lastAt < 30 * 60) return;
-        }
+        if (!changed && !stepsChanged && now - lastAt < 30 * 60) return;
       } else {
         final stepsDue = stepsChanged && now - lastAt >= 30 * 60;
         if (!changed && !stepsDue && now - lastAt < 30 * 60) return;

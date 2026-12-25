@@ -1,4 +1,3 @@
-import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +8,7 @@ import '../services/outbox.dart';
 import '../services/i18n.dart';
 import '../services/models.dart';
 import '../services/notification_service.dart';
+import '../services/visible_timer.dart';
 import 'emergency_screen.dart' show callNumber;
 
 /// Farben des täglichen Check-ins (bewusst kräftig, auch für schwache Augen).
@@ -84,7 +84,7 @@ class DailyCheckinScreen extends StatefulWidget {
 }
 
 class _DailyCheckinScreenState extends State<DailyCheckinScreen> {
-  late Timer _clock;
+  late VisibleTimer _clock;
   DateTime _now = DateTime.now();
   String? _done; // gemeldeter Code
   bool _queued = false; // ohne Netz gespeichert, wird später gesendet
@@ -94,7 +94,7 @@ class _DailyCheckinScreenState extends State<DailyCheckinScreen> {
   @override
   void initState() {
     super.initState();
-    _clock = Timer.periodic(const Duration(seconds: 15), (_) => setState(() => _now = DateTime.now()));
+    _clock = VisibleTimer(const Duration(seconds: 15), () => setState(() => _now = DateTime.now()));
     final pick = widget.autoPick;
     if (pick != null) WidgetsBinding.instance.addPostFrameCallback((_) => _picked(pick));
   }

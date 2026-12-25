@@ -28,7 +28,7 @@ const helpFaq = <(String, String)>[
   ('Kann ich eine eigene Aktivität oder Dauer wählen?',
       'Ja. Unter „Ich bin unterwegs“ die Kachel „Eigenes …“ antippen, Namen und Symbol wählen (z. B. Ruhe oder Schlafen). Die App merkt sich deine eigenen Aktivitäten; lange drücken entfernt eine. Mit „Dauer“ stellst du Stunden und Minuten selbst ein, bis zu 24 Stunden.'),
   ('Sieht mein Netzwerk, wo ich gerade bin?',
-      'Nur während du unterwegs gemeldet bist. Dann schickt die App deinen Standort verschlüsselt mit, beim Bewegen etwa alle 30 Sekunden, sonst alle 2 Minuten. Solange das läuft, zeigt Android eine Meldung an. Mit „Bin zurück“ hört es sofort auf.'),
+      'Nur während du unterwegs gemeldet bist. Dann schickt die App deinen Standort verschlüsselt mit, zu Fuß etwa jede Minute, schneller unterwegs alle 25 Sekunden, an einem Ort alle 2 bis 5 Minuten. Solange das läuft, zeigt Android eine Meldung an. Mit „Bin zurück“ hört es sofort auf.'),
   ('Wie reagiere ich auf eine Nachricht?',
       'Nachricht im Chat lange drücken und einen Smiley wählen, oder doppelt tippen für ❤️. Nochmal antippen nimmt die Reaktion zurück. Lange drücken auf eine Reaktion zeigt, wer reagiert hat.'),
   ('Wer sieht meine Meldungen?',

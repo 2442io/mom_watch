@@ -1,9 +1,10 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:flutter/foundation.dart';
-import 'package:sensors_plus/sensors_plus.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'location_service.dart';
 
 /// Sturz- und Aufprall-Erkennung über den Beschleunigungssensor.
 ///
@@ -28,8 +29,8 @@ class FallDetector {
   static const still = Duration(seconds: 10); // danach so lange still
   static const driving = 4.0; // m/s (rund 15 km/h): war in Fahrt
   static const drivingOn = 3.0; // m/s: fährt nach dem Aufprall weiter
-  static const drivingWindow = Duration(seconds: 30); // so lange gilt das letzte GPS-Tempo
-  // In Fahrt länger warten: GPS-Punkte kommen nur alle 15 Sekunden, so zeigt sich, ob es weitergeht.
+  static const drivingWindow = Duration(seconds: 32); // so lange gilt das letzte GPS-Tempo (Punkte alle 25 s, Sensorpakete bis 2 s alt)
+  // In Fahrt länger warten und dabei das Tempo gezielt nachmessen ([_askSpeed]): so zeigt sich, ob es weitergeht.
   static const stillDriving = Duration(seconds: 25);
 
   /// Eingestellt (Einstellungen › Sturzerkennung).
@@ -41,7 +42,8 @@ class FallDetector {
   /// Wird bei einem erkannten Sturz aufgerufen (zeigt die Frage und startet den Countdown).
   static void Function()? onFall;
 
-  static StreamSubscription<AccelerometerEvent>? _sub;
+  static const _motion = EventChannel('mom_watch/motion');
+  static StreamSubscription<dynamic>? _sub;
   static FallLogic? _logic;
   static const _key = 'fall_detect';
 
@@ -70,8 +72,11 @@ class FallDetector {
     if (_sub != null) return;
     final d = _logic = FallLogic();
     try {
-      _sub = accelerometerEventStream(samplingPeriod: SensorInterval.gameInterval).listen((e) {
-        if (d.add(e.timestamp, sqrt(e.x * e.x + e.y * e.y + e.z * e.z))) onFall?.call();
+      // Ein Paket pro Sekunde mit allen Messwerten (50 pro Sekunde): spart gegenüber einzelnen Werten viel Rechenzeit
+      _sub = _motion.receiveBroadcastStream().listen((e) {
+        final waited = d.checksDriving;
+        if (d.addAll((e['t'] as List).cast<int>(), (e['a'] as List).cast<double>())) onFall?.call();
+        if (d.checksDriving && !waited) _askSpeed(d);
       }, onError: (e) => debugPrint('Sturzerkennung: $e'));
       running.value = true;
     } catch (e) {
@@ -81,6 +86,18 @@ class FallDetector {
 
   /// GPS-Tempo (m/s) vom Live-Standort.
   static void speed(double mps) => _logic?.speed(mps);
+
+  /// Schlag in Fahrt: zweimal frisch messen, ob man weiterfährt (der Live-Standort misst nur alle 25 Sekunden).
+  static Future<void> _askSpeed(FallLogic d) async {
+    final hit = DateTime.now();
+    for (var i = 0; i < 2; i++) {
+      await Future<void>.delayed(const Duration(seconds: 8));
+      if (_logic != d || !d.checksDriving) return;
+      final p = await LocationService.current();
+      // Ein alter Punkt von vor dem Schlag sagt nichts darüber, ob man noch fährt
+      if (p != null && _logic == d && p.timestamp.isAfter(hit.add(settle))) d.speed(p.speed);
+    }
+  }
 
   static void stop() {
     _sub?.cancel();
@@ -108,6 +125,18 @@ class FallLogic {
     final hit = _impactAt;
     // nach dem Ausschwingen immer noch in Fahrt: kein Unfall (davor könnte der Punkt noch von vorher sein)
     if (hit != null && mps >= FallDetector.drivingOn && t.difference(hit) > FallDetector.settle) _reset();
+  }
+
+  /// Nach einem Schlag in Fahrt: wartet gerade, ob es weitergeht.
+  bool get checksDriving => _impactAt != null && _still == FallDetector.stillDriving;
+
+  /// Ein Paket vom Sensor: Zeiten in Mikrosekunden und Beträge in m/s².
+  bool addAll(List<int> micros, List<double> a) {
+    var fell = false;
+    for (var i = 0; i < micros.length; i++) {
+      if (add(DateTime.fromMicrosecondsSinceEpoch(micros[i]), a[i])) fell = true;
+    }
+    return fell;
   }
 
   bool add(DateTime t, double a) {

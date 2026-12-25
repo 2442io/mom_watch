@@ -4,6 +4,15 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.40.2
+- **Weniger Akkuverbrauch unterwegs.** Der Standort-Dienst hält die App während einer Tour auch bei ausgeschaltetem Bildschirm wach. Dabei lief bisher alles weiter, was nur für die Anzeige da ist. Jetzt gilt:
+  - *Bildschirm aus:* kein Abfragen des Servers alle 20 Sekunden mehr (Chat sogar alle 4). Der aktuelle Stand kommt mit der Antwort auf jeden gesendeten Standort, sonst fragt die App alle 5 Minuten nach. Alarme kommen wie bisher per Push und Wecker.
+  - *Standort „Live“:* GPS misst alle 25 statt 15 Sekunden. Gesendet wird zu Fuß etwa jede Minute (bisher alle 30 Sekunden), mit Rad oder Auto alle 25 Sekunden, an einem Ort nach 2 und später alle 5 Minuten. GPS-Rauschen in Gebäuden zählt nicht mehr als Bewegung. Die Route hat zu Fuß dadurch etwas weniger Punkte.
+  - *Standort „alle 5/15/30 Min.“:* GPS misst nur noch so oft wie eingestellt (bisher trotzdem alle 15 Sekunden). Mit sicheren Orten alle 2 Minuten, mit Sturzerkennung alle 25 Sekunden.
+  - *Sturzerkennung:* die Messwerte kommen gebündelt einmal pro Sekunde statt 50-mal einzeln. Schwellen und Auswertung sind gleich. Nach einem harten Schlag in Fahrt misst die App das Tempo gezielt nach.
+  - *Bildschirm an:* Schnee, Szenen und pulsierende Punkte laufen mit 20 statt bis zu 120 Bildern pro Sekunde und halten an, wenn sie verdeckt sind. Schon entschlüsselte Standorte werden nicht jedes Mal neu entschlüsselt.
+- Nur neue App nötig (Server- und Webseiten-ZIP haben nur die neue Nummer).
+
 ## 0.40.1
 - **Sturzerkennung löst nicht mehr beim Einstecken oder Ablegen aus.** Bisher reichte ein einziger kurzer „fast schwerelos“-Messwert mit einem leichten Stoß danach, oder ein harter „Klack“ ganz ohne Fall. Jetzt gilt:
   - *Sturz:* Das Handy muss wirklich fallen (mindestens 2 m/s, etwa 20 cm freier Fall), dann mit über 3,5 g aufschlagen (bisher 2,7 g) und danach 10 Sekunden still liegen (bisher 6).

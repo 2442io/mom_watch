@@ -74,7 +74,7 @@ const en = <String, String>{
   'Kann ich eine eigene Aktivität oder Dauer wählen?': 'Can I choose my own activity or duration?',
   'Ja. Unter „Ich bin unterwegs“ die Kachel „Eigenes …“ antippen, Namen und Symbol wählen (z. B. Ruhe oder Schlafen). Die App merkt sich deine eigenen Aktivitäten; lange drücken entfernt eine. Mit „Dauer“ stellst du Stunden und Minuten selbst ein, bis zu 24 Stunden.': 'Yes. Under “I\'m heading out” tap the “Your own …” tile and choose a name and icon (e.g. Rest or Sleep). The app remembers your own activities; long-press to remove one. With “Duration” you set hours and minutes yourself, up to 24 hours.',
   'Sieht mein Netzwerk, wo ich gerade bin?': 'Can my network see where I am?',
-  'Nur während du unterwegs gemeldet bist. Dann schickt die App deinen Standort verschlüsselt mit, beim Bewegen etwa alle 30 Sekunden, sonst alle 2 Minuten. Solange das läuft, zeigt Android eine Meldung an. Mit „Bin zurück“ hört es sofort auf.': 'Only while you are on a trip (“I\'m heading out”). Then the app sends your location encrypted, about every 30 seconds while moving, otherwise every 2 minutes. Android shows a notification while this runs. “I\'m back” stops it immediately.',
+  'Nur während du unterwegs gemeldet bist. Dann schickt die App deinen Standort verschlüsselt mit, zu Fuß etwa jede Minute, schneller unterwegs alle 25 Sekunden, an einem Ort alle 2 bis 5 Minuten. Solange das läuft, zeigt Android eine Meldung an. Mit „Bin zurück“ hört es sofort auf.': 'Only while you are on a trip (“I\'m heading out”). Then the app sends your location encrypted, about every minute on foot, every 25 seconds when moving faster, every 2 to 5 minutes when staying in one place. Android shows a notification while this runs. “I\'m back” stops it immediately.',
   'Wie reagiere ich auf eine Nachricht?': 'How do I react to a message?',
   'Nachricht im Chat lange drücken und einen Smiley wählen, oder doppelt tippen für ❤️. Nochmal antippen nimmt die Reaktion zurück. Lange drücken auf eine Reaktion zeigt, wer reagiert hat.': 'Long-press a message in the chat and pick a smiley, or double-tap for ❤️. Tap it again to remove your reaction. Long-press a reaction to see who reacted.',
   'Das Update lädt nicht fertig – was tun?': 'The update doesn\'t finish downloading – what now?',
@@ -593,7 +593,7 @@ const en = <String, String>{
   'Aus': 'Off',
   'Live': 'Live',
   'Dein Netzwerk sieht keinen Standort (auch nicht beim Alarm, außer beim Notruf).': 'Your network sees no location (not even with an alarm, except an emergency call).',
-  'Beim Bewegen etwa alle 30 Sekunden. Am genauesten, braucht etwas mehr Akku.': 'About every 30 seconds while moving. Most precise, uses a bit more battery.',
+  'Zu Fuß etwa jede Minute, schneller unterwegs öfter. Am genauesten, braucht am meisten Akku.': 'About every minute on foot, more often when moving faster. Most precise, uses the most battery.',
   'Spart Akku. Dein Netzwerk sieht, wo du vor höchstens {n} Minuten warst.': 'Saves battery. Your network sees where you were at most {n} minutes ago.',
   'Standort teilen': 'Share location',
   'Einladung in „{n}“': 'Invitation to “{n}”',
@@ -919,6 +919,9 @@ const en = <String, String>{
   'Wer & wie': 'Who & how',
   'Wer ist mit dabei?': 'Who is coming along?',
   'Lange drücken: entfernen': 'Long press: remove',
+  // Was ist neu (0.40.2)
+  'Mom Watch braucht unterwegs weniger Akku': 'Mom Watch uses less battery on trips',
+  'Bei ausgeschaltetem Bildschirm arbeitet die App nur noch, wenn es nötig ist. Noch sparsamer: beim Losgehen den Standort auf „alle 15 Min.“ stellen.': 'With the screen off, the app now only works when it has to. To save even more, set your location to “every 15 min” when you head out.',
   // Was ist neu (0.40.1)
   'Weniger Fehlalarme bei der Sturzerkennung': 'Fewer false fall alarms',
   'Handy einstecken oder im Auto ablegen löst nicht mehr so leicht aus. Die App fragt erst nach einem echten Fall und wenn das Handy danach still liegt.': 'Pocketing your phone or putting it down in the car no longer triggers so easily. The app only asks after a real fall and if the phone then stays still.',

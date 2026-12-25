@@ -9,6 +9,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/i18n.dart';
+import '../services/visible_timer.dart';
 import '../services/location_service.dart';
 import '../services/models.dart';
 import '../services/route_export.dart';
@@ -221,7 +222,7 @@ class TripMapPreview extends StatefulWidget {
 
 class _TripMapPreviewState extends State<TripMapPreview> {
   List<TrackPoint> _pts = const [];
-  Timer? _t;
+  VisibleTimer? _t;
   int _gen = 0; // neue Kamera, wenn neue Punkte da sind
 
   @override
@@ -229,7 +230,7 @@ class _TripMapPreviewState extends State<TripMapPreview> {
     super.initState();
     _pts = Track.cached(widget.checkin.id);
     _load();
-    _t = Timer.periodic(const Duration(seconds: 60), (_) => _load());
+    _t = VisibleTimer(const Duration(seconds: 60), _load);
   }
 
   @override
@@ -382,13 +383,28 @@ class _TripMapScreenState extends State<TripMapScreen> {
   LatLng? _me;
   double? _meAcc;
   bool _meWaiting = false;
-  Timer? _t;
+  VisibleTimer? _t;
+  bool _mePaused = false; // „Mein Standort“ ruht, solange die App nicht zu sehen ist
+
+  /// Das eigene GPS nur messen, solange die Karte zu sehen ist.
+  void _visibility() {
+    if (!AppVisible.now.value) {
+      if (_meSub == null) return;
+      _mePaused = true;
+      _meSub?.cancel();
+      _meSub = null;
+    } else if (_mePaused) {
+      _mePaused = false;
+      _listenMe(first: false);
+    }
+  }
 
   bool get _open => widget.checkin.isOpen;
 
   @override
   void initState() {
     super.initState();
+    AppVisible.now.addListener(_visibility);
     _pts = Track.cached(widget.checkin.id);
     _loading = _pts.isEmpty;
     if (TripMapScreen.debugMe != null) {
@@ -398,13 +414,14 @@ class _TripMapScreenState extends State<TripMapScreen> {
     }
     _load();
     // beendete Tour (Verlauf): die Route ändert sich nicht mehr
-    if (_open) _t = Timer.periodic(Duration(seconds: _follow ? 15 : 30), (_) => _load());
+    if (_open) _t = VisibleTimer(Duration(seconds: _follow ? 15 : 30), _load);
   }
 
   @override
   void dispose() {
     _t?.cancel();
     _meSub?.cancel();
+    AppVisible.now.removeListener(_visibility);
     super.dispose();
   }
 
@@ -468,7 +485,7 @@ class _TripMapScreenState extends State<TripMapScreen> {
   void _toggleFollow() {
     setState(() => _follow = !_follow);
     _t?.cancel();
-    if (_open) _t = Timer.periodic(Duration(seconds: _follow ? 15 : 30), (_) => _load());
+    if (_open) _t = VisibleTimer(Duration(seconds: _follow ? 15 : 30), _load);
     if (_follow) {
       _moved = true;
       _center();
@@ -494,7 +511,11 @@ class _TripMapScreenState extends State<TripMapScreen> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Standort ist nicht freigegeben. Bitte in den Android-Einstellungen erlauben.'))));
       return;
     }
-    var first = true;
+    _listenMe(first: true);
+    setState(() {});
+  }
+
+  void _listenMe({required bool first}) {
     _meSub = Geolocator.getPositionStream(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, distanceFilter: 3)).listen(
       (pos) {
         if (!mounted) return;
@@ -515,7 +536,6 @@ class _TripMapScreenState extends State<TripMapScreen> {
         if (mounted) setState(() => _meWaiting = false);
       },
     );
-    setState(() {});
   }
 
   Future<void> _gmaps() async {
