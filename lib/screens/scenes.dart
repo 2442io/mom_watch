@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../services/visible_timer.dart';
 import 'motion.dart';
 
 /// Kleine animierte Szene für die Statuskarte: zu Hause (Tag/Nacht), Wandern, Radfahren, Spazieren, Reise,
@@ -22,18 +23,15 @@ class StatusScene extends StatefulWidget {
   State<StatusScene> createState() => _StatusSceneState();
 }
 
-class _StatusSceneState extends State<StatusScene> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 6));
+class _StatusSceneState extends State<StatusScene> {
+  final _c = CalmLoop(const Duration(seconds: 6));
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (Motion.reduced(context)) {
-      _c.stop();
-      _c.value = .3;
-    } else if (!_c.isAnimating) {
-      _c.repeat();
-    }
+    final reduced = Motion.reduced(context);
+    // Seite verdeckt (anderer Reiter, Karte darüber): anhalten
+    _c.follow(run: !reduced && TickerMode.of(context), rest: reduced ? .3 : null);
   }
 
   @override
@@ -76,7 +74,7 @@ class CyclingStatusScene extends StatefulWidget {
 
 class _CyclingStatusSceneState extends State<CyclingStatusScene> {
   int _i = 0;
-  late final _timer = Stream.periodic(const Duration(seconds: 6)).listen((_) {
+  late final _timer = VisibleTimer(const Duration(seconds: 6), () {
     if (mounted && widget.kinds.length > 1) setState(() => _i++);
   });
 
@@ -100,7 +98,7 @@ class _CyclingStatusSceneState extends State<CyclingStatusScene> {
 }
 
 class _ScenePainter extends CustomPainter {
-  final Animation<double> a;
+  final CalmLoop a;
   final String kind;
   final bool night;
   final bool sky;

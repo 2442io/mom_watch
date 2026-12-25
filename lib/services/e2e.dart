@@ -101,12 +101,20 @@ class E2e {
     return null;
   }
 
+  static final _opened = <String, Map<String, dynamic>>{};
+
+  /// Derselbe Umschlag kommt mit jedem Stand wieder: nur einmal entschlüsseln (rechnet sonst jedes Mal neu).
   static Future<Map<String, dynamic>?> openJson(String? env) async {
     if (env == null || env.isEmpty) return null;
+    final hit = _opened[env];
+    if (hit != null) return Map.of(hit);
     final raw = await open(env);
     if (raw == null) return null;
     try {
-      return jsonDecode(utf8.decode(raw)) as Map<String, dynamic>;
+      final j = jsonDecode(utf8.decode(raw)) as Map<String, dynamic>;
+      if (_opened.length >= 100) _opened.remove(_opened.keys.first);
+      _opened[env] = j;
+      return Map.of(j);
     } catch (_) {
       return null;
     }

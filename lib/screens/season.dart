@@ -95,18 +95,15 @@ class SeasonLayer extends StatefulWidget {
   State<SeasonLayer> createState() => _SeasonLayerState();
 }
 
-class _SeasonLayerState extends State<SeasonLayer> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 16));
+class _SeasonLayerState extends State<SeasonLayer> {
+  final _c = CalmLoop(const Duration(seconds: 16));
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (Motion.reduced(context)) {
-      _c.stop();
-      _c.value = .4;
-    } else if (!_c.isAnimating) {
-      _c.repeat();
-    }
+    final reduced = Motion.reduced(context);
+    // Seite verdeckt (anderer Reiter, Karte darüber): anhalten
+    _c.follow(run: !reduced && TickerMode.of(context), rest: reduced ? .4 : null);
   }
 
   @override
@@ -132,7 +129,7 @@ class _SeasonLayerState extends State<SeasonLayer> with SingleTickerProviderStat
 }
 
 class _SeasonPainter extends CustomPainter {
-  final Animation<double> a;
+  final CalmLoop a;
   final Season season;
   final WeatherKind? weather;
   final bool night;

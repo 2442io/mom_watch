@@ -123,8 +123,14 @@ class PulseDot extends StatefulWidget {
   State<PulseDot> createState() => _PulseDotState();
 }
 
-class _PulseDotState extends State<PulseDot> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..repeat();
+class _PulseDotState extends State<PulseDot> {
+  final _c = CalmLoop(const Duration(milliseconds: 1600));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _c.follow(run: !Motion.reduced(context) && TickerMode.of(context));
+  }
 
   @override
   void dispose() {
@@ -135,20 +141,22 @@ class _PulseDotState extends State<PulseDot> with SingleTickerProviderStateMixin
   @override
   Widget build(BuildContext context) {
     final s = widget.size;
-    return SizedBox(
-      width: s * 2.6,
-      height: s * 2.6,
-      child: AnimatedBuilder(
-        animation: _c,
-        builder: (_, _) => Stack(alignment: Alignment.center, children: [
-          if (!Motion.reduced(context))
-            Container(
-              width: s + s * 1.6 * _c.value,
-              height: s + s * 1.6 * _c.value,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: widget.color.withValues(alpha: .35 * (1 - _c.value))),
-            ),
-          Container(width: s, height: s, decoration: BoxDecoration(shape: BoxShape.circle, color: widget.color)),
-        ]),
+    return RepaintBoundary(
+      child: SizedBox(
+        width: s * 2.6,
+        height: s * 2.6,
+        child: AnimatedBuilder(
+          animation: _c,
+          builder: (_, _) => Stack(alignment: Alignment.center, children: [
+            if (!Motion.reduced(context))
+              Container(
+                width: s + s * 1.6 * _c.value,
+                height: s + s * 1.6 * _c.value,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: widget.color.withValues(alpha: .35 * (1 - _c.value))),
+              ),
+            Container(width: s, height: s, decoration: BoxDecoration(shape: BoxShape.circle, color: widget.color)),
+          ]),
+        ),
       ),
     );
   }

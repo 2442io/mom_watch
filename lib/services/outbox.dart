@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
 import 'i18n.dart';
+import 'visible_timer.dart';
 
 /// Etwas, das ohne Netz gedrückt wurde und später gesendet wird.
 class OutboxItem {
@@ -115,6 +116,8 @@ class Outbox {
   /// Ohne wartende Meldungen: kurz beim Server nachfragen, ob er wieder erreichbar ist.
   static Future<void> retry() async {
     if (items.value.isNotEmpty) return flush();
+    // Nur für die Anzeige „Keine Verbindung“: bei ausgeschaltetem Bildschirm nicht nötig
+    if (!AppVisible.now.value) return;
     try {
       await Api.instance.state();
     } catch (_) {}

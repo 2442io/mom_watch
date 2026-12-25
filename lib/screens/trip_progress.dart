@@ -1,4 +1,3 @@
-import 'dart:async';
 
 import 'package:flutter/material.dart';
 
@@ -6,6 +5,7 @@ import 'palette.dart';
 
 import '../services/models.dart';
 import '../services/i18n.dart';
+import '../services/visible_timer.dart';
 
 /// Fortschrittsbalken für das Zeitfenster einer Meldung (wie im Web):
 /// füllt sich vom Start bis zur Rückkehrzeit, läuft flüssig weiter,
@@ -20,12 +20,12 @@ class TripProgress extends StatefulWidget {
 }
 
 class _TripProgressState extends State<TripProgress> {
-  Timer? _t;
+  VisibleTimer? _t;
 
   @override
   void initState() {
     super.initState();
-    _t = Timer.periodic(const Duration(seconds: 1), (_) {
+    _t = VisibleTimer(const Duration(seconds: 1), () {
       if (mounted) setState(() {});
     });
   }

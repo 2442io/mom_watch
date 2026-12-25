@@ -14,6 +14,7 @@ import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
 import io.flutter.plugin.common.PluginRegistry
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 
@@ -26,6 +27,8 @@ class LoudAlarmPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Activity
     PluginRegistry.RequestPermissionsResultListener {
     private lateinit var channel: MethodChannel
     private lateinit var ctx: Context
+    private lateinit var motionChannel: EventChannel
+    private lateinit var motion: MotionStream
     private var activity: Activity? = null
     private var binding: ActivityPluginBinding? = null
     private var pendingSteps: MethodChannel.Result? = null
@@ -71,10 +74,15 @@ class LoudAlarmPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Activity
         ctx = binding.applicationContext
         channel = MethodChannel(binding.binaryMessenger, "mom_watch/loud_alarm")
         channel.setMethodCallHandler(this)
+        motion = MotionStream(ctx)
+        motionChannel = EventChannel(binding.binaryMessenger, "mom_watch/motion")
+        motionChannel.setStreamHandler(motion)
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         channel.setMethodCallHandler(null)
+        motionChannel.setStreamHandler(null)
+        motion.stop()
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {

@@ -29,6 +29,7 @@ import 'history_screen.dart';
 import 'steps_screen.dart';
 import 'season.dart';
 import 'weather_card.dart';
+import '../services/visible_timer.dart';
 import '../services/weather.dart';
 import '../services/updater.dart';
 import '../services/notification_service.dart';
@@ -48,8 +49,8 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
   final api = Api.instance;
   AppState? _s;
   String? _error;
-  Timer? _poll;
-  Timer? _tick;
+  VisibleTimer? _poll;
+  VisibleTimer? _tick;
 
   @override
   void initState() {
@@ -58,9 +59,9 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
     _s = api.last;
     Outbox.items.addListener(_onOutbox);
     _refresh();
-    _poll = Timer.periodic(const Duration(seconds: 20), (_) => _refresh());
+    _poll = VisibleTimer(const Duration(seconds: 20), _refresh, catchUp: false, onHidden: () => _refresh(hidden: true));
     // Countdown bis zum Alarm ans Netzwerk sekundengenau anzeigen
-    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+    _tick = VisibleTimer(const Duration(seconds: 1), () {
       if (mounted && (_s?.open.any((c) => c.status == 'due') ?? false)) setState(() {});
     });
   }
@@ -104,10 +105,11 @@ class _ChildHomeState extends State<ChildHome> with WidgetsBindingObserver {
     _refresh();
   }
 
-  Future<void> _refresh() async {
-    WeatherService.refresh();
+  /// [hidden]: Bildschirm aus, nur das Nötigste (siehe Api.backgroundTick).
+  Future<void> _refresh({bool hidden = false}) async {
+    if (!hidden) WeatherService.refresh();
     try {
-      final s = await api.state();
+      final s = hidden ? await api.backgroundTick() : await api.state();
       initPush();
       if (mounted) setState(() {
         _s = s;
@@ -867,12 +869,12 @@ class _MyTripCard extends StatefulWidget {
 }
 
 class _MyTripCardState extends State<_MyTripCard> {
-  Timer? _t;
+  VisibleTimer? _t;
 
   @override
   void initState() {
     super.initState();
-    _t = Timer.periodic(const Duration(seconds: 20), (_) {
+    _t = VisibleTimer(const Duration(seconds: 20), () {
       if (mounted) setState(() {});
     });
   }
