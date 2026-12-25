@@ -101,6 +101,17 @@ st=$(curl -s -b "$CK" -H "X-CSRF: $CS" -X POST -d '{}' $B/control/@web/api/state
 t "Verwaltung Webseite: eigene Versionen" '[[ "$st" == *"\"$WV\""* && "$st" != *"\"$SV\""* ]]'
 st=$(curl -s -b "$CK" -H "X-CSRF: $CS" -X POST -d '{}' $B/control/@main/api/state)
 t "Verwaltung Server: eigene Versionen" '[[ "$st" == *"\"$SV\""* && "$st" != *"\"$WV\""* ]]'
+
+# Zugangs-Link (ab Weiche 1.7.2): /t/ gehört für Besucher der Webseite, muss aber auch den Link des Servers annehmen
+tok() { php -r 'echo json_decode(file_get_contents($argv[1]), true)["channels"]["t"]["access"]["token"];' "$1"; }
+MT=$(tok data/channels.json); WT=$(tok areas/web/data/channels.json)
+t "Zugangs-Links: Server und Webseite haben eigene" '[[ -n "$MT" && -n "$WT" && "$MT" != "$WT" ]]'
+t "Zugangs-Link des Servers öffnet T" '[[ $(code "$B/t/?zugang=$MT") == 302 && $(code -L -c "$TMP/jar" "$B/t/?zugang=$MT") == 200 && $(code -b "$TMP/jar" $B/t/api/state) == 401 ]]'
+t "Zugangs-Link der Webseite öffnet deren T" '[[ $(code "$B/web/t/?zugang=$WT") == 302 ]]'
+t "…Link des Servers gilt unter /web/t/ nicht" '[[ $(code "$B/web/t/?zugang=$MT") == 403 ]]'
+t "Falscher oder leerer Zugangs-Link: 403" '[[ $(code "$B/t/?zugang=falsch") == 403 && $(code "$B/t/?zugang=") == 403 ]]'
+lt=$(curl -s -b "$CK" -H "X-CSRF: $CS" -X POST -d '{"channel":"t"}' $B/control/@main/api/live)
+t "Live-Test Server auf geschütztem T nicht rot" '[[ "$lt" == *"\"live\""* && "$lt" != *"\"level\":\"fail\""* ]]' || echo "$lt"
 mkdir -p "$TMP/z/v9" && cp -r "$REPO/website/." "$TMP/z/v9/" && rm -rf "$TMP/z/v9/tests"
 sed -i "s/define('MWW_VERSION', 'v0')/define('MWW_VERSION', 'v9')/" "$TMP/z/v9/src/bootstrap.php"
 (cd "$TMP/z" && zip -qr ../web-v9.zip v9)

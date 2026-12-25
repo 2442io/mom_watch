@@ -4,6 +4,10 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.40.3
+- **Weiche 1.7.2: Zugangs-Link für T und Q funktioniert wieder.** Ist die Webseite als zweiter Bereich eingerichtet, gehört ihr die Startseite, und der Zugangs-Link des Servers (`/t/?zugang=…`) wurde dort mit 403 abgelehnt. Dadurch war auch der Live-Test auf geschütztem T und Q immer rot, obwohl die Version in Ordnung war.
+- Nötig ist nur die neue Weiche (/control › Weiche › Von GitHub holen). Server, Webseite und App haben nur die neue Nummer.
+
 ## 0.40.2
 - **Weniger Akkuverbrauch unterwegs.** Der Standort-Dienst hält die App während einer Tour auch bei ausgeschaltetem Bildschirm wach. Dabei lief bisher alles weiter, was nur für die Anzeige da ist. Jetzt gilt:
   - *Bildschirm aus:* kein Abfragen des Servers alle 20 Sekunden mehr (Chat sogar alle 4). Der aktuelle Stand kommt mit der Antwort auf jeden gesendeten Standort, sonst fragt die App alle 5 Minuten nach. Alarme kommen wie bisher per Push und Wecker.

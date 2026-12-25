@@ -1,4 +1,10 @@
-# Weiche 1.7.1 – Versionsverwaltung für blastified, snaff, das SSO und Mom Watch
+# Weiche 1.7.2 – Versionsverwaltung für blastified, snaff, das SSO und Mom Watch
+
+## Neu in 1.7.2 – Zugangs-Link mit zwei Bereichen
+
+- Der Zugangs-Link des Hauptbereichs (`/t/?zugang=…`, `/q/?zugang=…`) funktioniert auch, wenn die Startseite an der
+  Wurzel einem anderen Bereich gehört (`root_paths`, z. B. Webseite). Vorher kam 403, und der Live-Test war auf
+  geschütztem T und Q immer rot.
 
 ## Neu in 1.7.1 – SSO-Client 1.3.1
 

@@ -15,7 +15,7 @@ date_default_timezone_set('Europe/Vienna');   // Zeiten in Verlauf, Wartungsseit
 
 final class Weiche
 {
-    const VERSION = '1.7.1';
+    const VERSION = '1.7.2';
 
     // ───────────────────────────── Bereiche (ab 1.5.0) ─────────────────────────
     // Eine Weiche, mehrere getrennt hochladbare Bereiche (z. B. Server und Webseite), jeder mit eigenen
@@ -384,7 +384,7 @@ final class Weiche
             if ($p === '/robots.txt') { header('Content-Type: text/plain; charset=utf-8'); echo "User-agent: *\nDisallow: /\n"; return null; }
             // Zugangsschutz: nur Admins (aus /control) und Inhaber des Zugangs-Links
             $acc = self::access($ch);
-            if (isset($_GET['zugang']) && !empty($acc['token']) && hash_equals((string)$acc['token'], (string)$_GET['zugang'])) {
+            if (isset($_GET['zugang']) && self::validAccessToken($ctx, (string)$_GET['zugang'])) {
                 self::setBypass('tester');
                 header('Location: ' . strtok((string)($_SERVER['REQUEST_URI'] ?? '/'), '?'), true, 302);
                 return null;
@@ -523,6 +523,22 @@ final class Weiche
     {
         $a = self::config()['channels'][$ch]['access'] ?? [];
         return is_array($a) ? $a + ['public' => false, 'token' => ''] : ['public' => false, 'token' => ''];
+    }
+
+    /**
+     * Gehört der Zugangs-Link zu diesem Kanal? Ab 1.7.2: Seiten eines anderen Bereichs an der Wurzel (root_paths,
+     * z. B. die Startseite der Webseite unter /t/) nehmen auch den Link des Hauptbereichs an – sonst käme man mit
+     * dessen Link /t/?zugang=… nie hinein.
+     */
+    private static function validAccessToken(array $ctx, string $given): bool
+    {
+        $tokens = [(string)self::access($ctx['channel'])['token']];
+        if ($ctx['area'] !== '' && $ctx['host_area'] === '' && $ctx['dir'] === $ctx['root_dir']) {
+            $prev = self::$area; self::$area = '';
+            try { $tokens[] = (string)self::access($ctx['channel'])['token']; } finally { self::$area = $prev; }
+        }
+        foreach ($tokens as $t) if ($t !== '' && hash_equals($t, $given)) return true;
+        return false;
     }
 
     private static function noindexMeta(string $buf): string
