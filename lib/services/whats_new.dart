@@ -30,6 +30,12 @@ class Release {
 
 /// Neueste zuerst. Texte deutsch, die englische Fassung steht in i18n_en.dart.
 List<Release> get whatsNew => [
+      Release('0.41.0', '27.12.2026', [
+        NewItem('📍', tr('Weg wird zuverlässiger aufgezeichnet'),
+            tr('Ein kurzes Funkloch gleich nach dem Start konnte die Ortung für die ganze Tour abschalten. Das ist behoben.')),
+        NewItem('🧾', tr('Fehler-Log'),
+            tr('Fehlt ein Weg, zeigt die Karte das jetzt an. Unter Einstellungen › Fehler-Log steht, was los war, zum Teilen mit einem Tipp.')),
+      ]),
       Release('0.40.3', '25.12.2026', []),
       Release('0.40.2', '25.12.2026', [
         NewItem('🔋', tr('Mom Watch braucht unterwegs weniger Akku'),

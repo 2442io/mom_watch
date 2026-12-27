@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
 
 import 'api.dart';
+import 'app_log.dart';
 import 'steps.dart';
 import 'update_notice.dart';
 
@@ -79,6 +80,7 @@ Future<void> reportBattery({bool force = false}) async {
 void batteryCallback() {
   Workmanager().executeTask((task, input) async {
     DartPluginRegistrant.ensureInitialized();
+    await AppLog.init(background: true);
     await Api.instance.load();
     await reportBattery();
     await notifyUpdateInBackground();

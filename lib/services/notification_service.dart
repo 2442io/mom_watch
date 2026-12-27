@@ -13,6 +13,7 @@ import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import 'api.dart';
+import 'app_log.dart';
 import 'i18n.dart';
 import 'loud_alarm.dart';
 
@@ -154,6 +155,7 @@ Future<void> notificationActionBackground(NotificationResponse r) async {
   try {
     WidgetsFlutterBinding.ensureInitialized();
     DartPluginRegistrant.ensureInitialized();
+    await AppLog.init(background: true);
     await Api.instance.load();
     if (!Api.instance.paired) return;
     await Api.instance.quickAction(p.substring(tapTrip.length), a);
@@ -519,6 +521,7 @@ Future<bool> _initFirebase() async {
 
 @pragma('vm:entry-point')
 Future<void> firebaseBackgroundHandler(RemoteMessage message) async {
+  await AppLog.init(background: true);
   await _initFirebase();
   if (!Api.instance.paired) await Api.instance.load(); // Rolle (Mama: keine Knöpfe in der Meldung)
   await handleDataMessage(message);

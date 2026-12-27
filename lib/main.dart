@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'screens/child_home.dart';
@@ -13,6 +14,7 @@ import 'screens/pair_screen.dart';
 import 'screens/senior.dart';
 import 'screens/traveler_home.dart';
 import 'services/api.dart';
+import 'services/app_log.dart';
 import 'services/models.dart';
 import 'services/battery_service.dart';
 import 'services/i18n.dart';
@@ -23,6 +25,7 @@ import 'services/safe_zones.dart';
 import 'services/update_notice.dart';
 import 'services/whats_new.dart';
 import 'services/updater.dart';
+import 'services/visible_timer.dart';
 import 'services/fall_detector.dart';
 import 'screens/fall_screen.dart';
 
@@ -31,6 +34,9 @@ final appNavigator = GlobalKey<NavigatorState>();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await AppLog.init(); // zuerst, damit auch Fehler beim Start im Log stehen
+  AppLog.info('App', 'Gestartet: $appVersionLabel, ${defaultTargetPlatform.name}');
+  AppVisible.now.addListener(() => AppLog.info('App', AppVisible.now.value ? 'Sichtbar' : 'Im Hintergrund'));
   await I18n.load();
   await Api.instance.load();
   Api.instance.registerOutbox();

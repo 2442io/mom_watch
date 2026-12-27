@@ -4,6 +4,15 @@ Jede Version hat eine Nummer (z. B. **0.5.0**) und eine Build-Nummer (z. B. **v2
 Server-ZIP und App aus demselben Build tragen immer dieselbe Build-Nummer.
 Die Build-Nummer ist auch der Name der Version in der Weiche (`/control`).
 
+## 0.41.0
+- **Die Ortung fällt nach dem Losfahren nicht mehr still aus.** Bei einer Autofahrt war statt des Wegs nur der Startpunkt gespeichert. Im Code gab es zwei Wege dorthin, beide sind jetzt mit Tests abgesichert (`test/live_location_test.dart`):
+  - *Funkloch gleich nach dem Start:* Die App zeigte dann den zuletzt gespeicherten Stand. Der war von vor der Tour, und damit schaltete sie die Ortung ab. Jetzt wird jeder Stand gespeichert, und nur der Server beendet die Ortung.
+  - *Verspätete Antwort:* Eine Abfrage von kurz vor „Ich bin unterwegs“, die erst danach ankam, wirkte genauso. Ältere Antworten werden jetzt verworfen.
+  - War der Bildschirm da schon aus, durfte Android die Ortung nicht neu starten, und die App merkte das nicht. Jetzt öffnet sie eine unterbrochene oder stumme Ortung neu, sobald man die App wieder ansieht.
+- **Fehler-Log** unter **Einstellungen › App › Fehler-Log**: Start und Ende der Ortung, gesendete Punkte, Verbindungsfehler, Abstürze. „Probleme“ oder „Alles“, teilen als Textdatei. Höchstens 14 Tage und 3000 Einträge, nur auf dem Handy, ohne Koordinaten, Namen und Nachrichten.
+- **Karte ohne Weg:** Statt zweier grauer Knöpfe steht dort „Kein Weg aufgezeichnet“ mit dem Grund. Bei der eigenen Tour öffnet ein Knopf das Log genau dieser Zeit.
+- Nur neue App nötig (Server- und Webseiten-ZIP haben nur die neue Nummer).
+
 ## 0.40.3
 - **Weiche 1.7.2: Zugangs-Link für T und Q funktioniert wieder.** Ist die Webseite als zweiter Bereich eingerichtet, gehört ihr die Startseite, und der Zugangs-Link des Servers (`/t/?zugang=…`) wurde dort mit 403 abgelehnt. Dadurch war auch der Live-Test auf geschütztem T und Q immer rot, obwohl die Version in Ordnung war.
 - Nötig ist nur die neue Weiche (/control › Weiche › Von GitHub holen). Server, Webseite und App haben nur die neue Nummer.
