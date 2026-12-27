@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../services/api.dart';
 import '../services/i18n.dart';
 import '../services/visible_timer.dart';
 import '../services/location_service.dart';
@@ -16,6 +17,7 @@ import '../services/route_export.dart';
 import '../services/track.dart';
 import 'emergency_screen.dart' show callNumber;
 import 'help_screen.dart';
+import 'log_screen.dart';
 import 'palette.dart';
 import 'ui.dart';
 
@@ -378,6 +380,7 @@ class _TripMapScreenState extends State<TripMapScreen> {
   List<TrackPoint> _pts = const [];
   bool _loading = true;
   bool _moved = false;
+  bool _failed = false; // Route nicht geladen: dann ist auch nicht bekannt, ob eine fehlt
   bool _follow = false; // Karte bleibt bei der Person
   StreamSubscription<Position>? _meSub; // „Mein Standort“
   LatLng? _me;
@@ -432,13 +435,18 @@ class _TripMapScreenState extends State<TripMapScreen> {
       final grew = pts.length != _pts.length;
       setState(() {
         _pts = pts;
-        _loading = false;
+        _loading = _failed = false;
       });
       if (grew && pts.isNotEmpty) {
         if (_ready) _place(); // sonst, sobald die Karte bereit ist (onMapReady)
       }
     } catch (_) {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _failed = true;
+        });
+      }
     }
   }
 
@@ -579,6 +587,7 @@ class _TripMapScreenState extends State<TripMapScreen> {
     final km = Track.km(_pts);
     final done = !_open;
     final canExport = _pts.length > 1;
+    final noRoute = done && !_loading && !_failed && !canExport;
     final ended = c.endedAt ?? end?.at ?? c.deadline;
     return Scaffold(
       extendBodyBehindAppBar: true,
@@ -756,7 +765,9 @@ class _TripMapScreenState extends State<TripMapScreen> {
                           ],
                         ),
                         const SizedBox(height: 14),
-                        if (done)
+                        if (noRoute)
+                          _NoRoute(checkin: c, points: _pts.length, mine: c.travelerId.isNotEmpty && c.travelerId == (widget.myId ?? Api.instance.last?.myId))
+                        else if (done)
                           Row(
                             children: [
                               Expanded(
@@ -806,8 +817,8 @@ class _TripMapScreenState extends State<TripMapScreen> {
                               ],
                             ],
                           ),
-                        const SizedBox(height: 8),
-                        Text(
+                        if (!noRoute) const SizedBox(height: 8),
+                        if (!noRoute) Text(
                           done
                               ? tr('Google Maps zeigt den Weg ungefähr, die GPX-Datei genau. Gespeichert bis {d}.',
                                   {'d': DateFormat('d. MMMM', I18n.locale).format(ended.add(Duration(days: Track.keepDays)))})
@@ -873,5 +884,57 @@ class _Stat extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// Beendete Tour ohne Weg: sagen, was fehlt, statt zweier grauer Knöpfe. Bei der eigenen Tour führt ein
+/// Knopf zu den Log-Einträgen genau dieser Zeit.
+class _NoRoute extends StatelessWidget {
+  final Checkin checkin;
+  final int points;
+  final bool mine;
+  const _NoRoute({required this.checkin, required this.points, required this.mine});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    final locked = Track.locked(checkin.id);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(locked > 0 ? Icons.lock_outline_rounded : Icons.location_off_rounded, color: p.muted, size: 22),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(tr('Kein Weg aufgezeichnet'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5)),
+            const SizedBox(height: 2),
+            Text(
+              locked > 0
+                  ? tr('Der Weg ist verschlüsselt und auf diesem Handy nicht lesbar.')
+                  : points == 0
+                      ? tr('Während dieser Tour kam kein Standort an.')
+                      : tr('Während dieser Tour kam nur ein einziger Standort an.'),
+              style: TextStyle(color: p.muted, fontSize: 14),
+            ),
+          ]),
+        ),
+      ]),
+      if (mine) ...[
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(minimumSize: const Size(0, 50), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+          icon: const Icon(Icons.receipt_long_rounded),
+          label: Text(tr('Was war los? Log ansehen')),
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => LogScreen(
+                from: checkin.startedAt.subtract(const Duration(minutes: 5)),
+                to: (checkin.endedAt ?? checkin.deadline).add(const Duration(minutes: 5)),
+              ),
+            ),
+          ),
+        ),
+      ],
+    ]);
   }
 }

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
+import 'app_log.dart';
 import 'fall_detector.dart';
 import 'i18n.dart';
 import 'visible_timer.dart';
@@ -70,23 +71,69 @@ class LiveLocation {
   /// Gibt es sichere Orte, deren Ankunft erkannt werden soll? (gesetzt von SafeZones)
   static bool Function()? watchesPlaces;
 
+  static DateTime _heardAt = DateTime.now(); // letzter Punkt aus dem Strom (oder dessen Start)
+  static bool _broken = false; // Strom liefert sicher nichts mehr: bei sichtbarer App neu öffnen
+  static bool _warned = false; // „keine Punkte“ schon im Log
+  static String? _denied; // für diese Tour steht „nicht erlaubt“ schon im Log
+  static int _got = 0; // Punkte aus dem Strom in dieser Tour
+  static int _delivered = 0; // davon beim Server angekommen
+
   /// Passend zum Stand: [checkinId] = eigene offene Meldung oder null; [every] = Standort-Modus.
   static Future<void> follow(String? checkinId, Future<void> Function(String id, Position pos) send, {int every = 0}) async {
     _send = send;
     if (every < 0) checkinId = null; // „nicht teilen“: gar nicht messen
     final interval = LocPlan.interval(every, fall: FallDetector.enabled.value, zones: watchesPlaces?.call() ?? false);
     if (checkinId == _id && every == _every) {
-      // Sturzerkennung oder sichere Orte umgestellt: Strom neu starten. Nur bei sichtbarer App, denn
-      // aus dem Hintergrund darf Android den Standort-Dienst nicht wieder starten.
-      if (checkinId == null || _sub == null || interval == _interval || !AppVisible.now.value) return;
+      if (checkinId == null || _sub == null) return; // nichts zu tun oder startet gerade
+      // Sturzerkennung oder sichere Orte umgestellt, oder der Strom ist tot: neu öffnen. Nur bei sichtbarer App,
+      // denn aus dem Hintergrund darf Android den Standort-Dienst nicht wieder starten.
+      if (!AppVisible.now.value) return;
+      final silent = DateTime.now().difference(_heardAt) > interval + LocPlan.silence;
+      if (interval == _interval && !_broken && !silent) return;
+      AppLog.info('GPS', 'Ortung wird neu geöffnet (${interval != _interval ? 'Einstellung geändert' : _broken ? 'war unterbrochen' : 'lange kein Punkt'})');
+      final old = _sub;
+      _sub = null; // ab hier gilt „startet gerade“
+      await old?.cancel();
+      if (checkinId == _id && _sub == null) _listen(interval);
+      return;
     }
-    await stop();
+    final stopped = stop();
     _every = every;
-    if (checkinId == null || kIsWeb) return;
-    if (!await LocationService.ensurePermission()) return;
-    _id = checkinId;
-    _interval = interval;
+    // gleich merken, noch vor jedem Warten: ein zweiter Aufruf startet dann nicht noch einmal
+    if (!kIsWeb) _id = checkinId;
+    await stopped;
+    if (checkinId == null || _id != checkinId || _every != every) return;
+    if (!await LocationService.ensurePermission()) {
+      if (_denied != checkinId) AppLog.warn('GPS', 'Ortung nicht möglich: Standort am Handy aus oder nicht erlaubt');
+      _denied = checkinId;
+      if (_id == checkinId) _id = null; // beim nächsten Stand erneut versuchen
+      return;
+    }
+    if (_id != checkinId || _every != every) return; // inzwischen beendet oder umgestellt
+    _warned = false;
     _sentAt = DateTime.fromMillisecondsSinceEpoch(0);
+    _listen(interval);
+    // Steht man still, kommt kein neuer Punkt: dann den letzten Punkt mit neuer Messung bestätigen.
+    _beat = Timer.periodic(const Duration(seconds: 30), (_) => _onBeat());
+    mode.value = every;
+    // gleich zu Beginn einmal frisch messen
+    final now = await LocationService.current();
+    if (_id != checkinId) return;
+    if (now == null) {
+      AppLog.warn('GPS', 'Erste Messung ohne Ergebnis');
+      return;
+    }
+    if (_last == null || now.timestamp.isAfter(_last!.timestamp)) _last = now;
+    _maybeSend(force: true);
+  }
+
+  static void _listen(Duration interval) {
+    _interval = interval;
+    _heardAt = DateTime.now();
+    // Im Hintergrund begonnen (geplante Tour): Android liefert dann meist nichts. Beim nächsten Öffnen neu starten.
+    _broken = !AppVisible.now.value;
+    AppLog.add('GPS', 'Ortung gestartet, Messung alle ${interval.inSeconds} s${_broken ? ', aber im Hintergrund (Android erlaubt das oft nicht)' : ''}',
+        level: _broken ? LogLevel.warn : LogLevel.info);
     final settings = defaultTargetPlatform == TargetPlatform.android
         ? AndroidSettings(
             accuracy: LocationAccuracy.high,
@@ -94,8 +141,8 @@ class LiveLocation {
             intervalDuration: interval,
             foregroundNotificationConfig: ForegroundNotificationConfig(
               notificationTitle: tr('Mom Watch: du bist unterwegs'),
-              notificationText: every > 0
-                  ? tr('Dein Netzwerk sieht deinen Standort alle {n} Minuten, bis du die Meldung beendest.', {'n': every})
+              notificationText: _every > 0
+                  ? tr('Dein Netzwerk sieht deinen Standort alle {n} Minuten, bis du die Meldung beendest.', {'n': _every})
                   : tr('Dein Netzwerk sieht deinen aktuellen Standort, bis du die Meldung beendest.'),
               notificationIcon: const AndroidResource(name: 'ic_launcher', defType: 'mipmap'),
               enableWakeLock: true,
@@ -106,27 +153,38 @@ class LiveLocation {
     try {
       _sub = Geolocator.getPositionStream(locationSettings: settings).listen(
         (p) {
+          if (_got++ == 0) AppLog.info('GPS', 'Erster Punkt, ±${p.accuracy.round()} m');
+          if (_warned) AppLog.info('GPS', 'Wieder Punkte, ±${p.accuracy.round()} m');
+          _warned = _broken = false;
+          _heardAt = DateTime.now();
           _last = p;
           FallDetector.speed(p.speed);
           final id = _id;
           if (id != null) onPosition?.call(id, p);
           _maybeSend(force: false);
         },
-        onError: (e) => debugPrint('Live-Standort: $e'),
+        onError: (Object e) {
+          _broken = true;
+          AppLog.warn('GPS', 'Ortung unterbrochen: $e');
+        },
+        onDone: () {
+          _broken = true;
+          AppLog.warn('GPS', 'Ortung vom System beendet');
+        },
       );
     } catch (e) {
-      debugPrint('Live-Standort: $e');
+      _broken = true;
+      AppLog.warn('GPS', 'Ortung nicht gestartet: $e');
     }
-    // Steht man still, kommt kein neuer Punkt: dann den letzten Punkt mit neuer Messung bestätigen.
-    _beat = Timer.periodic(const Duration(seconds: 30), (_) => _maybeSend(force: false, beat: true));
-    mode.value = every;
-    // gleich zu Beginn einmal frisch messen
-    final now = await LocationService.current();
-    if (now != null) {
-      _last ??= now;
-      if (now.timestamp.isAfter(_last!.timestamp)) _last = now;
-      _maybeSend(force: true);
+  }
+
+  static void _onBeat() {
+    final silent = DateTime.now().difference(_heardAt);
+    if (!_warned && silent > (_interval ?? LocPlan.live) + LocPlan.silence) {
+      _warned = true;
+      AppLog.warn('GPS', 'Seit ${silent.inMinutes} Min. kein neuer Punkt (Stillstand, kein Empfang oder von Android angehalten)');
     }
+    _maybeSend(force: false, beat: true);
   }
 
   /// App kommt wieder nach vorne: sofort aktuellen Punkt schicken.
@@ -159,14 +217,17 @@ class LiveLocation {
     _busy = true;
     final at = DateTime.now(); // Beginn zählt, sonst verschiebt die Sendezeit den Takt
     try {
-      final still = !LocPlan.moved(_distance(p), p.accuracy);
+      final m = _distance(p);
+      final still = !LocPlan.moved(m, p.accuracy);
       await send(id, p);
       if (id != _id) return; // Tour inzwischen beendet
+      _delivered++;
+      AppLog.info('GPS', 'Standort gesendet, ±${p.accuracy.round()} m${m.isFinite ? ', ${m.round()} m weiter' : ''}');
       _quiet = still ? _quiet + 1 : 0;
       _sent = p;
       _sentAt = at;
     } catch (e) {
-      debugPrint('Standort senden: $e');
+      AppLog.warn('GPS', 'Standort nicht gesendet: $e');
     } finally {
       _busy = false;
     }
@@ -176,17 +237,26 @@ class LiveLocation {
   static double _distance(Position p) =>
       _sent == null ? double.infinity : Geolocator.distanceBetween(_sent!.latitude, _sent!.longitude, p.latitude, p.longitude);
 
+  @visibleForTesting
+  static void debugAgeLastSend() => _sentAt = DateTime.fromMillisecondsSinceEpoch(0);
+
   static Future<void> stop() async {
+    if (_sub != null) {
+      AppLog.add('GPS', 'Ortung beendet: $_got Punkte gemessen, $_delivered gesendet', level: _delivered < 2 ? LogLevel.warn : LogLevel.info);
+    }
     _id = null;
+    _got = _delivered = 0;
+    _broken = false;
     _interval = null;
     _quiet = 0;
     mode.value = null;
     _beat?.cancel();
     _beat = null;
-    await _sub?.cancel();
-    _sub = null;
     _last = null;
     _sent = null;
+    final sub = _sub;
+    _sub = null; // vor dem Warten, sonst überschreibt es eine inzwischen neu begonnene Ortung
+    await sub?.cancel();
   }
 }
 
@@ -202,6 +272,9 @@ class LocPlan {
 
   /// Mit sicheren Orten reicht das, um die Ankunft zu bemerken.
   static const places = Duration(minutes: 2);
+
+  /// So lange über den Messabstand hinaus darf es still sein (Stehenbleiben liefert keine Punkte).
+  static const silence = Duration(minutes: 5);
 
   static const _walk = Duration(seconds: 45); // zu Fuß: etwa jede Minute senden
   static const _fastMeters = 50; // so weit seit dem letzten Punkt: gleich senden (Rad, Auto)

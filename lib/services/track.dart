@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:latlong2/latlong.dart';
 
 import 'api.dart';
+import 'app_log.dart';
 import 'e2e.dart';
 
 /// Ein Punkt der Route einer Unterwegs-Meldung.
@@ -21,6 +22,10 @@ class Track {
 
   static final _cache = <String, List<TrackPoint>>{};
   static final _since = <String, int>{};
+  static final _locked = <String, int>{};
+
+  /// So viele Punkte der Route kann dieses Handy nicht entschlüsseln (z. B. nach einer Neuinstallation).
+  static int locked(String id) => _locked[id] ?? 0;
 
   /// So viele Tage nach dem Ende hebt der Server die Route auf (kommt mit jeder Antwort).
   static int keepDays = 90;
@@ -35,7 +40,7 @@ class Track {
     final pts = (r['points'] as List?) ?? const [];
     final keep = r['keep_days'];
     if (keep is num && keep > 0) keepDays = keep.toInt();
-    var last = since;
+    var last = since, locked = 0;
     for (final raw in pts) {
       if (raw is! Map) continue;
       final at = (raw['at'] as num?)?.toInt() ?? 0;
@@ -43,7 +48,8 @@ class Track {
       // zwei Ladevorgänge gleichzeitig (kleine und große Karte): keinen Punkt doppelt
       if (list.any((x) => x.at.millisecondsSinceEpoch == at * 1000)) continue;
       Map? p = raw;
-      if (raw['secret'] is String) {
+      final sealed = raw['secret'] is String;
+      if (sealed) {
         try {
           p = await E2e.openJson(raw['secret'] as String);
         } catch (e) {
@@ -52,8 +58,15 @@ class Track {
         }
       }
       final lat = p?['lat'], lng = p?['lng'], acc = p?['acc'];
-      if (lat is! num || lng is! num) continue;
+      if (lat is! num || lng is! num) {
+        if (sealed) locked++;
+        continue;
+      }
       list.add(TrackPoint(DateTime.fromMillisecondsSinceEpoch(at * 1000), LatLng(lat.toDouble(), lng.toDouble()), acc is num ? acc.toDouble() : null));
+    }
+    if (locked > 0) {
+      _locked[id] = (_locked[id] ?? 0) + locked;
+      AppLog.warn('Route', '$locked von ${pts.length} Punkten auf diesem Handy nicht lesbar');
     }
     list.sort((a, b) => a.at.compareTo(b.at));
     _since[id] = last;

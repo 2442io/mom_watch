@@ -9,6 +9,7 @@ import '../services/weather.dart';
 import '../services/fall_detector.dart';
 import 'admin_screen.dart';
 import 'help_screen.dart';
+import 'log_screen.dart';
 import 'daily_settings_screen.dart';
 import 'stats_screen.dart';
 import 'steps_screen.dart';
@@ -251,6 +252,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 subtitle: tr('Häufige Fragen, eigene Frage stellen')),
             _link(context, Icons.auto_awesome_rounded, tr('Was ist neu'), const WhatsNewScreen(),
                 subtitle: tr('Neuerungen der letzten Versionen')),
+            _link(context, Icons.receipt_long_rounded, tr('Fehler-Log'), const LogScreen(),
+                subtitle: tr('Was schiefging, zum Ansehen und Teilen')),
             if (st?.donate != null)
               ListTile(
                 leading: const Text('☕', style: TextStyle(fontSize: 24)),

@@ -7,6 +7,7 @@ import 'package:geolocator/geolocator.dart' show Position;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'app_log.dart';
 import 'battery_service.dart';
 import 'e2e.dart';
 import 'location_service.dart';
@@ -106,6 +107,7 @@ class Api {
               .post(_u(path), headers: headers, body: jsonEncode(body ?? {}))
               .timeout(wait);
     } catch (e) {
+      if (Outbox.online.value) AppLog.warn('Netz', 'Server nicht erreichbar: ${e.runtimeType} $e');
       Outbox.markOffline();
       throw ApiException(tr('Keine Verbindung zum Server.'), 0);
     }
@@ -115,11 +117,14 @@ class Api {
     } catch (_) {
       // Keine JSON-Antwort: Sperre (z. B. IP abgelehnt), Wartungsseite, Proxy – für die App wie „nicht erreichbar“,
       // damit Postausgang und zuletzt gespeicherter Stand greifen.
+      if (Outbox.online.value) AppLog.warn('Netz', 'Antwort ist kein JSON (${r.statusCode})');
       Outbox.markOffline();
       throw ApiException(tr('Keine Verbindung zum Server.') + ' (${r.statusCode})', 0);
     }
+    if (!Outbox.online.value) AppLog.info('Netz', 'Server wieder erreichbar');
     Outbox.markOnline(true);
     if (r.statusCode >= 400) {
+      if (r.statusCode != 404 || !path.startsWith('/e2e/')) AppLog.warn('Netz', '$method ${path.split('?').first}: ${r.statusCode} ${data['error'] ?? ''}');
       throw ApiException(data['error'] as String? ?? 'Fehler ${r.statusCode}', r.statusCode);
     }
     return data;
@@ -165,7 +170,9 @@ class Api {
     await _store(r);
   }
 
-  Future<AppState> _state(Map<String, dynamic> j) async {
+  /// Stand übernehmen. [cached]: vom Handy (ohne Verbindung), sonst frisch vom Server.
+  Future<AppState> _state(Map<String, dynamic> j, {bool cached = false}) async {
+    final known = last;
     final st = AppState.fromJson(j);
     // Ende-zu-Ende: Link und Standort der Meldungen auf diesem Handy entschlüsseln
     for (final c in [if (st.checkin != null) st.checkin!, ...st.open, ...st.recent]) {
@@ -174,7 +181,14 @@ class Api {
     last = st;
     role = st.role;
     _applied++;
-    _followTrip(st);
+    if (!cached) {
+      cachedAt.value = null;
+      // Jeden Stand merken, auch den nach „Ich bin unterwegs“: sonst zeigt ein Funkloch gleich nach dem
+      // Losfahren den Stand von vor der Tour.
+      _saveCache(j);
+    }
+    // Nur der Server beendet die Ortung. Ein gespeicherter Stand darf sie höchstens nach dem App-Start beginnen.
+    _followTrip(cached ? known ?? st : st);
     dailyState.value = st.daily;
     appState.value = st;
     if (j['chat_unread'] is num) chatUnread.value = (j['chat_unread'] as num).toInt();
@@ -193,13 +207,21 @@ class Api {
     return st;
   }
 
+  String? _loggedTrip;
+
   /// Standort, Sturzerkennung und Schritte passend zur eigenen Tour ein- oder ausschalten.
   void _followTrip(AppState st) {
+    if (st.checkin?.id != _loggedTrip) {
+      final c = st.checkin;
+      AppLog.info('Tour', c == null ? 'Keine eigene Tour mehr offen' : 'Eigene Tour offen: ${c.activity}, Standort ${c.locEvery == 0 ? 'live' : c.locEvery < 0 ? 'aus' : 'alle ${c.locEvery} Min.'}');
+      _loggedTrip = c?.id;
+    }
     // Live-Standort, solange die eigene Meldung läuft (geplante erst ab 5 Min. vor Start)
     final mine = st.checkin;
     final live = mine != null && mine.startedAt.isBefore(DateTime.now().add(const Duration(minutes: 5)));
     if (mock == null) {
-      LiveLocation.follow(live ? mine.id : null, (id, pos) => sendLocation(id, pos), every: mine?.locEvery ?? 0).catchError((_) {});
+      LiveLocation.follow(live ? mine.id : null, (id, pos) => sendLocation(id, pos), every: mine?.locEvery ?? 0)
+          .catchError((Object e) => AppLog.warn('GPS', 'Ortung nicht gestartet: $e'));
       FallDetector.follow(mine != null && !mine.startedAt.isAfter(DateTime.now()));
       // Akku und Schritte der Tour: während der eigenen Tour öfter melden. Schritte zählen NUR dann.
       final going = mine != null && !mine.startedAt.isAfter(DateTime.now());
@@ -265,6 +287,7 @@ class Api {
   Future<AppState> state() async {
     e2eRegister();
     _askedAt = DateTime.now();
+    final before = _applied;
     final Map<String, dynamic> j;
     try {
       j = await _call('GET', '/state');
@@ -274,11 +297,13 @@ class Api {
       final cached = await _loadCache();
       if (cached == null) rethrow;
       cachedAt.value = cached.$1;
-      return _state(cached.$2);
+      return _state(cached.$2, cached: true);
     }
+    // Während der Anfrage kam ein neuerer Stand (z. B. „Ich bin unterwegs“ gedrückt): Diese Antwort ist
+    // älter und würde die gerade begonnene Ortung wieder beenden.
+    final newer = last;
+    if (before != _applied && newer != null && cachedAt.value == null) return newer;
     final s = await _state(j);
-    cachedAt.value = null;
-    _saveCache(j);
     reportBattery(); // nebenbei, Fehler egal
     return s;
   }
@@ -289,7 +314,7 @@ class Api {
     final cached = await _loadCache();
     if (cached == null) return;
     try {
-      await _state(cached.$2);
+      await _state(cached.$2, cached: true);
     } catch (_) {}
   }
 
@@ -477,8 +502,6 @@ class Api {
       try {
         await _state(j);
         _askedAt = DateTime.now();
-        cachedAt.value = null;
-        _saveCache(j);
       } catch (e) {
         debugPrint('Stand nach Standort: $e');
       }
